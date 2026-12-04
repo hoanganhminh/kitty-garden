@@ -1,0 +1,774 @@
+import Phaser from 'phaser';
+import { ACHIEVEMENTS } from '../data/achievements.ts';
+import { CAT_BREEDS, CAT_BREED_MAP, type CatBreedId } from '../data/cats.ts';
+import { HATS, TRAILS, WEAPONS } from '../data/cosmetics.ts';
+import { FISH_CATALOG, FISH_MAP, RARITY_COLOR } from '../data/fish.ts';
+import { t } from '../data/i18n.ts';
+import { sound } from '../audio/SoundEngine.ts';
+import { spawnFloatingText, spawnParticleBurst } from '../fx/FloatingText.ts';
+import { transitionToScene } from '../fx/PixelTransition.ts';
+import { getCatCombatStats, totalBagFishCount, xpNeededForLevel, type SkyMood } from '../systems/gameState.ts';
+import { store } from '../systems/store.ts';
+import { createCatRig, drawWoodPanel, makeWoodButton, pixelTextStyle } from './PixelUi.ts';
+
+export type ModalKind = 'wardrobe' | 'cats' | 'fishdex' | 'achievements' | 'settings';
+
+export class ModalController {
+  private scene: Phaser.Scene;
+  private root: Phaser.GameObjects.Container | null = null;
+  private activeKind: ModalKind | null = null;
+  private wardrobeTab: 'hat' | 'weapon' | 'trail' = 'hat';
+  private resetConfirm = false;
+  private onMutate?: () => void;
+
+  constructor(scene: Phaser.Scene, onMutate?: () => void) {
+    this.scene = scene;
+    this.onMutate = onMutate;
+  }
+
+  isOpen(): boolean {
+    return this.root !== null;
+  }
+
+  current(): ModalKind | null {
+    return this.activeKind;
+  }
+
+  close(): void {
+    if (this.root) {
+      this.root.destroy(true);
+      this.root = null;
+    }
+    this.activeKind = null;
+    this.resetConfirm = false;
+  }
+
+  open(kind: ModalKind): void {
+    if (this.activeKind === kind && this.root) {
+      this.close();
+      return;
+    }
+    this.activeKind = kind;
+    this.resetConfirm = false;
+    this.render();
+  }
+
+  refresh(): void {
+    if (this.activeKind) this.render();
+  }
+
+  private render(): void {
+    if (this.root) this.root.destroy(true);
+    const kind = this.activeKind;
+    if (!kind) return;
+
+    const s = this.scene;
+    const lang = store.state.settings.lang;
+    const root = s.add.container(0, 0).setDepth(2000).setScrollFactor(0);
+    this.root = root;
+
+    // Dim backdrop blocking clicks underneath
+    const dim = s.add
+      .rectangle(240, 135, 480, 270, 0x100a14, 0.62)
+      .setInteractive();
+    dim.on('pointerup', () => this.close());
+    root.add(dim);
+
+    // Main wooden panel
+    const px = 28;
+    const py = 22;
+    const pw = 424;
+    const ph = 216;
+    const panelBlocker = s.add.rectangle(240, py + ph / 2, pw, ph, 0x000000, 0).setInteractive();
+    root.add(panelBlocker);
+
+    const g = s.add.graphics();
+    drawWoodPanel(g, px, py, pw, ph, 0x2f2027, 0x9b663d, 0.98);
+    // Header ribbon
+    g.fillStyle(0x472d2d, 1);
+    g.fillRect(px + 4, py + 4, pw - 8, 22);
+    g.fillStyle(0x1c1420, 1);
+    g.fillRect(px + 4, py + 26, pw - 8, 1);
+    root.add(g);
+
+    // Top modal tabs
+    const tabs: { id: ModalKind; label: string }[] = [
+      { id: 'wardrobe', label: t(lang, 'wardrobe') },
+      { id: 'cats', label: t(lang, 'cats') },
+      { id: 'fishdex', label: t(lang, 'dex') },
+      { id: 'achievements', label: t(lang, 'trophies') },
+      { id: 'settings', label: t(lang, 'settings') },
+    ];
+    tabs.forEach((tb, idx) => {
+      const isAct = tb.id === kind;
+      const btn = makeWoodButton(s, {
+        x: px + 40 + idx * 67,
+        y: py + 15,
+        w: 63,
+        h: 16,
+        label: tb.label,
+        fontSize: 6,
+        fillHex: isAct ? 0x3f7a4c : 0x4f332c,
+        hoverHex: isAct ? 0x4f915d : 0x6b4536,
+        borderHex: isAct ? 0xf5c242 : 0x8c5a37,
+        onClick: () => {
+          this.activeKind = tb.id;
+          this.render();
+        },
+      });
+      root.add(btn);
+    });
+
+    // Coin badge + close X
+    const coinTxt = s.add
+      .text(px + pw - 26, py + 15, `${store.state.coins}g`, pixelTextStyle(7, '#ffd54a', 2))
+      .setOrigin(1, 0.5);
+    root.add(coinTxt);
+
+    root.add(
+      makeWoodButton(s, {
+        x: px + pw - 13,
+        y: py + 15,
+        w: 16,
+        h: 16,
+        label: 'X',
+        fontSize: 7,
+        fillHex: 0x8c3535,
+        hoverHex: 0xb34444,
+        onClick: () => this.close(),
+      }),
+    );
+
+    if (kind === 'wardrobe') this.renderWardrobe(root, px + 10, py + 32);
+    else if (kind === 'cats') this.renderCats(root, px + 10, py + 32);
+    else if (kind === 'fishdex') this.renderFishdex(root, px + 10, py + 32);
+    else if (kind === 'achievements') this.renderAchievements(root, px + 10, py + 32);
+    else if (kind === 'settings') this.renderSettings(root, px + 10, py + 32);
+  }
+
+  private renderWardrobe(root: Phaser.GameObjects.Container, x: number, y: number): void {
+    const s = this.scene;
+    const lang = store.state.settings.lang;
+    const catId = store.state.selectedCatId;
+    const cat = store.state.cats[catId] ?? store.state.cats.mochi;
+    const breed = CAT_BREED_MAP[cat.breedId];
+    const stats = getCatCombatStats(cat);
+
+    // Left preview stage box
+    const box = s.add.graphics();
+    drawWoodPanel(box, x, y, 114, 174, 0x3b4d38, 0x7d5034, 1);
+    // Cute ground patch inside preview
+    box.fillStyle(0x5f7d3a, 1);
+    box.fillRect(x + 8, y + 84, 98, 22);
+    root.add(box);
+
+    root.add(
+      s.add
+        .text(x + 57, y + 14, `${lang === 'vi' ? breed.nameVi : breed.name} Lv.${cat.level}`, pixelTextStyle(8, '#ffe794', 2))
+        .setOrigin(0.5),
+    );
+
+    const rig = createCatRig(s, x + 57, y + 96, cat, 2.2);
+    rig.setFrame(0);
+    root.add(rig.container);
+
+    // Subtle preview idle animation
+    const timer = s.time.addEvent({
+      delay: 420,
+      loop: true,
+      callback: () => {
+        if (!rig.body.active) {
+          timer.remove();
+          return;
+        }
+        const f = Math.floor(s.time.now / 420) % 2;
+        rig.setFrame(f);
+      },
+    });
+    root.once('destroy', () => timer.remove());
+
+    root.add(
+      s.add
+        .text(x + 57, y + 118, `HP ${stats.maxHp}  ATK ${stats.atk}`, pixelTextStyle(7, '#fff2d6', 2))
+        .setOrigin(0.5),
+    );
+    root.add(
+      s.add
+        .text(x + 57, y + 129, `CRIT ${Math.round(stats.critChance * 100)}%  ♥ ${cat.bond}`, pixelTextStyle(6, '#ffbfd0', 2))
+        .setOrigin(0.5),
+    );
+
+    // Owned cat switcher arrows
+    if (store.state.ownedCats.length > 1) {
+      const idx = store.state.ownedCats.indexOf(cat.breedId);
+      const cycle = (dir: number) => {
+        const nextIdx = (idx + dir + store.state.ownedCats.length) % store.state.ownedCats.length;
+        store.selectCat(store.state.ownedCats[nextIdx]);
+        this.onMutate?.();
+        this.render();
+      };
+      root.add(makeWoodButton(s, { x: x + 22, y: y + 154, w: 28, h: 18, label: '◀', fontSize: 8, onClick: () => cycle(-1) }));
+      root.add(
+        s.add.text(x + 57, y + 154, `${idx + 1}/${store.state.ownedCats.length}`, pixelTextStyle(7, '#f5e4c3', 2)).setOrigin(0.5),
+      );
+      root.add(makeWoodButton(s, { x: x + 92, y: y + 154, w: 28, h: 18, label: '▶', fontSize: 8, onClick: () => cycle(1) }));
+    } else {
+      root.add(
+        s.add.text(x + 57, y + 154, lang === 'vi' ? 'Tuyển thêm ở ĐỘI MÈO' : 'Recruit more in CATS', pixelTextStyle(5, '#d5c9b0', 2)).setOrigin(0.5),
+      );
+    }
+
+    // Right slot sub-tabs
+    const rx = x + 122;
+    const slotTabs: { id: 'hat' | 'weapon' | 'trail'; label: string }[] = [
+      { id: 'hat', label: lang === 'vi' ? 'MŨ / GIÁP' : 'HATS & ARMOR' },
+      { id: 'weapon', label: lang === 'vi' ? 'VŨ KHÍ' : 'WEAPONS' },
+      { id: 'trail', label: lang === 'vi' ? 'HIỆU ỨNG' : 'AURA TRAILS' },
+    ];
+    slotTabs.forEach((st, i) => {
+      const act = this.wardrobeTab === st.id;
+      root.add(
+        makeWoodButton(s, {
+          x: rx + 44 + i * 94,
+          y: y + 10,
+          w: 88,
+          h: 17,
+          label: st.label,
+          fontSize: 6,
+          fillHex: act ? 0x6e4f91 : 0x4b3233,
+          borderHex: act ? 0xf5c242 : 0x7d5034,
+          onClick: () => {
+            this.wardrobeTab = st.id;
+            this.render();
+          },
+        }),
+      );
+    });
+
+    const items =
+      this.wardrobeTab === 'hat'
+        ? HATS.map((h) => ({
+            id: h.id,
+            name: lang === 'vi' ? h.nameVi : h.name,
+            cost: h.cost,
+            owned: store.state.ownedHats.includes(h.id),
+            equipped: cat.hatId === h.id,
+            sub: h.hpBonus || h.atkBonus ? `+${h.hpBonus}HP +${h.atkBonus}ATK` : 'Classic',
+            sheet: 'hats_sheet' as const,
+            frame: h.frame,
+            tint: 0xffffff,
+          }))
+        : this.wardrobeTab === 'weapon'
+          ? WEAPONS.map((w) => ({
+              id: w.id,
+              name: lang === 'vi' ? w.nameVi : w.name,
+              cost: w.cost,
+              owned: store.state.ownedWeapons.includes(w.id),
+              equipped: cat.weaponId === w.id,
+              sub: w.atkBonus ? `+${w.atkBonus}ATK +${Math.round(w.critBonus * 100)}%C` : 'Gentle',
+              sheet: 'weapons_sheet' as const,
+              frame: w.frame,
+              tint: 0xffffff,
+            }))
+          : TRAILS.map((tr) => ({
+              id: tr.id,
+              name: lang === 'vi' ? tr.nameVi : tr.name,
+              cost: tr.cost,
+              owned: store.state.ownedTrails.includes(tr.id),
+              equipped: cat.trailId === tr.id,
+              sub: tr.particleFrame >= 0 ? 'Step FX' : 'Clean',
+              sheet: 'particles' as const,
+              frame: Math.max(0, tr.particleFrame),
+              tint: tr.tint,
+            }));
+
+    const cols = 2;
+    const cw = 136;
+    const ch = 28;
+    items.slice(0, 10).forEach((it, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const cx = rx + col * (cw + 6);
+      const cy = y + 24 + row * (ch + 3);
+      const cg = s.add.graphics();
+      cg.fillStyle(0x1c1420, 1);
+      cg.fillRect(cx, cy, cw, ch);
+      cg.fillStyle(it.equipped ? 0x3b6144 : 0x3d2a33, 1);
+      cg.fillRect(cx + 1, cy + 1, cw - 2, ch - 2);
+      if (it.equipped) {
+        cg.lineStyle(1, 0xf5c242, 1);
+        cg.strokeRect(cx + 0.5, cy + 0.5, cw - 1, ch - 1);
+      }
+      root.add(cg);
+
+      if (it.id !== 'none') {
+        const icon = s.add
+          .image(cx + 15, cy + 14, it.sheet, it.frame)
+          .setScale(it.sheet === 'particles' ? 2 : 0.85)
+          .setTint(it.tint);
+        root.add(icon);
+      }
+
+      root.add(s.add.text(cx + 28, cy + 6, it.name, pixelTextStyle(6, '#fff5dc', 2)));
+      root.add(s.add.text(cx + 28, cy + 16, it.sub, pixelTextStyle(5, '#c7e3b1', 2)));
+
+      const canAfford = it.owned || store.state.coins >= it.cost;
+      const btnLabel = it.equipped ? '✓' : it.owned ? t(lang, 'equip') : `${it.cost}g`;
+      root.add(
+        makeWoodButton(s, {
+          x: cx + cw - 20,
+          y: cy + 14,
+          w: 34,
+          h: 16,
+          label: btnLabel,
+          fontSize: 5,
+          fillHex: it.equipped ? 0x2f6b3c : it.owned ? 0x4c6882 : canAfford ? 0x8a6124 : 0x473a3d,
+          hoverHex: it.equipped ? 0x3c824b : canAfford ? 0xa8792e : 0x473a3d,
+          onClick: () => {
+            const res = store.buyOrEquip(cat.breedId, this.wardrobeTab, it.id);
+            if (res.ok) {
+              if (res.bought) {
+                sound.coin();
+                spawnParticleBurst(s, x + 57, y + 72, 2, 7, 0xffe478, 34, 2500);
+              } else {
+                sound.meow();
+              }
+              this.onMutate?.();
+              this.render();
+            }
+          },
+        }),
+      );
+    });
+  }
+
+  private renderCats(root: Phaser.GameObjects.Container, x: number, y: number): void {
+    const s = this.scene;
+    const lang = store.state.settings.lang;
+    const bagCount = totalBagFishCount(store.state);
+
+    root.add(
+      s.add.text(
+        x + 2,
+        y + 2,
+        lang === 'vi'
+          ? `Đội mèo: ${store.state.ownedCats.length}/${CAT_BREEDS.length}   •   Cá trong túi: ${bagCount} (bấm CHO ĂN để tăng cấp!)`
+          : `Squad: ${store.state.ownedCats.length}/${CAT_BREEDS.length}   •   Fish in Bag: ${bagCount} (click FEED to level up!)`,
+        pixelTextStyle(6, '#f5dec2', 2),
+      ),
+    );
+
+    const firstFishId = Object.keys(store.state.fishBag).find((k) => (store.state.fishBag[k] ?? 0) > 0);
+
+    CAT_BREEDS.forEach((breed, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const cx = x + col * 204;
+      const cy = y + 16 + row * 40;
+      const owned = store.state.ownedCats.includes(breed.id);
+      const inst = store.state.cats[breed.id];
+      const isSelected = store.state.selectedCatId === breed.id;
+
+      const cg = s.add.graphics();
+      cg.fillStyle(0x1c1420, 1);
+      cg.fillRect(cx, cy, 198, 36);
+      cg.fillStyle(isSelected ? 0x3b5842 : owned ? 0x3f2d34 : 0x261c22, 1);
+      cg.fillRect(cx + 1, cy + 1, 196, 34);
+      if (isSelected) {
+        cg.lineStyle(1, 0xf5c242, 1);
+        cg.strokeRect(cx + 0.5, cy + 0.5, 197, 35);
+      }
+      root.add(cg);
+
+      const preview = s.add.image(cx + 19, cy + 19, 'cats_sheet', breed.rowIndex * 6).setScale(1.0);
+      if (!owned) preview.setTint(0x6d6170);
+      root.add(preview);
+
+      const title = lang === 'vi' ? breed.nameVi : breed.name;
+      root.add(
+        s.add.text(
+          cx + 38,
+          cy + 5,
+          owned ? `${title}  Lv.${inst.level}` : `${title} (${breed.roleLabel})`,
+          pixelTextStyle(7, owned ? '#ffe794' : '#b8a9bd', 2),
+        ),
+      );
+
+      if (owned && inst) {
+        const st = getCatCombatStats(inst);
+        const need = xpNeededForLevel(inst.level);
+        root.add(
+          s.add.text(cx + 38, cy + 15, `HP ${st.maxHp} ATK ${st.atk} • Cost ${st.deployCost}⚡`, pixelTextStyle(5, '#e8e0cf', 2)),
+        );
+        // Tiny XP bar
+        const xg = s.add.graphics();
+        xg.fillStyle(0x1c1420, 1);
+        xg.fillRect(cx + 38, cy + 26, 74, 5);
+        xg.fillStyle(0x69b578, 1);
+        xg.fillRect(cx + 39, cy + 27, Math.round(72 * Math.min(1, inst.xp / need)), 3);
+        root.add(xg);
+
+        root.add(
+          makeWoodButton(s, {
+            x: cx + 135,
+            y: cy + 18,
+            w: 36,
+            h: 18,
+            label: t(lang, 'feed'),
+            fontSize: 5,
+            fillHex: firstFishId ? 0x3b7858 : 0x42383b,
+            hoverHex: firstFishId ? 0x4c9970 : 0x42383b,
+            onClick: () => {
+              if (!firstFishId) return;
+              const r = store.feed(breed.id, firstFishId);
+              if (r.ok) {
+                if (r.leveledUp) sound.levelUp();
+                else sound.meow();
+                spawnFloatingText(
+                  s,
+                  cx + 135,
+                  cy + 6,
+                  r.leveledUp ? `LEVEL ${r.newLevel}!` : `+${r.xpGain} XP`,
+                  r.leveledUp ? '#ffd54a' : '#9ef0a6',
+                  7,
+                );
+                this.onMutate?.();
+                this.render();
+              }
+            },
+          }),
+        );
+
+        root.add(
+          makeWoodButton(s, {
+            x: cx + 175,
+            y: cy + 18,
+            w: 34,
+            h: 18,
+            label: isSelected ? '★' : 'USE',
+            fontSize: 5,
+            fillHex: isSelected ? 0x8f6c28 : 0x4d5d7a,
+            onClick: () => {
+              store.selectCat(breed.id);
+              this.onMutate?.();
+              this.render();
+            },
+          }),
+        );
+      } else {
+        root.add(
+          s.add.text(cx + 38, cy + 16, `HP ${breed.baseHp} ATK ${breed.baseAtk} • ${breed.deployCost}⚡`, pixelTextStyle(5, '#9d8fa3', 2)),
+        );
+        const canBuy = store.state.coins >= breed.cost;
+        root.add(
+          makeWoodButton(s, {
+            x: cx + 164,
+            y: cy + 18,
+            w: 56,
+            h: 19,
+            label: `${breed.cost}g`,
+            fontSize: 6,
+            fillHex: canBuy ? 0x8f6624 : 0x3d3135,
+            hoverHex: canBuy ? 0xb3812f : 0x3d3135,
+            borderHex: canBuy ? 0xf5c242 : 0x69504a,
+            onClick: () => {
+              if (store.recruit(breed.id as CatBreedId)) {
+                sound.levelUp();
+                spawnParticleBurst(s, cx + 22, cy + 18, 0, 7, 0xff9ec2, 30, 2500);
+                this.onMutate?.();
+                this.render();
+              }
+            },
+          }),
+        );
+      }
+    });
+  }
+
+  private renderFishdex(root: Phaser.GameObjects.Container, x: number, y: number): void {
+    const s = this.scene;
+    const lang = store.state.settings.lang;
+    const found = Object.keys(store.state.fishDex).length;
+    const bagCount = totalBagFishCount(store.state);
+    let bagValue = 0;
+    for (const [fid, qty] of Object.entries(store.state.fishBag)) {
+      bagValue += (FISH_MAP[fid]?.sellValue ?? 0) * qty;
+    }
+
+    root.add(
+      s.add.text(
+        x + 2,
+        y + 5,
+        `${lang === 'vi' ? 'Đã khám phá' : 'Discovered'}: ${found}/${FISH_CATALOG.length}   •   ${lang === 'vi' ? 'Trong túi' : 'Bag'}: ${bagCount}`,
+        pixelTextStyle(7, '#f5dec2', 2),
+      ),
+    );
+
+    root.add(
+      makeWoodButton(s, {
+        x: x + 344,
+        y: y + 8,
+        w: 112,
+        h: 17,
+        label: bagCount > 0 ? `${t(lang, 'sellAll')} (+${bagValue}g)` : `${t(lang, 'sellAll')} (0)`,
+        fontSize: 6,
+        fillHex: bagCount > 0 ? 0x8a6124 : 0x44393b,
+        hoverHex: bagCount > 0 ? 0xb07c2c : 0x44393b,
+        borderHex: bagCount > 0 ? 0xf5c242 : 0x6e5549,
+        onClick: () => {
+          const r = store.sellAllFish();
+          if (r.coinsEarned > 0) {
+            sound.coin();
+            spawnFloatingText(s, x + 344, y + 2, `+${r.coinsEarned}g!`, '#ffd54a', 8);
+            this.onMutate?.();
+            this.render();
+          }
+        },
+      }),
+    );
+
+    const cols = 3;
+    const cw = 130;
+    const ch = 35;
+    FISH_CATALOG.forEach((f, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const cx = x + col * (cw + 7);
+      const cy = y + 22 + row * (ch + 4);
+      const entry = store.state.fishDex[f.id];
+      const inBag = store.state.fishBag[f.id] ?? 0;
+
+      const cg = s.add.graphics();
+      cg.fillStyle(0x1c1420, 1);
+      cg.fillRect(cx, cy, cw, ch);
+      cg.fillStyle(entry ? 0x263c4a : 0x1e222b, 1);
+      cg.fillRect(cx + 1, cy + 1, cw - 2, ch - 2);
+      if (entry) {
+        cg.fillStyle(Phaser.Display.Color.HexStringToColor(RARITY_COLOR[f.rarity]).color, 1);
+        cg.fillRect(cx + 1, cy + 1, 3, ch - 2);
+      }
+      root.add(cg);
+
+      const icon = s.add.image(cx + 19, cy + 18, 'fish_sheet', f.frame).setScale(1.1);
+      if (!entry) icon.setTint(0x10131c);
+      root.add(icon);
+
+      const name = entry ? (lang === 'vi' ? f.nameVi : f.name) : '???';
+      root.add(s.add.text(cx + 36, cy + 5, name, pixelTextStyle(6, entry ? RARITY_COLOR[f.rarity] : '#6f7885', 2)));
+      root.add(
+        s.add.text(
+          cx + 36,
+          cy + 15,
+          entry ? `x${entry.caughtCount} • Max ${entry.bestWeight}kg` : f.rarity.toUpperCase(),
+          pixelTextStyle(5, '#c4d8e0', 2),
+        ),
+      );
+      root.add(
+        s.add.text(
+          cx + 36,
+          cy + 24,
+          entry ? `${f.sellValue}g / +${f.xpValue}XP${inBag > 0 ? ` [${inBag}]` : ''}` : 'Catch to unlock',
+          pixelTextStyle(5, inBag > 0 ? '#ffe57f' : '#8aa5b0', 2),
+        ),
+      );
+    });
+  }
+
+  private renderAchievements(root: Phaser.GameObjects.Container, x: number, y: number): void {
+    const s = this.scene;
+    const lang = store.state.settings.lang;
+    const done = store.state.unlockedAchievements.length;
+    root.add(
+      s.add.text(
+        x + 2,
+        y + 2,
+        `${lang === 'vi' ? 'Thành tựu' : 'Unlocked'}: ${done} / ${ACHIEVEMENTS.length}`,
+        pixelTextStyle(7, '#ffd54a', 2),
+      ),
+    );
+
+    const cols = 2;
+    const cw = 198;
+    const ch = 24;
+    ACHIEVEMENTS.forEach((a, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const cx = x + col * (cw + 8);
+      const cy = y + 16 + row * (ch + 3);
+      const unlocked = store.state.unlockedAchievements.includes(a.id);
+
+      const cg = s.add.graphics();
+      cg.fillStyle(0x1c1420, 1);
+      cg.fillRect(cx, cy, cw, ch);
+      cg.fillStyle(unlocked ? 0x3f4c34 : 0x261d26, 1);
+      cg.fillRect(cx + 1, cy + 1, cw - 2, ch - 2);
+      if (unlocked) {
+        cg.lineStyle(1, 0xf5c242, 0.9);
+        cg.strokeRect(cx + 0.5, cy + 0.5, cw - 1, ch - 1);
+      }
+      root.add(cg);
+
+      const ic = s.add.image(cx + 12, cy + 12, 'icons', a.iconFrame).setScale(0.8);
+      if (!unlocked) ic.setTint(0x564c5c);
+      root.add(ic);
+
+      root.add(
+        s.add.text(cx + 24, cy + 4, lang === 'vi' ? a.titleVi : a.title, pixelTextStyle(6, unlocked ? '#ffe794' : '#9c90a6', 2)),
+      );
+      root.add(
+        s.add.text(cx + 24, cy + 13, lang === 'vi' ? a.descVi : a.desc, pixelTextStyle(5, unlocked ? '#d4e8c4' : '#73687c', 2)),
+      );
+      root.add(
+        s.add
+          .text(cx + cw - 5, cy + 12, unlocked ? '✓' : `+${a.rewardCoins}g`, pixelTextStyle(6, unlocked ? '#8ef08e' : '#f5c242', 2))
+          .setOrigin(1, 0.5),
+      );
+    });
+  }
+
+  private renderSettings(root: Phaser.GameObjects.Container, x: number, y: number): void {
+    const s = this.scene;
+    const cfg = store.state.settings;
+    const lang = cfg.lang;
+
+    const addRow = (rowIdx: number, label: string, valueText: string, onMinus?: () => void, onPlus?: () => void, onToggle?: () => void) => {
+      const ry = y + 14 + rowIdx * 24;
+      root.add(s.add.text(x + 24, ry, label, pixelTextStyle(8, '#fff4dc', 2)).setOrigin(0, 0.5));
+      if (onToggle) {
+        root.add(
+          makeWoodButton(s, {
+            x: x + 280,
+            y: ry,
+            w: 118,
+            h: 19,
+            label: valueText,
+            fontSize: 7,
+            fillHex: 0x456b58,
+            onClick: () => {
+              onToggle();
+              this.onMutate?.();
+              this.render();
+            },
+          }),
+        );
+      } else {
+        root.add(
+          makeWoodButton(s, {
+            x: x + 236,
+            y: ry,
+            w: 24,
+            h: 18,
+            label: '-',
+            fontSize: 9,
+            onClick: () => {
+              onMinus?.();
+              this.render();
+            },
+          }),
+        );
+        root.add(s.add.text(x + 280, ry, valueText, pixelTextStyle(8, '#ffd54a', 2)).setOrigin(0.5));
+        root.add(
+          makeWoodButton(s, {
+            x: x + 324,
+            y: ry,
+            w: 24,
+            h: 18,
+            label: '+',
+            fontSize: 9,
+            onClick: () => {
+              onPlus?.();
+              this.render();
+            },
+          }),
+        );
+      }
+    };
+
+    addRow(
+      0,
+      t(lang, 'music'),
+      cfg.muted ? 'MUTED' : `${Math.round(cfg.bgmVolume * 100)}%`,
+      () => store.updateSettings({ muted: false, bgmVolume: Math.max(0, Math.round((cfg.bgmVolume - 0.15) * 100) / 100) }),
+      () => store.updateSettings({ muted: false, bgmVolume: Math.min(1, Math.round((cfg.bgmVolume + 0.15) * 100) / 100) }),
+    );
+    addRow(
+      1,
+      t(lang, 'sfx'),
+      cfg.muted ? 'MUTED' : `${Math.round(cfg.sfxVolume * 100)}%`,
+      () => store.updateSettings({ muted: false, sfxVolume: Math.max(0, Math.round((cfg.sfxVolume - 0.15) * 100) / 100) }),
+      () => store.updateSettings({ muted: false, sfxVolume: Math.min(1, Math.round((cfg.sfxVolume + 0.15) * 100) / 100) }),
+    );
+    addRow(2, 'AUDIO', cfg.muted ? 'OFF (MUTED)' : 'ON', undefined, undefined, () =>
+      store.updateSettings({ muted: !cfg.muted }),
+    );
+    addRow(3, t(lang, 'shake'), cfg.screenShake ? 'ON' : 'OFF', undefined, undefined, () =>
+      store.updateSettings({ screenShake: !cfg.screenShake }),
+    );
+
+    const moods: SkyMood[] = ['sunset', 'day', 'night', 'auto'];
+    addRow(4, t(lang, 'time'), cfg.skyMood.toUpperCase(), undefined, undefined, () => {
+      const next = moods[(moods.indexOf(cfg.skyMood) + 1) % moods.length];
+      store.updateSettings({ skyMood: next });
+    });
+
+    addRow(5, t(lang, 'lang'), lang === 'vi' ? 'TIẾNG VIỆT' : 'ENGLISH', undefined, undefined, () => {
+      store.updateSettings({ lang: lang === 'en' ? 'vi' : 'en' });
+    });
+
+    // Bottom action strip
+    const by = y + 158;
+    root.add(
+      makeWoodButton(s, {
+        x: x + 68,
+        y: by,
+        w: 98,
+        h: 20,
+        label: lang === 'vi' ? 'XEM LẠI TRUYỆN' : 'REPLAY STORY',
+        fontSize: 6,
+        onClick: () => {
+          this.close();
+          transitionToScene(s, 'StoryScene', { nextScene: 'GardenScene' }, 'bayer');
+        },
+      }),
+    );
+
+    root.add(
+      makeWoodButton(s, {
+        x: x + 190,
+        y: by,
+        w: 84,
+        h: 20,
+        label: lang === 'vi' ? 'LƯU GAME' : 'SAVE NOW',
+        fontSize: 6,
+        fillHex: 0x3d734b,
+        onClick: () => {
+          store.saveNow();
+          spawnFloatingText(s, x + 190, by - 14, t(lang, 'saved'), '#9ef0a6', 8);
+        },
+      }),
+    );
+
+    root.add(
+      makeWoodButton(s, {
+        x: x + 318,
+        y: by,
+        w: 112,
+        h: 20,
+        label: this.resetConfirm ? (lang === 'vi' ? 'BẤM LẠI ĐỂ XÓA!' : 'CONFIRM RESET!') : t(lang, 'resetSave'),
+        fontSize: 6,
+        fillHex: this.resetConfirm ? 0xb82e35 : 0x733238,
+        hoverHex: 0xc93b42,
+        onClick: () => {
+          if (!this.resetConfirm) {
+            this.resetConfirm = true;
+            this.render();
+          } else {
+            store.resetAll();
+            this.close();
+            transitionToScene(s, 'TitleScene', {}, 'curtain');
+          }
+        },
+      }),
+    );
+  }
+}

@@ -1,0 +1,57 @@
+import Phaser from 'phaser';
+import { pixelTextStyle } from '../ui/PixelUi.ts';
+
+export class BootScene extends Phaser.Scene {
+  constructor() {
+    super('BootScene');
+  }
+
+  preload(): void {
+    this.cameras.main.setBackgroundColor(0x18121f);
+    const label = this.add.text(240, 122, 'KITTY GARDEN', pixelTextStyle(14, '#ffd77a', 3)).setOrigin(0.5);
+    const barBg = this.add.rectangle(240, 146, 180, 10, 0x2c2036).setStrokeStyle(1, 0xb57c49);
+    const barFill = this.add.rectangle(152, 146, 0, 6, 0xf5b942).setOrigin(0, 0.5);
+
+    this.load.on('progress', (val: number) => {
+      barFill.width = Math.round(176 * val);
+    });
+    this.load.once('complete', () => {
+      label.destroy();
+      barBg.destroy();
+      barFill.destroy();
+    });
+
+    // Relative `./assets/...` paths for Web, itch.io, Discord Activity & Electron portability
+    this.load.image('art_title_hero', './assets/art/title_hero.png');
+    this.load.image('art_story_crow', './assets/art/story_crow_crown.png');
+
+    this.load.spritesheet('cats_sheet', './assets/sprites/cats_sheet.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('hats_sheet', './assets/sprites/hats_sheet.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('weapons_sheet', './assets/sprites/weapons_sheet.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('enemies_sheet', './assets/sprites/enemies_sheet.png', { frameWidth: 36, frameHeight: 36 });
+    this.load.spritesheet('fish_sheet', './assets/sprites/fish_sheet.png', { frameWidth: 24, frameHeight: 16 });
+    this.load.spritesheet('grass_tufts', './assets/sprites/grass_tufts.png', { frameWidth: 20, frameHeight: 20 });
+    this.load.spritesheet('rock_moss', './assets/sprites/rock_moss.png', { frameWidth: 24, frameHeight: 18 });
+    this.load.spritesheet('lily_pad', './assets/sprites/lily_pad.png', { frameWidth: 20, frameHeight: 14 });
+    this.load.spritesheet('cattail', './assets/sprites/cattail.png', { frameWidth: 16, frameHeight: 28 });
+    this.load.spritesheet('flowers', './assets/sprites/flowers.png', { frameWidth: 12, frameHeight: 12 });
+    this.load.spritesheet('slash_arc', './assets/sprites/slash_arc.png', { frameWidth: 28, frameHeight: 28 });
+    this.load.spritesheet('particles', './assets/sprites/particles.png', { frameWidth: 8, frameHeight: 8 });
+    this.load.spritesheet('icons', './assets/sprites/icons.png', { frameWidth: 16, frameHeight: 16 });
+
+    this.load.image('tree_oak', './assets/sprites/tree_oak.png');
+    this.load.image('bush_moss', './assets/sprites/bush_moss.png');
+    this.load.image('fallen_log', './assets/sprites/fallen_log.png');
+    this.load.image('cat_wagon', './assets/sprites/cat_wagon.png');
+    this.load.image('crow_tower', './assets/sprites/crow_tower.png');
+
+    this.load.image('bg_castle_clouds', './assets/bg/castle_clouds.png');
+    this.load.image('bg_castle_far', './assets/bg/castle_far.png');
+    this.load.image('bg_castle_mid', './assets/bg/castle_mid.png');
+    this.load.image('bg_brick_road', './assets/bg/brick_road.png');
+  }
+
+  create(): void {
+    this.scene.start('TitleScene');
+  }
+}

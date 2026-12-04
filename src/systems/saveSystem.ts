@@ -1,0 +1,90 @@
+import { createInitialGameState, type GameStateData } from './gameState.ts';
+
+export const SAVE_STORAGE_KEY = 'kitty_garden_save_v1';
+
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+export function serializeState(state: GameStateData): string {
+  return JSON.stringify(state);
+}
+
+export function deserializeState(raw: string | null): GameStateData {
+  const fallback = createInitialGameState();
+  if (!raw) return fallback;
+  try {
+    const parsed = JSON.parse(raw) as Partial<GameStateData>;
+    if (!parsed || typeof parsed !== 'object') return fallback;
+    return {
+      ...fallback,
+      ...parsed,
+      version: fallback.version,
+      coins: typeof parsed.coins === 'number' && Number.isFinite(parsed.coins) ? Math.max(0, Math.floor(parsed.coins)) : fallback.coins,
+      ownedCats: Array.isArray(parsed.ownedCats) && parsed.ownedCats.length > 0 ? parsed.ownedCats : fallback.ownedCats,
+      cats: parsed.cats && Object.keys(parsed.cats).length > 0 ? parsed.cats : fallback.cats,
+      ownedHats: Array.isArray(parsed.ownedHats) ? Array.from(new Set(['none', 'knight_helm', ...parsed.ownedHats])) : fallback.ownedHats,
+      ownedWeapons: Array.isArray(parsed.ownedWeapons) ? Array.from(new Set(['none', 'knight_sword', ...parsed.ownedWeapons])) : fallback.ownedWeapons,
+      ownedTrails: Array.isArray(parsed.ownedTrails) ? Array.from(new Set(['none', ...parsed.ownedTrails])) : fallback.ownedTrails,
+      unlockedSpots: Array.isArray(parsed.unlockedSpots) ? Array.from(new Set(['harbor', 'pond', ...parsed.unlockedSpots])) : fallback.unlockedSpots,
+      fishBag: parsed.fishBag && typeof parsed.fishBag === 'object' ? parsed.fishBag : fallback.fishBag,
+      fishDex: parsed.fishDex && typeof parsed.fishDex === 'object' ? parsed.fishDex : fallback.fishDex,
+      clearedStages: Array.isArray(parsed.clearedStages) ? parsed.clearedStages : fallback.clearedStages,
+      unlockedAchievements: Array.isArray(parsed.unlockedAchievements) ? parsed.unlockedAchievements : fallback.unlockedAchievements,
+      settings: {
+        ...fallback.settings,
+        ...(parsed.settings ?? {}),
+      },
+      stats: {
+        ...fallback.stats,
+        ...(parsed.stats ?? {}),
+      },
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveToStorage(state: GameStateData, storage: StorageLike | null = getDefaultStorage()): boolean {
+  if (!storage) return false;
+  try {
+    storage.setItem(SAVE_STORAGE_KEY, serializeState(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadFromStorage(storage: StorageLike | null = getDefaultStorage()): {
+  state: GameStateData;
+  hadSave: boolean;
+} {
+  if (!storage) return { state: createInitialGameState(), hadSave: false };
+  try {
+    const raw = storage.getItem(SAVE_STORAGE_KEY);
+    return { state: deserializeState(raw), hadSave: Boolean(raw) };
+  } catch {
+    return { state: createInitialGameState(), hadSave: false };
+  }
+}
+
+export function clearStorage(storage: StorageLike | null = getDefaultStorage()): void {
+  try {
+    storage?.removeItem(SAVE_STORAGE_KEY);
+  } catch {
+    // ignore storage errors in restricted contexts
+  }
+}
+
+function getDefaultStorage(): StorageLike | null {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}

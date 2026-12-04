@@ -1,0 +1,53 @@
+import { ACHIEVEMENTS, type AchievementDef } from '../data/achievements.ts';
+import type { GameStateData } from './gameState.ts';
+
+function isConditionMet(state: GameStateData, id: string): boolean {
+  switch (id) {
+    case 'first_pet':
+      return state.stats.totalPets >= 1;
+    case 'pet_lover':
+      return state.stats.totalPets >= 15;
+    case 'first_fish':
+      return state.stats.totalFishCaught >= 1;
+    case 'angler_10':
+      return state.stats.totalFishCaught >= 10;
+    case 'fishdex_5':
+      return Object.keys(state.fishDex).length >= 5;
+    case 'legend_catch':
+      return (state.fishDex['golden_sardine']?.caughtCount ?? 0) >= 1;
+    case 'fashion_cat':
+      return (
+        state.ownedHats.length > 2 ||
+        state.ownedWeapons.length > 2 ||
+        state.ownedTrails.length > 1
+      );
+    case 'full_squad':
+      return state.ownedCats.length >= 3;
+    case 'first_win':
+      return state.clearedStages.length >= 1;
+    case 'baron_slayer':
+      return state.stats.bossBaronDefeated;
+    case 'well_fed':
+      return Object.values(state.cats).some((c) => c.level >= 2);
+    case 'grass_hopper':
+      return state.stats.totalGrassRustles >= 40;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Checks all locked achievements, awards coin rewards, and returns newly unlocked definitions.
+ */
+export function evaluateAchievements(state: GameStateData): AchievementDef[] {
+  const newlyUnlocked: AchievementDef[] = [];
+  for (const def of ACHIEVEMENTS) {
+    if (state.unlockedAchievements.includes(def.id)) continue;
+    if (isConditionMet(state, def.id)) {
+      state.unlockedAchievements.push(def.id);
+      state.coins += def.rewardCoins;
+      newlyUnlocked.push(def);
+    }
+  }
+  return newlyUnlocked;
+}

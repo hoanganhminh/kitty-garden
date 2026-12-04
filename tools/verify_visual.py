@@ -1,0 +1,141 @@
+"""Headless Playwright multi-scene smoke test & crisp screenshot capture for Kitty Garden."""
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT_DIR = ROOT / "artifacts" / "screenshots"
+OUT_DIR.mkdir(parents=True, exist_ok=True)
+PORT = 4179
+URL = f"http://127.0.0.1:{PORT}/"
+
+
+def wait_for_server(port: int, timeout: float = 15.0) -> None:
+    import socket
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if s.connect_ex(("127.0.0.1", port)) == 0:
+                return
+        time.sleep(0.2)
+    raise RuntimeError(f"Preview server did not open port {port} within {timeout}s")
+
+
+def main() -> int:
+    dist_dir = ROOT / "dist"
+    if not (dist_dir / "index.html").exists():
+        print("ERROR: dist/index.html missing — run `npm run build` first.", file=sys.stderr)
+        return 1
+
+    server = subprocess.Popen(
+        [sys.executable, "-m", "http.server", str(PORT), "--bind", "127.0.0.1", "--directory", str(dist_dir)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    errors: list[str] = []
+
+    try:
+        wait_for_server(PORT)
+        with sync_playwright() as p:
+            browser = None
+            launch_args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+            for kwargs in (
+                {"headless": True, "args": launch_args},
+                {"headless": True, "channel": "chrome", "args": launch_args},
+                {"headless": True, "channel": "msedge", "args": launch_args},
+            ):
+                try:
+                    browser = p.chromium.launch(**kwargs)
+                    break
+                except Exception:
+                    continue
+            if browser is None:
+                raise RuntimeError("No Chromium/Chrome/Edge browser found for Playwright")
+            page = browser.new_page(viewport={"width": 960, "height": 540})
+            page.on("pageerror", lambda err: errors.append(f"PAGEERROR: {err}"))
+            page.on(
+                "console",
+                lambda msg: errors.append(f"CONSOLE[{msg.type}]: {msg.text}")
+                if msg.type == "error"
+                else None,
+            )
+            page.on(
+                "response",
+                lambda res: errors.append(f"HTTP[{res.status}]: {res.url}")
+                if res.status >= 400
+                else None,
+            )
+
+            page.goto(URL, wait_until="networkidle")
+            page.wait_for_timeout(1200)
+            page.screenshot(path=str(OUT_DIR / "01_title.png"))
+            print("Saved 01_title.png")
+
+            # Click PLAY -> StoryScene
+            page.keyboard.press("Enter")
+            page.wait_for_timeout(900)
+            page.screenshot(path=str(OUT_DIR / "02_story.png"))
+            print("Saved 02_story.png")
+
+            # Advance through 4 prologue beats -> GardenScene
+            for _ in range(4):
+                page.keyboard.press("Space")
+                page.wait_for_timeout(180)
+            page.wait_for_timeout(900)
+
+            # Walk Mochi slightly through the interactive tall grass & pet!
+            page.keyboard.down("KeyA")
+            page.wait_for_timeout(450)
+            page.keyboard.up("KeyA")
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.petHero()")
+            page.wait_for_timeout(280)
+            page.screenshot(path=str(OUT_DIR / "03_garden.png"))
+            print("Saved 03_garden.png")
+
+            # Open Wardrobe modal
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.openModal('wardrobe')")
+            page.wait_for_timeout(350)
+            page.screenshot(path=str(OUT_DIR / "04_wardrobe.png"))
+            print("Saved 04_wardrobe.png")
+
+            # Switch to FishingScene (Sunset Cove cross-section + reel bar demo)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('FishingScene')")
+            page.wait_for_timeout(850)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.startReelDemo()")
+            page.wait_for_timeout(350)
+            page.screenshot(path=str(OUT_DIR / "05_fishing.png"))
+            print("Saved 05_fishing.png")
+
+            # Switch to BattleScene (Castle Road parallax + Mochi Knight vs Crows + Baron Crow!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('BattleScene', { stageIdx: 2 })")
+            page.wait_for_timeout(850)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.spawnBoss()")
+            page.wait_for_timeout(450)
+            page.keyboard.press("Space")
+            page.wait_for_timeout(80)
+            page.screenshot(path=str(OUT_DIR / "06_battle.png"))
+            print("Saved 06_battle.png")
+
+            browser.close()
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=4)
+        except subprocess.TimeoutExpired:
+            server.kill()
+
+    if errors:
+        print("ERRORS DETECTED:", file=sys.stderr)
+        for e in errors:
+            print("  -", e, file=sys.stderr)
+        return 1
+
+    print("ALL 6 SCENES VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

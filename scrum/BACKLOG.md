@@ -1,0 +1,66 @@
+# Kitty Garden — Product Backlog (Agile Scrum)
+
+Status legend: `[x]` Done | `[~]` In Progress | `[ ]` Ready | `[!]` Blocked
+Priority: `P0` Critical | `P1` High | `P2` Medium | `P3` Delight / Polish
+
+## Completed — Sprint 0 (Foundation & Studio Setup)
+- [x] `KG-001` (P0) Initialize git repo `kitty-garden`, remote `origin`, `.gitignore`, folder architecture
+- [x] `KG-002` (P0) Import 4 reference art plates into `docs/references/`
+- [x] `KG-003` (P0) Install 20 Apache-2.0 gamedev agent skills from `gamedev-skills/awesome-gamedev-agent-skills` + notices
+- [x] `KG-004` (P0) Author `AGENTS.md`, `GEMINI.md`, custom skills (`spritecook-pixel-fx`, `kitty-scrum-loop`), GDD, Story Bible, Art Style Guide
+- [x] `KG-005` (P0) Generate custom pixel-art key illustrations (`title_hero.png`, `story_crow_crown.png`)
+
+## Completed — Sprint 1 (Playable Vertical Slice)
+- [x] `KG-010` (P0) Python deterministic pixel-art sprite generator (`tools/generate_sprites.py`) — 22 crisp binary-alpha sheets (7 cat breeds × 6 anims, 10 funny hats/armor, 6 weapons, 5 enemies incl. Baron Crow boss, 12 fish species, tall grass tufts, oak tree, pond decals, cat wagon, crow tower, 4 seamless sunset castle parallax layers, icons & particles)
+- [x] `KG-011` (P0) Pure TypeScript simulation layer (`gameState`, `saveSystem`, `boids`, `combatMath`, `fishingSim`, `grassPhysics`, `achievements`, `i18n`) + 9 Vitest unit tests
+- [x] `KG-012` (P0) Procedural Web Audio synthesizer (`SoundEngine.ts`) with cozy BGM loops (Title/Garden/Fishing/Battle) & rich SFX
+- [x] `KG-013` (P0) SpriteCook FX module (`PixelTransition` Bayer/Iris/Curtain wipes, `1x1` `BayerSky`, multi-layer pond reflection, floating pixel popups)
+- [x] `KG-014` (P0) `TitleScene` (custom `title_hero` pixel art + animated shimmer/birds/leaves + Continue/Play/Story/VI-EN) & `StoryScene` (4-beat Prologue comic card)
+- [x] `KG-015` (P0) `GardenScene` — Top-down cozy meadow, continuous dirt trail, interactive Y-sorted swaying tall grass, reflective koi pond with lily pads/lotus/ripples, drifting leaves/fireflies, Day/Sunset/Night cycle, walkable Mochi + autonomous squad cats, Pet/Mood/Hearts
+- [x] `KG-016` (P0) `FishingScene` — Side-view cross-section sunset ocean/pond/sakura brook, `1x1` Bayer-dithered sky & depth tiers, Boids birds, layered sinusoidal pixel waves, swaying kelp, Boids fish school reacting to lure, cast arc + tension reel mini-game + catch popup
+- [x] `KG-017` (P0) `BattleScene` — Side-view parallax sunset medieval castle lane combat (Battle Cats × Hero Mochi), deploy customized cats wearing real equipped cosmetics, Auto-Battle toggle, hitstop/flash/slash arcs/shake, 4 stages incl. Baron Crow Boss
+- [x] `KG-018` (P0) Core Overlays: Wardrobe (hat/weapon/trail), Recruit/Feed Cat Squad, Fishdex Encyclopedia + Sell All, Achievements + Toast, Story Journal, Settings (audio/shake/time/lang/save/reset)
+- [x] `KG-019` (P0) `PlatformAdapter.ts` (Web + Discord/Steam/Capacitor readiness) & `tools/verify_visual.py` Playwright 6-scene smoke/screenshot verifier (0 errors)
+
+## Sprint 2 — Visual Juice, Shaders & Bilingual VI/EN Polish
+- [ ] `KG-020` (P1) Custom WebGL GLSL pipelines in Phaser 3 (water scanline ripple shader, warm sunset vignette + subtle bloom, underwater caustics, grass micro-sway shader) with clean Canvas fallback
+- [ ] `KG-021` (P1) Complete Vietnamese (`VI`) & English (`EN`) localization pass across every menu, tutorial hint, fish entry, achievement, cosmetic, and story beat
+- [ ] `KG-022` (P1) Hand-crafted pixel cat portraits (`32×32`) for dialogue boxes (happy, surprised, grumpy, proud, sleepy) + Baron Crow expressive portrait
+- [ ] `KG-023` (P1) Garden pond fish shadow swimming + random splashing rings + leaping koi ambient FX
+- [ ] `KG-024` (P1) Dynamic weather system in Garden & Fishing (Clear, Gentle Breeze, Golden Petals, Cozy Drizzle with water ripple hits & soft rain noise!)
+- [ ] `KG-025` (P1) Polished 9-slice wooden pixel frames, custom pixel cursor, hover animations, sound feedback on every button
+
+## Sprint 3 — Second Mini-Game, Garden Decor & Deeper Cat Care
+- [ ] `KG-030` (P1) Placeable Garden Decorations Shop (Cat Cushion, Fish Shrine, Paper Lantern, Scratching Post, Campfire w/ glowing embers, Stone Bridge, Sakura Tree, Cardboard Fort) that cats interact with!
+- [ ] `KG-031` (P1) Interactive Tall Grass discoveries (rustling fireflies, shiny beetles, buried Fish Coins, rare catnip sprouts)
+- [ ] `KG-032` (P1) Mini-Game #2: *Dusk Firefly & Leaf Catcher* (cozy 30s arcade bonus for stars, catnip & exclusive Lantern Hat)
+- [ ] `KG-033` (P1) Cat Traits & Personality bubbles (emote pixel icons above heads: fish craving, sleepy Zzz, music note, heart, curiosity `?`, chasing butterflies)
+- [ ] `KG-034` (P2) Enhanced multi-frame cat animations (4-frame walk, tail swish, blinking eyes, sleep curl, happy hop, fishing rod cast/tug pose)
+
+## Sprint 4 — Multi-Biome Fishing Expansion & Rod Upgrades
+- [ ] `KG-040` (P1) Unlockable 5 Fishing Maps with unique parallax/palettes: Woodland Pond, Sunset Harbor, Sakura Brook, Moonlit Lagoon, Sunken Castle Moat
+- [ ] `KG-041` (P1) Expand Fishdex to 24+ unique pixel species + Shiny/Golden rare variants + trophy crowns (`S`/`M`/`L`/`★KING`)
+- [ ] `KG-042` (P1) Fishing Rod & Bait Upgrade Shop (Bamboo, Oak, Coral, Starlight, Golden Sardine Rod; Worm, Shrimp, Glow Firefly, Royal Lure)
+- [ ] `KG-043` (P2) Underwater sunken treasure chests (hook during fishing for rare hats, gems, or lore scraps)
+
+## Sprint 5 — Campaign Chapters 2–5, New Enemies, Bosses & Tactical Depth
+- [ ] `KG-050` (P1) Chapter 2 *Mossy Aqueduct* (3 stages + King Mudslime splitting boss + parallax stone arches & dripping water)
+- [ ] `KG-051` (P1) Chapter 3 *Harbor Pier* (3 stages + Admiral Pinch armored crab boss + waves & lighthouse parallax)
+- [ ] `KG-052` (P1) Chapter 4 *Sakura Bridge* (3 stages + Ronin Raccoon dash boss + falling sakura storm parallax)
+- [ ] `KG-053` (P1) Chapter 5 *Golden Belfry* (3 stages + Emperor Seagull multi-phase boss + epic victory ending comic card!)
+- [ ] `KG-054` (P1) Cat Squad Deck / Loadout & Mid-Battle Worker-Cat Energy Upgrade + Cat Cannon special ("Giant Sardine Splash"!)
+- [ ] `KG-055` (P2) Endless "Sunset Survival" Wave Mode + local personal best leaderboard
+
+## Sprint 6 — Mini-Game #3 (Fish Grill Kitchen), Gear Crafting & Audio Upgrade
+- [ ] `KG-060` (P1) Mini-Game #3: *Grandpa's Fish Grill* — cozy timing mini-game cooking caught fish into gourmet bento (HP/ATK/Speed/Crit/Luck battle buffs!)
+- [ ] `KG-061` (P2) Expand Wardrobe to 18+ funny hats/armor, 10+ weapons, 8+ aura trails, 10+ cat skins (unlockable via bosses, Fishdex, achievements, crafting)
+- [ ] `KG-062` (P1) Multi-track layered procedural BGM (add percussion intensity during Boss phase, dusk music-box variant, cozy campfire crackle + seagull ambience)
+- [ ] `KG-063` (P2) Custom generated AI Chapter Story Cards (`image-generator`) for Chapters 2, 3, 4, 5, and Ending Feast
+
+## Sprint 7 — Polish, Accessibility, Store & Discord Readiness
+- [ ] `KG-070` (P1) Mobile/Touch virtual controls & responsive layout audit (iPhone/Android/Discord Activity aspect ratios)
+- [ ] `KG-071` (P1) Full keyboard navigation, pause menu (`Esc`), first-time gentle diegetic tutorial pointers, tooltip hovers
+- [ ] `KG-072` (P2) Photo Mode in Cozy Garden (hide HUD, apply cozy frame/filter, download crisp PNG snapshot!)
+- [ ] `KG-073` (P2) Discord Embedded App SDK optional bridge, GitHub Pages CI deploy workflow (`.github/workflows/deploy.yml`), itch.io packaging script (`tools/package_itch.py`), Steam Electron/Tauri readiness guide
+- [ ] `KG-074` (P1) Performance profiling pass (object pooling for particles/ripples/text, zero per-frame allocations in hot loops, steady 60 FPS)
+- [ ] `KG-075` (P2) Showcase `README.md` with real gameplay screenshots + animated GIF recorded via Playwright + `ffmpeg`!

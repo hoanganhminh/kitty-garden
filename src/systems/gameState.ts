@@ -1,0 +1,304 @@
+import { CAT_BREEDS, CAT_BREED_MAP, type CatBreedId } from '../data/cats.ts';
+import { HATS, HAT_MAP, TRAILS, WEAPONS, WEAPON_MAP } from '../data/cosmetics.ts';
+import { FISH_MAP, type FishingSpotId } from '../data/fish.ts';
+import type { Lang } from '../data/i18n.ts';
+
+export type SkyMood = 'auto' | 'day' | 'sunset' | 'night';
+
+export interface CatInstanceState {
+  breedId: CatBreedId;
+  level: number;
+  xp: number;
+  bond: number; // 0..100+
+  mood: number; // 0..100
+  hatId: string;
+  weaponId: string;
+  trailId: string;
+}
+
+export interface FishDexEntry {
+  caughtCount: number;
+  bestWeight: number;
+}
+
+export interface SettingsState {
+  masterVolume: number; // 0..1
+  bgmVolume: number; // 0..1
+  sfxVolume: number; // 0..1
+  muted: boolean;
+  screenShake: boolean;
+  skyMood: SkyMood;
+  lang: Lang;
+  autoBattle: boolean;
+}
+
+export interface StatsState {
+  totalPets: number;
+  totalFishCaught: number;
+  totalFishFed: number;
+  totalBattlesWon: number;
+  totalEnemiesDefeated: number;
+  totalGrassRustles: number;
+  bossBaronDefeated: boolean;
+}
+
+export interface GameStateData {
+  version: number;
+  coins: number;
+  storySeen: boolean;
+  selectedCatId: CatBreedId;
+  activeFishingSpot: FishingSpotId;
+  unlockedSpots: FishingSpotId[];
+  cats: Record<string, CatInstanceState>;
+  ownedCats: CatBreedId[];
+  ownedHats: string[];
+  ownedWeapons: string[];
+  ownedTrails: string[];
+  fishBag: Record<string, number>; // fishId -> count
+  fishDex: Record<string, FishDexEntry>;
+  clearedStages: string[];
+  unlockedAchievements: string[];
+  settings: SettingsState;
+  stats: StatsState;
+}
+
+export function xpNeededForLevel(level: number): number {
+  return Math.round(30 + (level - 1) * 28 + Math.pow(level - 1, 1.45) * 14);
+}
+
+export function createInitialGameState(): GameStateData {
+  const starter = CAT_BREED_MAP.mochi;
+  return {
+    version: 1,
+    coins: 65,
+    storySeen: false,
+    selectedCatId: 'mochi',
+    activeFishingSpot: 'harbor',
+    unlockedSpots: ['harbor', 'pond'],
+    ownedCats: ['mochi'],
+    cats: {
+      mochi: {
+        breedId: 'mochi',
+        level: 1,
+        xp: 0,
+        bond: 10,
+        mood: 90,
+        hatId: starter.defaultHat,
+        weaponId: starter.defaultWeapon,
+        trailId: 'none',
+      },
+    },
+    ownedHats: ['none', 'knight_helm'],
+    ownedWeapons: ['none', 'knight_sword'],
+    ownedTrails: ['none'],
+    fishBag: { sardine: 1 },
+    fishDex: {},
+    clearedStages: [],
+    unlockedAchievements: [],
+    settings: {
+      masterVolume: 0.75,
+      bgmVolume: 0.45,
+      sfxVolume: 0.8,
+      muted: false,
+      screenShake: true,
+      skyMood: 'sunset',
+      lang: 'en',
+      autoBattle: false,
+    },
+    stats: {
+      totalPets: 0,
+      totalFishCaught: 0,
+      totalFishFed: 0,
+      totalBattlesWon: 0,
+      totalEnemiesDefeated: 0,
+      totalGrassRustles: 0,
+      bossBaronDefeated: false,
+    },
+  };
+}
+
+export interface ComputedCatStats {
+  maxHp: number;
+  atk: number;
+  critChance: number;
+  moveSpeed: number;
+  attackRange: number;
+  attackInterval: number;
+  deployCost: number;
+  cooldownSec: number;
+}
+
+export function getCatCombatStats(cat: CatInstanceState): ComputedCatStats {
+  const breed = CAT_BREED_MAP[cat.breedId];
+  const hat = HAT_MAP[cat.hatId] ?? HAT_MAP.none;
+  const weapon = WEAPON_MAP[cat.weaponId] ?? WEAPON_MAP.none;
+  const lvScale = 1 + (cat.level - 1) * 0.16;
+  const bondBonus = 1 + Math.min(cat.bond, 200) * 0.0015;
+  const moodBonus = cat.mood >= 80 ? 1.08 : 1.0;
+
+  return {
+    maxHp: Math.round((breed.baseHp * lvScale + hat.hpBonus) * bondBonus),
+    atk: Math.round((breed.baseAtk * lvScale + hat.atkBonus + weapon.atkBonus) * bondBonus * moodBonus),
+    critChance: Math.min(0.65, 0.08 + weapon.critBonus + (cat.mood >= 90 ? 0.05 : 0)),
+    moveSpeed: breed.moveSpeed,
+    attackRange: breed.attackRange,
+    attackInterval: breed.attackInterval,
+    deployCost: breed.deployCost,
+    cooldownSec: breed.cooldownSec,
+  };
+}
+
+export function petCat(state: GameStateData, breedId: CatBreedId): { bondGain: number; coinBonus: number } {
+  const cat = state.cats[breedId];
+  if (!cat) return { bondGain: 0, coinBonus: 0 };
+  cat.mood = Math.min(100, cat.mood + 10);
+  cat.bond += 2;
+  state.stats.totalPets += 1;
+  const coinBonus = state.stats.totalPets % 5 === 0 ? 5 : 1;
+  state.coins += coinBonus;
+  return { bondGain: 2, coinBonus };
+}
+
+export function addCaughtFish(
+  state: GameStateData,
+  fishId: string,
+  weight: number,
+): { isNewSpecies: boolean; isNewRecord: boolean } {
+  state.fishBag[fishId] = (state.fishBag[fishId] ?? 0) + 1;
+  state.stats.totalFishCaught += 1;
+
+  const prev = state.fishDex[fishId];
+  const isNewSpecies = !prev;
+  const isNewRecord = !prev || weight > prev.bestWeight;
+
+  state.fishDex[fishId] = {
+    caughtCount: (prev?.caughtCount ?? 0) + 1,
+    bestWeight: prev ? Math.max(prev.bestWeight, weight) : weight,
+  };
+  return { isNewSpecies, isNewRecord };
+}
+
+export function feedFishToCat(
+  state: GameStateData,
+  breedId: CatBreedId,
+  fishId: string,
+): { ok: boolean; leveledUp: boolean; newLevel: number; xpGain: number } {
+  const cat = state.cats[breedId];
+  const def = FISH_MAP[fishId];
+  const count = state.fishBag[fishId] ?? 0;
+  if (!cat || !def || count <= 0) {
+    return { ok: false, leveledUp: false, newLevel: cat?.level ?? 1, xpGain: 0 };
+  }
+  state.fishBag[fishId] = count - 1;
+  if (state.fishBag[fishId] <= 0) delete state.fishBag[fishId];
+
+  const xpGain = def.xpValue;
+  cat.xp += xpGain;
+  cat.mood = Math.min(100, cat.mood + 18);
+  cat.bond += 4;
+  state.stats.totalFishFed += 1;
+
+  let leveledUp = false;
+  while (cat.xp >= xpNeededForLevel(cat.level)) {
+    cat.xp -= xpNeededForLevel(cat.level);
+    cat.level += 1;
+    leveledUp = true;
+  }
+  return { ok: true, leveledUp, newLevel: cat.level, xpGain };
+}
+
+export function sellAllFish(state: GameStateData): { count: number; coinsEarned: number } {
+  let count = 0;
+  let coinsEarned = 0;
+  for (const [fishId, qty] of Object.entries(state.fishBag)) {
+    const def = FISH_MAP[fishId];
+    if (!def || qty <= 0) continue;
+    count += qty;
+    coinsEarned += def.sellValue * qty;
+  }
+  state.fishBag = {};
+  state.coins += coinsEarned;
+  return { count, coinsEarned };
+}
+
+export function totalBagFishCount(state: GameStateData): number {
+  return Object.values(state.fishBag).reduce((sum, n) => sum + (n > 0 ? n : 0), 0);
+}
+
+export function recruitCat(state: GameStateData, breedId: CatBreedId): boolean {
+  const def = CAT_BREEDS.find((b) => b.id === breedId);
+  if (!def || state.ownedCats.includes(breedId)) return false;
+  if (state.coins < def.cost) return false;
+  state.coins -= def.cost;
+  state.ownedCats.push(breedId);
+  const hatId = state.ownedHats.includes(def.defaultHat) ? def.defaultHat : 'none';
+  const weaponId = state.ownedWeapons.includes(def.defaultWeapon) ? def.defaultWeapon : 'none';
+  state.cats[breedId] = {
+    breedId,
+    level: 1,
+    xp: 0,
+    bond: 10,
+    mood: 90,
+    hatId,
+    weaponId,
+    trailId: 'none',
+  };
+  return true;
+}
+
+export function buyOrEquipCosmetic(
+  state: GameStateData,
+  breedId: CatBreedId,
+  slot: 'hat' | 'weapon' | 'trail',
+  itemId: string,
+): { ok: boolean; bought: boolean } {
+  const cat = state.cats[breedId];
+  if (!cat) return { ok: false, bought: false };
+
+  if (slot === 'hat') {
+    const def = HATS.find((h) => h.id === itemId);
+    if (!def) return { ok: false, bought: false };
+    let bought = false;
+    if (!state.ownedHats.includes(itemId)) {
+      if (state.coins < def.cost) return { ok: false, bought: false };
+      state.coins -= def.cost;
+      state.ownedHats.push(itemId);
+      bought = true;
+    }
+    cat.hatId = itemId;
+    return { ok: true, bought };
+  }
+
+  if (slot === 'weapon') {
+    const def = WEAPONS.find((w) => w.id === itemId);
+    if (!def) return { ok: false, bought: false };
+    let bought = false;
+    if (!state.ownedWeapons.includes(itemId)) {
+      if (state.coins < def.cost) return { ok: false, bought: false };
+      state.coins -= def.cost;
+      state.ownedWeapons.push(itemId);
+      bought = true;
+    }
+    cat.weaponId = itemId;
+    return { ok: true, bought };
+  }
+
+  const def = TRAILS.find((tr) => tr.id === itemId);
+  if (!def) return { ok: false, bought: false };
+  let bought = false;
+  if (!state.ownedTrails.includes(itemId)) {
+    if (state.coins < def.cost) return { ok: false, bought: false };
+    state.coins -= def.cost;
+    state.ownedTrails.push(itemId);
+    bought = true;
+  }
+  cat.trailId = itemId;
+  return { ok: true, bought };
+}
+
+export function getFishingLuckBonus(state: GameStateData): number {
+  let bonus = 0;
+  if (state.ownedCats.includes('midnight')) bonus += 0.12;
+  if (state.ownedCats.includes('golden')) bonus += 0.1;
+  return bonus;
+}

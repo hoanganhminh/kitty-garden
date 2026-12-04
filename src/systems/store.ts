@@ -1,0 +1,194 @@
+import type { AchievementDef } from '../data/achievements.ts';
+import type { CatBreedId } from '../data/cats.ts';
+import type { FishingSpotId } from '../data/fish.ts';
+import { sound } from '../audio/SoundEngine.ts';
+import { platform } from '../platform/PlatformAdapter.ts';
+import { evaluateAchievements } from './achievements.ts';
+import {
+  addCaughtFish,
+  buyOrEquipCosmetic,
+  createInitialGameState,
+  feedFishToCat,
+  petCat,
+  recruitCat,
+  sellAllFish,
+  type GameStateData,
+  type SettingsState,
+} from './gameState.ts';
+import { clearStorage, loadFromStorage, saveToStorage } from './saveSystem.ts';
+
+type Listener = () => void;
+type AchievementListener = (def: AchievementDef) => void;
+
+class GameStore {
+  state: GameStateData;
+  hadSave: boolean;
+  private listeners = new Set<Listener>();
+  private achListeners = new Set<AchievementListener>();
+  private saveTimer: number | null = null;
+
+  constructor() {
+    const loaded = loadFromStorage();
+    this.state = loaded.state;
+    this.hadSave = loaded.hadSave;
+    sound.syncSettings(this.state.settings);
+  }
+
+  subscribe(fn: Listener): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  onAchievement(fn: AchievementListener): () => void {
+    this.achListeners.add(fn);
+    return () => this.achListeners.delete(fn);
+  }
+
+  private emit(immediateSave = false): void {
+    const unlocked = evaluateAchievements(this.state);
+    for (const def of unlocked) {
+      platform.unlockPlatformAchievement(def.id);
+      sound.levelUp();
+      this.achListeners.forEach((fn) => fn(def));
+    }
+    this.listeners.forEach((fn) => fn());
+    this.scheduleSave(immediateSave);
+  }
+
+  private scheduleSave(immediate: boolean): void {
+    if (immediate) {
+      if (this.saveTimer !== null && typeof window !== 'undefined') {
+        window.clearTimeout(this.saveTimer);
+        this.saveTimer = null;
+      }
+      saveToStorage(this.state);
+      this.hadSave = true;
+      return;
+    }
+    if (typeof window === 'undefined') return;
+    if (this.saveTimer !== null) return;
+    this.saveTimer = window.setTimeout(() => {
+      this.saveTimer = null;
+      saveToStorage(this.state);
+      this.hadSave = true;
+    }, 600);
+  }
+
+  saveNow(): void {
+    this.scheduleSave(true);
+  }
+
+  resetAll(): void {
+    clearStorage();
+    this.state = createInitialGameState();
+    this.hadSave = false;
+    sound.syncSettings(this.state.settings);
+    this.listeners.forEach((fn) => fn());
+  }
+
+  markStorySeen(): void {
+    this.state.storySeen = true;
+    this.emit(true);
+  }
+
+  selectCat(breedId: CatBreedId): void {
+    if (!this.state.cats[breedId]) return;
+    this.state.selectedCatId = breedId;
+    this.emit();
+  }
+
+  pet(breedId: CatBreedId): { bondGain: number; coinBonus: number } {
+    const res = petCat(this.state, breedId);
+    this.emit();
+    return res;
+  }
+
+  recordGrassRustle(count: number): void {
+    if (count <= 0) return;
+    this.state.stats.totalGrassRustles += count;
+    if (this.state.stats.totalGrassRustles >= 40 && !this.state.unlockedAchievements.includes('grass_hopper')) {
+      this.emit();
+    }
+  }
+
+  catchFish(fishId: string, weight: number): { isNewSpecies: boolean; isNewRecord: boolean } {
+    const res = addCaughtFish(this.state, fishId, weight);
+    this.emit(true);
+    return res;
+  }
+
+  feed(breedId: CatBreedId, fishId: string) {
+    const res = feedFishToCat(this.state, breedId, fishId);
+    if (res.ok) this.emit(true);
+    return res;
+  }
+
+  sellAllFish() {
+    const res = sellAllFish(this.state);
+    if (res.count > 0) this.emit(true);
+    return res;
+  }
+
+  recruit(breedId: CatBreedId): boolean {
+    const ok = recruitCat(this.state, breedId);
+    if (ok) {
+      this.state.selectedCatId = breedId;
+      this.emit(true);
+    }
+    return ok;
+  }
+
+  buyOrEquip(breedId: CatBreedId, slot: 'hat' | 'weapon' | 'trail', itemId: string) {
+    const res = buyOrEquipCosmetic(this.state, breedId, slot, itemId);
+    if (res.ok) this.emit(true);
+    return res;
+  }
+
+  unlockSpot(spotId: FishingSpotId, cost: number): boolean {
+    if (this.state.unlockedSpots.includes(spotId)) {
+      this.state.activeFishingSpot = spotId;
+      this.emit();
+      return true;
+    }
+    if (this.state.coins < cost) return false;
+    this.state.coins -= cost;
+    this.state.unlockedSpots.push(spotId);
+    this.state.activeFishingSpot = spotId;
+    this.emit(true);
+    return true;
+  }
+
+  setSpot(spotId: FishingSpotId): void {
+    if (!this.state.unlockedSpots.includes(spotId)) return;
+    this.state.activeFishingSpot = spotId;
+    this.emit();
+  }
+
+  recordBattleVictory(stageId: string, coinsEarned: number, defeatedBoss: boolean): boolean {
+    const isFirst = !this.state.clearedStages.includes(stageId);
+    if (isFirst) this.state.clearedStages.push(stageId);
+    this.state.coins += coinsEarned;
+    this.state.stats.totalBattlesWon += 1;
+    if (defeatedBoss) this.state.stats.bossBaronDefeated = true;
+    this.emit(true);
+    return isFirst;
+  }
+
+  addCoins(amount: number): void {
+    if (amount <= 0) return;
+    this.state.coins += Math.floor(amount);
+    this.emit();
+  }
+
+  addEnemiesDefeated(count: number): void {
+    this.state.stats.totalEnemiesDefeated += count;
+  }
+
+  updateSettings(patch: Partial<SettingsState>): void {
+    this.state.settings = { ...this.state.settings, ...patch };
+    sound.syncSettings(this.state.settings);
+    this.emit(true);
+  }
+}
+
+export const store = new GameStore();

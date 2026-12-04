@@ -1,0 +1,28 @@
+export interface AchievementDef {
+  id: string;
+  title: string;
+  titleVi: string;
+  desc: string;
+  descVi: string;
+  rewardCoins: number;
+  iconFrame: number;
+}
+
+export const ACHIEVEMENTS: readonly AchievementDef[] = [
+  { id: 'first_pet', title: 'Warm Purrs', titleVi: 'Tiếng Gừ Ấm Áp', desc: 'Pet a cat in the Cozy Garden.', descVi: 'Vuốt ve một bé mèo trong vườn.', rewardCoins: 20, iconFrame: 2 },
+  { id: 'pet_lover', title: 'Chief Headpatter', titleVi: 'Trùm Nựng Mèo', desc: 'Pet cats 15 times total.', descVi: 'Vuốt ve mèo đủ 15 lần.', rewardCoins: 55, iconFrame: 2 },
+  { id: 'first_fish', title: 'Gone Fishin’', titleVi: 'Cần Thủ Tập Sự', desc: 'Catch your very first fish.', descVi: 'Câu được chú cá đầu tiên.', rewardCoins: 25, iconFrame: 1 },
+  { id: 'angler_10', title: 'Sunset Angler', titleVi: 'Ngư Dân Hoàng Hôn', desc: 'Catch 10 fish total.', descVi: 'Câu tổng cộng 10 chú cá.', rewardCoins: 80, iconFrame: 4 },
+  { id: 'fishdex_5', title: 'Pond Scholar', titleVi: 'Học Giả Ao Cá', desc: 'Discover 5 unique fish species.', descVi: 'Mở khóa 5 loài cá khác nhau.', rewardCoins: 90, iconFrame: 7 },
+  { id: 'legend_catch', title: 'Golden Glint', titleVi: 'Ánh Kim Lấp Lánh', desc: 'Catch the legendary Golden Sardine!', descVi: 'Câu được Cá Mòi Hoàng Kim huyền thoại!', rewardCoins: 200, iconFrame: 6 },
+  { id: 'fashion_cat', title: 'Dapper Fuzzball', titleVi: 'Mèo Có Gu', desc: 'Buy any new hat, weapon, or aura.', descVi: 'Mua một món mũ, vũ khí hoặc hiệu ứng mới.', rewardCoins: 40, iconFrame: 5 },
+  { id: 'full_squad', title: 'Catnip Fellowship', titleVi: 'Biệt Đội Cỏ Mèo', desc: 'Recruit 3 cats into your garden.', descVi: 'Chiêu mộ 3 bé mèo vào vườn.', rewardCoins: 100, iconFrame: 2 },
+  { id: 'first_win', title: 'Gate Crasher', titleVi: 'Phá Cổng Thành', desc: 'Clear your first Castle Road stage.', descVi: 'Vượt qua màn chiến đấu đầu tiên.', rewardCoins: 50, iconFrame: 3 },
+  { id: 'baron_slayer', title: 'Feather Dusted!', titleVi: 'Phủi Lông Nam Tước', desc: 'Defeat Boss Baron Crow at Belltower Perch.', descVi: 'Đánh bại Boss Nam Tước Quạ.', rewardCoins: 180, iconFrame: 6 },
+  { id: 'well_fed', title: 'Happy Belly', titleVi: 'No Căng Bụng', desc: 'Feed fish to level up a cat.', descVi: 'Cho mèo ăn cá để tăng cấp.', rewardCoins: 35, iconFrame: 1 },
+  { id: 'grass_hopper', title: 'Grass Rustler', titleVi: 'Quậy Bụi Cỏ', desc: 'Wade through tall grass 40 times.', descVi: 'Chạy xuyên qua cỏ cao 40 lần.', rewardCoins: 30, iconFrame: 9 },
+];
+
+export const ACHIEVEMENT_MAP = Object.fromEntries(
+  ACHIEVEMENTS.map((a) => [a.id, a]),
+) as Record<string, AchievementDef>;

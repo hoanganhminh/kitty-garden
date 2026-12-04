@@ -1,0 +1,110 @@
+{
+  "project": "kitty-garden",
+  "title": "Kitty Garden: Whiskers & Waves",
+  "repository": "https://github.com/hoanganhminh/kitty-garden.git",
+  "version": "0.1.0",
+  "currentSprint": 2,
+  "totalSprintsPlanned": 7,
+  "autoEvolveThreshold": 15,
+  "goals": [
+    {
+      "id": "GOAL-00",
+      "sprint": 0,
+      "name": "Studio Bootstrap, GitHub Skills & Vision Docs",
+      "status": "done",
+      "criteria": [
+        "Git repo linked to origin main",
+        "4 reference images preserved in docs/references/",
+        "20+ open-source gamedev skills installed in .agents/skills/ with license notices",
+        "AGENTS.md, GDD, Story Bible, Art Style Guide, Backlog created",
+        "Custom pixel-art Title Hero & Story Prologue key art generated"
+      ]
+    },
+    {
+      "id": "GOAL-01",
+      "sprint": 1,
+      "name": "Playable Vertical Slice (Garden + Fishing + Battle + Audio + Save)",
+      "status": "done",
+      "criteria": [
+        "Crisp deterministic pixel sprites generated via tools/generate_sprites.py",
+        "Playable Title, Prologue Story, Garden (tall grass + pond), Fishing (Boids + Bayer sky), Battle (parallax castle + Mochi + squad + Baron Crow)",
+        "Wardrobe, Shop, Fishdex, Achievements, Settings, Save/Load working",
+        "Procedural Web Audio BGM + SFX working",
+        "typecheck, vitest, vite build, and Playwright visual verification pass with 0 console errors",
+        "Committed and pushed to origin main"
+      ]
+    },
+    {
+      "id": "GOAL-02",
+      "sprint": 2,
+      "name": "SpriteCook Shaders, Dynamic Weather, Portraits & VI/EN i18n",
+      "status": "pending",
+      "criteria": [
+        "Custom WebGL GLSL pixel shaders with Canvas fallback",
+        "Dynamic weather system (clear, breeze, petals, drizzle with ripples)",
+        "Expressive 32x32 dialogue portraits for all main cats & Baron Crow",
+        "Full English & Vietnamese language switch",
+        "Visual polish score >= 8/10 from qa-agent screenshot audit"
+      ]
+    },
+    {
+      "id": "GOAL-03",
+      "sprint": 3,
+      "name": "Interactive Garden Decor, Grass Secrets & Firefly Mini-Game",
+      "status": "pending",
+      "criteria": [
+        "8+ placeable interactive garden decorations with cat interaction AI",
+        "Tall grass hidden collectibles & shiny bugs",
+        "Playable Dusk Firefly & Leaf Catcher mini-game",
+        "Richer multi-frame cat animations & emote bubbles"
+      ]
+    },
+    {
+      "id": "GOAL-04",
+      "sprint": 4,
+      "name": "5 Fishing Biomes, 24+ Fish Species, Rods, Bait & Sunken Treasure",
+      "status": "pending",
+      "criteria": [
+        "All 5 distinct cross-section fishing maps playable with bespoke palettes",
+        "24+ pixel fish sprites + rare golden shiny variants + size crowns",
+        "Rod & bait upgrade shop + sunken treasure chests"
+      ]
+    },
+    {
+      "id": "GOAL-05",
+      "sprint": 5,
+      "name": "Full 5-Chapter Campaign, 5 Bosses, Cat Cannon & Endless Mode",
+      "status": "pending",
+      "criteria": [
+        "15 campaign stages across 5 parallax biomes + 5 unique bosses",
+        "Squad loadout editor + mid-battle energy upgrades + Sardine Splash cannon",
+        "Endless Sunset Survival mode"
+      ]
+    },
+    {
+      "id": "GOAL-06",
+      "sprint": 6,
+      "name": "Fish Grill Mini-Game, Expanded Cosmetics & Layered Boss Audio",
+      "status": "pending",
+      "criteria": [
+        "Playable Grandpa's Fish Grill cooking mini-game granting battle bentos",
+        "18+ funny hats/armor, 10+ weapons, 8+ trails, 10+ cat skins",
+        "Dynamic layered BGM + ambient sea/rain/campfire foley",
+        "Chapter 2-5 + Ending key art comic cards generated"
+      ]
+    },
+    {
+      "id": "GOAL-07",
+      "sprint": 7,
+      "name": "Touch Controls, Photo Mode, Packaging & Showcase README GIFs",
+      "status": "pending",
+      "criteria": [
+        "Responsive touch controls & Discord/Steam/itch packaging scripts",
+        "Garden Photo Mode PNG export",
+        "GitHub Pages CI workflow",
+        "60 FPS performance optimization pass",
+        "README.md updated with screenshots and ffmpeg gameplay GIF"
+      ]
+    }
+  ]
+}
