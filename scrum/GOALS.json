@@ -2,10 +2,10 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.8.0",
-  "currentSprint": 9,
-  "totalSprintsPlanned": 12,
-  "autoEvolveThreshold": 15,
+  "version": "0.9.0",
+  "currentSprint": 10,
+  "totalSprintsPlanned": 18,
+  "autoEvolveThreshold": 25,
   "goals": [
     {
       "id": "GOAL-00",
@@ -121,52 +121,128 @@
     {
       "id": "GOAL-09",
       "sprint": 9,
-      "name": "Mini-Game #4 (Lily Pad Hop), Cat Pair Bonds & Crowned Mochi Portrait",
-      "status": "pending",
+      "name": "Camera Zoom, Deep Interactive Objects, Extra Woodland Props/Critters & Crowned Mochi Portrait",
+      "status": "done",
       "criteria": [
-        "Playable Mini-Game #4 (Lily Pad Hop) with pure lilyHopSim logic, S/A/B/C ranks, splash FX & persisted best score",
-        "Cat Friendship Pair Synergy buffs active in BattleScene with double-heart Garden emotes & Cats modal indicators",
-        "Crowned Mochi 9th 32x32 portrait frame added to portraits_sheet.png with verified shared frame-index map",
-        "Idle blink micro-animation frames on cats & multi-species fish shadow variety drifting in the woodland pond"
+        "Crisp nearest-neighbor camera zoom (1x / 1.5x / 2x) via mouse wheel, Z/+/- keys, 2-finger mobile pinch & HUD badge with smooth hero follow while HUD/modals stay locked on un-shaded uiCam",
+        "Deep interactive world objects with bounce/particle/sound FX and cooldown rewards (oak & pine trees, bushes flushing butterflies, fallen log, mushroom ring, wishing well, mailbox postcards, lantern on/off toggle, sardine shrine, cardboard fort)",
+        "Expanded woodland props (props_extra.png) & animated colorful critters (critters_sheet.png: 3 butterflies, dragonfly, frog, duckling) with strict [0, 255] binary alpha & dark outlines",
+        "Crowned Mochi 32x32 portrait (portrait_mochi_crown.png) wired into Ch.5 Sunset Sardine Feast ending epilogue",
+        "Unit tests for cameraZoom.ts (41/41 passing) & 18-scene Playwright visual check including 12_garden_zoom.png"
       ]
     },
     {
       "id": "GOAL-10",
       "sprint": 10,
-      "name": "Seasonal Festivals (Tết Peach Blossom, Winter Snow Shader, Spooky Lantern Night)",
+      "name": "True Crisp Pixel Bitmap Font & High-Detail Texture Upgrade Pass (Meadow/Pond/UI 9-Slice)",
       "status": "pending",
       "criteria": [
-        "Tết Festival pack: Áo Dài trim, Nón Lá hat, Peach Blossom tree decor & lucky red envelope grass secret",
-        "Winter Cozy Snowfall shader/particles, Red Knit Scarf accessory & frosty pond rim accents",
-        "Spooky Lantern Night pack: Pumpkin Hat, glowing amber/violet fog weather & floating cat wisps",
-        "Mid-Autumn Mooncake bento buff & paper star lantern decor",
-        "Persistent Seasonal Festival theme switcher in Settings/Garden"
+        "Custom deterministic bitmap pixel font atlas (small HUD + bold header) supporting full ASCII & Vietnamese diacritics with zero blurry/spindly system canvas strokes",
+        "All primary HUD, modal headers, dialogue & floating popups migrated to integer-snapped crisp pixel BitmapText",
+        "Multi-pass high-detail meadow grass tiles, ordered Bayer dirt-trail edges, clover/pebble scatter & dappled canopy shadows",
+        "Upgraded reflective pond shoreline rim, submerged stone shelf gradient, animated foam pixels & sharper reflections",
+        "Hand-pixelled walnut wood & brass 9-slice UI frames across modals, docks, pills & reward cards"
       ]
     },
     {
       "id": "GOAL-11",
       "sprint": 11,
-      "name": "Boss Rush Gauntlet, 6-Slot Squad Deck Editor & Ch.2-4 Comic Story Cards",
+      "name": "Mobile-First Touch UI (Virtual Joystick, Responsive Portrait/Landscape Scaling, Pinch Zoom, Larger Hitboxes)",
       "status": "pending",
       "criteria": [
-        "Boss Rush Gauntlet pitting players against all 5 bosses back-to-back with snack recovery, timer & best record",
-        "6-slot Squad Deck Editor supporting toggle/reorder, synergy preview & preset swap",
-        "Elemental weapon bonus badges (Sun/Tide/Blossom/Iron) across all 10 weapons",
-        "Custom 16-bit AI key art story cards for Chapters 2, 3 & 4 cleanly processed to 480x270",
-        "Bilingual EN/VI pre-boss banter portrait dialogues for Chapters 2-5"
+        "Safe-area-aware responsive HUD layout supporting desktop 16:9, mobile landscape, mobile portrait & Discord Activities without stretching pixel art",
+        "Translucent cozy virtual thumb joystick / D-pad for touch devices (plus Settings toggle override)",
+        "Two-finger pinch-to-zoom (1x / 1.5x / 2x) and single-finger clamped camera pan without breaking decor drag or pet taps",
+        "Enlarged >= 44px equivalent tap hitboxes on all HUD buttons, world objects, cats & battle deploy cards",
+        "Mobile portrait (390x844) & landscape (844x390) Playwright screenshot verification passing with 0 errors"
       ]
     },
     {
       "id": "GOAL-12",
       "sprint": 12,
-      "name": "Ambient Sound Jukebox, Discord/Steam SDK Hooks & v1.0.0 Launch Polish",
+      "name": "Bespoke Parallax Art Engine — Unique Hand-Pixelled Parallax Layers for Ch.2–Ch.5 (No Tints!) & Ch.2–4 AI Story Cards",
       "status": "pending",
       "criteria": [
-        "Garden Music-Box Jukebox & independent ambient foley mixer (waves, campfire, seagulls, crickets, rain)",
-        "Object pooling stress pass sustaining 60 FPS with 100+ active entities",
+        "Unique seamless mod-480 4-layer hand-pixelled parallax backgrounds for Ch.2 Mossy Aqueduct, Ch.3 Sunset Harbor, Ch.4 Sakura Bridge & Ch.5 Golden Belfry (zero recycled tint shortcuts)",
+        "Custom 16-bit AI key art comic story cards for Chapters 2, 3 & 4 cleanly downscaled to 480x270 with _hd originals archived",
+        "Witty bilingual EN/VI pre-boss portrait banter dialogues wired for Chapters 2–5"
+      ]
+    },
+    {
+      "id": "GOAL-13",
+      "sprint": 13,
+      "name": "Massive Garden Asset Pack (2x Scrollable Sanctuary Map, Multi-Species Trees, Cottage, Bridges, Fences, 16 New Decor & Wildlife Critters)",
+      "status": "pending",
+      "criteria": [
+        "2x larger scrollable 960x540 woodland sanctuary map with 4 distinct themed zones, deadzone follow camera & signpost quick-jump",
+        "5 distinct multi-pass shaded tree species (Pine, Birch, Weeping Willow, Sakura, Autumn Maple) with interactive shake loot",
+        "Cozy smoking-chimney cat cottage, arched pond bridges, rustic fences, stone walls & archway gate",
+        "16 new placeable interactive garden decorations (24 total props) with autonomous cat AI interactions & paginated category Decor Shop",
+        "Animated ambient wildlife critters: paddling ducks, splashing frogs, hovering dragonflies, shoreline crabs & tree squirrels"
+      ]
+    },
+    {
+      "id": "GOAL-14",
+      "sprint": 14,
+      "name": "Mini-Game #4 (Lily Pad Hop), Cat Pair Friendship Synergies & Eye-Blink / Tail-Swish Multi-Frame Animations",
+      "status": "pending",
+      "criteria": [
+        "Playable Mini-Game #4 (Lily Pad Hop) with pure lilyHopSim logic, koi boost pads, dragonfly combos, touch/keyboard play, S/A/B/C ranks & saved best score",
+        "Cat Friendship Pair Synergy buffs active in BattleScene with double-heart Garden emotes & Cats modal buddy tooltips",
+        "Staggered idle eye-blink, ear-twitch & tail-swish micro-animations across all 10 cat breeds without cosmetic misalignment",
+        "Expanded sleep/stretch/knead cat FSM behaviors & witty weather/time-reactive bilingual idle barks"
+      ]
+    },
+    {
+      "id": "GOAL-15",
+      "sprint": 15,
+      "name": "Campaign Expansion Part 1 — Chapters 6–7 (Volcano Forge & Frost Glacier, 21 Total Stages, 4 New Enemies, 2 New Bosses)",
+      "status": "pending",
+      "criteria": [
+        "Stages 6-1..7-3 playable (+6 stages = 21 total) across Volcano Forge & Frost Glacier",
+        "Unique seamless mod-480 4-layer bespoke parallax backgrounds & ambient particles for Ch.6 & Ch.7",
+        "4 new animated regular enemies (Ember Beetle, Cinder Imp, Frost Puffin, Glacier Walrus)",
+        "2 new unique animated bosses (Magma Tortoise Pyroclast & Yeti Penguin Lord Shiver) with signature attacks",
+        "Ch.6–7 custom AI 16-bit comic story cards, bilingual banter & verified combat balance unit tests"
+      ]
+    },
+    {
+      "id": "GOAL-16",
+      "sprint": 16,
+      "name": "Campaign Expansion Part 2 — Chapters 8–10 (30 Total Stages, Starlight Ruin, Coral Citadel, Sky Palace, 4 Enemies, 3 Bosses & Boss Rush Gauntlet)",
+      "status": "pending",
+      "criteria": [
+        "Stages 8-1..10-3 playable (30 TOTAL campaign stages across 10 unique chapters!) with bespoke parallax for Starlight Ruin, Coral Citadel & Sky Palace",
+        "4 new late-game enemies (15+ total enemy types) & 3 new unique bosses (10 total unique bosses culminating in Celestial Dragon Aurelion Whisker)",
+        "Playable Boss Rush Gauntlet mode (all 10 bosses + Ch.1-5 tier) with intermission sardine heals, timer & persisted best clear record",
+        "6-slot Squad Deck Editor modal with presets & elemental weapon bonus badges",
+        "Custom AI 16-bit story comic cards for Chapters 8–10 & grand finale epilogue"
+      ]
+    },
+    {
+      "id": "GOAL-17",
+      "sprint": 17,
+      "name": "Fishing & Wardrobe Mega-Pack (8 Fishing Maps, 48 Fish, 36+ Hats, 20 Weapons, 16+ Portraits & Seasonal Festivals)",
+      "status": "pending",
+      "criteria": [
+        "8 playable cross-section fishing maps (+Volcanic Hot Spring, Glacier Ice Hole, Coral Reef Atoll) with unique Bayer skies & depth palettes",
+        "48 total collectible fish species with golden shiny variants, size crowns, EN/VI flavor & 4-page Fishdex",
+        "36+ funny hats/armor, 20 total weapons, +3 late-game rods & +3 special baits",
+        "16+ expressive 32x32 dialogue portraits mapped via verified single-source PORTRAIT_INDEX",
+        "Seasonal Festivals (Tết Áo Dài/Nón Lá/Hoa Đào, Winter Snow Shader, Halloween Spooky Fog, Mid-Autumn Mooncake & Star Lantern) + persistent theme switcher & 10-chapter World Map selector"
+      ]
+    },
+    {
+      "id": "GOAL-18",
+      "sprint": 18,
+      "name": "Audio Jukebox, Ambient Foley Mixer, 60 FPS Object Pooling & Full HD Showcase Trailer GIF (v1.5.0)",
+      "status": "pending",
+      "criteria": [
+        "Garden Music-Box Jukebox & independent ambient foley mixer (waves, campfire, seagulls, crickets, rain, wind chimes)",
+        "Object pooling sustaining smooth 60 FPS with 120+ active entities on the 2x sanctuary map & Chapter 10 battles",
         "Optional dynamic Discord Embedded App SDK hook inside PlatformAdapter.ts with zero web bundle bloat",
-        "Tauri Steam build template config & SteamPipe draft documentation",
-        "v1.0.0 release trailer GIF, updated README showcase & full multi-scene QA regression pass with 0 errors"
+        "Tauri Steam & mobile Capacitor release templates documented in docs/PUBLISHING.md",
+        "Full HD multi-biome showcase trailer GIF, v1.5.0 QA regression (0 errors, legacy save migration) & auto-evolve GOAL-19+ toward v2.0.0"
       ]
     }
   ]

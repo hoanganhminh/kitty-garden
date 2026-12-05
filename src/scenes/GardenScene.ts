@@ -9,6 +9,13 @@ import { attachAtmospherePostFX, updateAtmosphereUniforms, type CozyAtmospherePo
 import { playSceneEnterTransition, transitionToScene, type TransitionStyle } from '../fx/PixelTransition.ts';
 import { WeatherLayer } from '../fx/WeatherLayer.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
+import {
+  ZOOM_LEVELS,
+  canTriggerInteract,
+  computeZoomScroll,
+  nextZoomLevel,
+  stepZoomByWheel,
+} from '../systems/cameraZoom.ts';
 import { totalBagFishCount } from '../systems/gameState.ts';
 import { createGrassTuft, stepGrassTufts, type GrassPusher, type GrassTuftState } from '../systems/grassPhysics.ts';
 import { spawnGrassSecret, stepGrassSecrets, tryCollectGrassSecret, type GrassSecret } from '../systems/grassSecrets.ts';
@@ -44,10 +51,54 @@ interface PlacedDecorNode {
   container: Phaser.GameObjects.Container;
   sprite: Phaser.GameObjects.Image;
   glow?: Phaser.GameObjects.Arc;
+  glowOff?: boolean;
   fxTimer: number;
   x: number;
   y: number;
 }
+
+interface WildlifeCritter {
+  kind: 'butterfly' | 'dragonfly' | 'frog' | 'duck';
+  col: number; // column 0..5 in critters_sheet.png (row 0 = col, row 1 = col + 6)
+  img: Phaser.GameObjects.Image;
+  baseX: number;
+  baseY: number;
+  x: number;
+  y: number;
+  phase: number;
+  speed: number;
+  animRate: number;
+  orbitRx: number;
+  orbitRy: number;
+  rippleTimer: number;
+  zipTimer: number;
+  targetX: number;
+  targetY: number;
+  ttl?: number; // temporary bonus butterfly flushed from a bush
+}
+
+const MAILBOX_POSTCARDS: readonly { en: string; vi: string; color: string }[] = [
+  {
+    en: 'Biscuit: "Grilling fresh sardines at dusk!"',
+    vi: 'Ông Biscuit: "Chiều nay nướng cá mòi giòn nhé!"',
+    color: '#ffe48f',
+  },
+  {
+    en: 'Sesame: "Found a very round pebble. 10/10."',
+    vi: 'Mè Đen: "Nhặt được viên sỏi tròn xoe. 10 điểm!"',
+    color: '#d8e8ff',
+  },
+  {
+    en: 'Matcha: "Napping by the moss. Do not wake."',
+    vi: 'Matcha: "Đang ngủ trưa bãi rêu. Cấm làm phiền."',
+    color: '#b8f2b8',
+  },
+  {
+    en: 'Baron Crow: "CAW! Keep polishing my crown!"',
+    vi: 'Nam Tước Quạ: "QUẠ! Lau bóng vương miện đi!"',
+    color: '#ffb8c8',
+  },
+];
 
 interface Ripple {
   x: number;
@@ -91,6 +142,17 @@ export class GardenScene extends Phaser.Scene {
   private hintTxt!: Phaser.GameObjects.Text;
   private weatherBtnTxt!: Phaser.GameObjects.Text;
   private moodBtnTxt!: Phaser.GameObjects.Text;
+  private zoomBtnTxt!: Phaser.GameObjects.Text;
+  private uiCam!: Phaser.Cameras.Scene2D.Camera;
+  private zoomLevel = 1;
+  private targetZoom = 1;
+  private camFocusX = 240;
+  private camFocusY = 135;
+  private pinchStartDist: number | null = null;
+  private pinchStartZoom = 1;
+  private propCooldowns = new Map<string, number>();
+  private mailboxIdx = 0;
+  private critters: WildlifeCritter[] = [];
   private hudLayer: (Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible)[] = [];
   private photoModeActive = false;
   private photoOverlay: Phaser.GameObjects.Container | null = null;
@@ -121,6 +183,14 @@ export class GardenScene extends Phaser.Scene {
     this.fireflies = [];
     this.decorNodes = [];
     this.grassSecrets = [];
+    this.critters = [];
+    this.propCooldowns.clear();
+    this.zoomLevel = 1;
+    this.targetZoom = 1;
+    this.camFocusX = 240;
+    this.camFocusY = 135;
+    this.pinchStartDist = null;
+    this.pinchStartZoom = 1;
     this.hudLayer = [];
     this.photoModeActive = false;
     this.photoOverlay = null;
@@ -136,27 +206,37 @@ export class GardenScene extends Phaser.Scene {
     const firstSecret = spawnGrassSecret(this.nextSecretId++, this.grassTufts, this.grassSecrets);
     if (firstSecret) this.grassSecrets.push(firstSecret);
     this.buildEnvironmentProps();
+    this.buildWildlifeCritters();
     this.syncDecorNodes();
     this.syncCatActors();
     this.buildAtmosphere();
     this.buildHud();
+
+    // Dedicated 1:1 un-zoomed UI camera so HUD, modals, Polaroid & toasts stay razor crisp!
+    this.cameras.main.setBounds(0, 0, 480, 270).setRoundPixels(true);
+    this.uiCam = this.cameras.add(0, 0, 480, 270, false, 'garden_ui').setRoundPixels(true);
+    this.input.addPointer(1); // enable 2-finger mobile pinch zoom
+    this.syncCameraLayers();
+    this.events.on(Phaser.Scenes.Events.POST_UPDATE, this.syncCameraLayers, this);
 
     this.modals = new ModalController(this, () => {
       this.syncDecorNodes();
       this.syncCatActors();
       this.refreshHud();
       this.updateSkyTint(this.time.now / 1000);
+      this.syncCameraLayers();
     });
 
     this.unsubStore = store.subscribe(() => this.refreshHud());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubStore?.();
+      this.events.off(Phaser.Scenes.Events.POST_UPDATE, this.syncCameraLayers, this);
       sound.setRainAmbience(false);
     });
     bindAchievementToast(this, (fn) => store.onAchievement(fn), () => store.state.settings.lang);
 
     this.cursors = this.input.keyboard!.createCursorKeys();
-    this.wasd = this.input.keyboard!.addKeys('W,A,S,D,E,P,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.wasd = this.input.keyboard!.addKeys('W,A,S,D,E,P,Z,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
     this.input.keyboard?.on('keydown-ESC', () => {
       if (this.photoModeActive) {
         this.setPhotoMode(false);
@@ -167,27 +247,49 @@ export class GardenScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-P', () => {
       this.setPhotoMode(!this.photoModeActive);
     });
+    this.input.keyboard?.on('keydown-Z', () => {
+      if (this.modals.isOpen()) return;
+      this.applyZoom(nextZoomLevel(this.targetZoom));
+    });
+    this.input.keyboard?.on('keydown', (evt: KeyboardEvent) => {
+      if (this.modals.isOpen()) return;
+      if (evt.key === '+' || evt.key === '=') {
+        this.applyZoom(stepZoomByWheel(this.targetZoom, -1));
+      } else if (evt.key === '-' || evt.key === '_') {
+        this.applyZoom(stepZoomByWheel(this.targetZoom, 1));
+      }
+    });
+    this.input.on(
+      'wheel',
+      (_ptr: Phaser.Input.Pointer, _over: Phaser.GameObjects.GameObject[], _dx: number, deltaY: number) => {
+        if (this.modals.isOpen()) return;
+        const next = stepZoomByWheel(this.targetZoom, deltaY);
+        if (next !== this.targetZoom) this.applyZoom(next);
+      },
+    );
 
-    // Click ground to steer Hero cat, or click pond to go fishing!
+    // Click ground to steer Hero cat, or click pond to go fishing (zoom-aware world coordinates!)
     this.input.on('pointerup', (ptr: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[]) => {
       if (this.photoModeActive) return;
       if (this.modals.isOpen()) return;
+      if (this.pinchStartDist !== null) return;
       if (currentlyOver.length > 0) return;
       if (ptr.y < 24 || ptr.y > 236) return;
 
-      if (this.isInsidePond(ptr.x, ptr.y, -4)) {
+      const wp = this.cameras.main.getWorldPoint(ptr.x, ptr.y);
+      if (this.isInsidePond(wp.x, wp.y, -4)) {
         sound.waterPlop();
-        this.ripples.push({ x: ptr.x, y: ptr.y, r: 2, maxR: 18, alpha: 0.9 });
+        this.ripples.push({ x: wp.x, y: wp.y, r: 2, maxR: 18, alpha: 0.9 });
         this.time.delayedCall(180, () => transitionToScene(this, 'FishingScene', {}, 'bayer'));
         return;
       }
 
       const hero = this.actors.find((a) => a.isHero);
       if (hero) {
-        hero.targetX = Phaser.Math.Clamp(ptr.x, 22, 458);
-        hero.targetY = Phaser.Math.Clamp(ptr.y, 44, 228);
+        hero.targetX = Phaser.Math.Clamp(wp.x, 22, 458);
+        hero.targetY = Phaser.Math.Clamp(wp.y, 44, 228);
         hero.sleeping = false;
-        spawnParticleBurst(this, ptr.x, ptr.y, 6, 3, 0xe8e0a8, 10, 40);
+        spawnParticleBurst(this, wp.x, wp.y, 6, 3, 0xe8e0a8, 10, 40);
       }
     });
 
@@ -234,7 +336,9 @@ export class GardenScene extends Phaser.Scene {
       openQuests: () => {
         this.modals.setAchTab('quests');
         this.modals.open('achievements');
+        this.syncCameraLayers();
       },
+      setZoom: (z: number) => this.applyZoom(z, true),
     };
   }
 
@@ -457,8 +561,73 @@ export class GardenScene extends Phaser.Scene {
     }
   }
 
+  private syncCameraLayers(): void {
+    if (!this.uiCam || !this.cameras?.main) return;
+    const mainId = this.cameras.main.id;
+    const uiId = this.uiCam.id;
+    const list = this.children.list;
+    for (let i = 0; i < list.length; i++) {
+      const obj = list[i] as Phaser.GameObjects.GameObject & {
+        depth?: number;
+        cameraFilter?: number;
+      };
+      const targetMask = (obj.depth ?? 0) >= 850 ? mainId : uiId;
+      if (obj.cameraFilter !== targetMask) {
+        obj.cameraFilter = targetMask;
+      }
+    }
+  }
+
+  private applyZoom(zoom: number, instant = false): void {
+    let clamped = ZOOM_LEVELS[0];
+    let bestDist = Math.abs(zoom - clamped);
+    for (let i = 1; i < ZOOM_LEVELS.length; i++) {
+      const d = Math.abs(zoom - ZOOM_LEVELS[i]);
+      if (d < bestDist) {
+        bestDist = d;
+        clamped = ZOOM_LEVELS[i];
+      }
+    }
+    this.targetZoom = clamped;
+    this.zoomBtnTxt?.setText(`${clamped}×`);
+
+    if (instant && this.cameras?.main) {
+      this.zoomLevel = clamped;
+      const hero = this.actors.find((a) => a.isHero);
+      this.camFocusX = clamped > 1 ? (hero?.x ?? 240) : 240;
+      this.camFocusY = clamped > 1 ? (hero?.y ?? 135) - 10 : 135;
+      this.cameras.main.setZoom(this.zoomLevel);
+      const { scrollX, scrollY } = computeZoomScroll(this.camFocusX, this.camFocusY, this.zoomLevel);
+      this.cameras.main.setScroll(scrollX, scrollY);
+    }
+  }
+
+  private tryPropCooldown(key: string, cooldownSec: number): boolean {
+    const now = this.time.now / 1000;
+    const last = this.propCooldowns.get(key) ?? Number.NEGATIVE_INFINITY;
+    if (!canTriggerInteract(last, now, cooldownSec)) return false;
+    this.propCooldowns.set(key, now);
+    return true;
+  }
+
+  private shakeProp(img: Phaser.GameObjects.Image, baseScale = 1): void {
+    this.tweens.killTweensOf(img);
+    img.setScale(baseScale * 1.12, baseScale * 0.9);
+    img.setAngle(-5);
+    this.tweens.add({
+      targets: img,
+      scaleX: baseScale,
+      scaleY: baseScale,
+      angle: 0,
+      duration: 280,
+      ease: 'Elastic.Out',
+    });
+  }
+
   private buildEnvironmentProps(): void {
-    // Oak trees framing top corners (Ref #4 cozy glade framing)
+    const hasExtra = this.textures.exists('props_extra');
+
+    // Interactive Oak trees framing top corners (shake -> leaves + acorn coin bonus!)
     const trees: [number, number, number][] = [
       [34, 62, 1.08],
       [78, 46, 0.95],
@@ -466,21 +635,56 @@ export class GardenScene extends Phaser.Scene {
       [444, 58, 1.02],
       [22, 128, 0.92],
     ];
-    for (const [tx, ty, sc] of trees) {
+    trees.forEach(([tx, ty, sc], idx) => {
       this.add.ellipse(tx, ty + 2, 42 * sc, 13 * sc, 0x161c12, 0.36).setDepth(2);
-      this.add.image(tx, ty, 'tree_oak').setOrigin(0.5, 0.9).setScale(sc).setDepth(ty);
-    }
+      const tree = this.add
+        .image(tx, ty, 'tree_oak')
+        .setOrigin(0.5, 0.9)
+        .setScale(sc)
+        .setDepth(ty)
+        .setInteractive({ useHandCursor: true });
+      tree.on('pointerup', () => {
+        if (this.photoModeActive || this.modals.isOpen()) return;
+        this.shakeProp(tree, sc);
+        sound.grassRustle();
+        spawnParticleBurst(this, tx, ty - 28 * sc, 1, 5, 0xa5bf54, 24, ty + 4);
+        if (this.tryPropCooldown(`oak_${idx}`, 8)) {
+          const bonus = 2 + Math.floor(Math.random() * 3); // +2..4g acorn bonus
+          store.addCoins(bonus);
+          sound.coin();
+          const lbl = store.state.settings.lang === 'vi' ? `Hạt dẻ +${bonus}g!` : `Acorn +${bonus}g!`;
+          spawnFloatingText(this, tx, ty - 34 * sc, lbl, '#ffe070', 7);
+        }
+      });
+    });
 
-    // Woodland bushes
+    // Interactive Woodland bushes (rustle -> flushes fluttering butterfly + 2g!)
     const bushes: [number, number][] = [
-      [158, 46],
-      [394, 62],
+      [122, 48],
+      [396, 62],
       [454, 178],
       [428, 214],
     ];
-    for (const [bx, by] of bushes) {
-      this.add.image(bx, by, 'bush_moss').setOrigin(0.5, 0.88).setDepth(by);
-    }
+    bushes.forEach(([bx, by], idx) => {
+      const bush = this.add
+        .image(bx, by, 'bush_moss')
+        .setOrigin(0.5, 0.88)
+        .setDepth(by)
+        .setInteractive({ useHandCursor: true });
+      bush.on('pointerup', () => {
+        if (this.photoModeActive || this.modals.isOpen()) return;
+        this.shakeProp(bush, 1);
+        sound.grassRustle();
+        spawnParticleBurst(this, bx, by - 10, 1, 4, 0x8bc256, 18, by + 3);
+        if (this.tryPropCooldown(`bush_${idx}`, 7)) {
+          this.flushButterfly(bx, by - 12);
+          store.addCoins(2);
+          sound.coin();
+          const lbl = store.state.settings.lang === 'vi' ? 'Bướm bay +2g!' : 'Flutter +2g!';
+          spawnFloatingText(this, bx, by - 18, lbl, '#ffd4e5', 7);
+        }
+      });
+    });
 
     // Mossy granite boulders (Ref #2 & #4)
     const rocks: [number, number, number][] = [
@@ -495,9 +699,141 @@ export class GardenScene extends Phaser.Scene {
       this.add.image(rx, ry, 'rock_moss', frame).setOrigin(0.5, 0.82).setDepth(ry);
     }
 
-    // Cozy fallen mossy log (Ref #2 signature prop!)
+    // Interactive fallen mossy log (forage beetle/mushroom -> +4g!)
     this.add.ellipse(158, 213, 38, 10, 0x141a12, 0.36).setDepth(2);
-    this.add.image(158, 212, 'fallen_log').setOrigin(0.5, 0.85).setDepth(212);
+    const log = this.add
+      .image(158, 212, 'fallen_log')
+      .setOrigin(0.5, 0.85)
+      .setDepth(212)
+      .setInteractive({ useHandCursor: true });
+    log.on('pointerup', () => {
+      if (this.photoModeActive || this.modals.isOpen()) return;
+      this.shakeProp(log, 1);
+      sound.grassRustle();
+      spawnParticleBurst(this, 158, 204, 2, 4, 0xffe478, 18, 216);
+      if (this.tryPropCooldown('fallen_log', 10)) {
+        store.addCoins(4);
+        sound.coin();
+        const lbl = store.state.settings.lang === 'vi' ? 'Bọ cánh cứng +4g!' : 'Beetle +4g!';
+        spawnFloatingText(this, 158, 194, lbl, '#9cf0ff', 7);
+      }
+    });
+
+    // Extra rich interactive woodland props (`props_extra.png`: 0 well, 1 mailbox, 2 mushrooms, 3 fence, 4 pine, 5 fish sign)
+    if (hasExtra) {
+      // Rustic wooden fence framing the upper-right meadow edge
+      for (const fx of [312, 342, 372]) {
+        this.add.image(fx, 62, 'props_extra', 3).setOrigin(0.5, 0.85).setDepth(62);
+      }
+
+      // Conifer pine accents framing edges (interactive acorn/pinecone drop!)
+      const pines: [number, number][] = [
+        [12, 84],
+        [464, 82],
+        [460, 212],
+      ];
+      pines.forEach(([px, py], idx) => {
+        this.add.ellipse(px, py + 1, 24, 8, 0x141a12, 0.34).setDepth(2);
+        const pine = this.add
+          .image(px, py, 'props_extra', 4)
+          .setOrigin(0.5, 0.9)
+          .setDepth(py)
+          .setInteractive({ useHandCursor: true });
+        pine.on('pointerup', () => {
+          if (this.photoModeActive || this.modals.isOpen()) return;
+          this.shakeProp(pine, 1);
+          sound.grassRustle();
+          spawnParticleBurst(this, px, py - 20, 1, 4, 0x5c9460, 20, py + 4);
+          if (this.tryPropCooldown(`pine_${idx}`, 8)) {
+            const bonus = 2 + Math.floor(Math.random() * 3);
+            store.addCoins(bonus);
+            sound.coin();
+            const lbl = store.state.settings.lang === 'vi' ? `Quả thông +${bonus}g!` : `Acorn +${bonus}g!`;
+            spawnFloatingText(this, Phaser.Math.Clamp(px, 34, 446), py - 28, lbl, '#ffe070', 7);
+          }
+        });
+      });
+
+      // Stone Wishing Well (splash + ripple + lucky +6g or +4♥!)
+      this.add.ellipse(152, 60, 28, 9, 0x141a12, 0.36).setDepth(2);
+      const well = this.add
+        .image(152, 58, 'props_extra', 0)
+        .setOrigin(0.5, 0.86)
+        .setDepth(58)
+        .setInteractive({ useHandCursor: true });
+      well.on('pointerup', () => {
+        if (this.photoModeActive || this.modals.isOpen()) return;
+        this.shakeProp(well, 1);
+        sound.waterPlop();
+        spawnParticleBurst(this, 152, 46, 3, 6, 0xb8f4ff, 20, 66);
+        if (this.tryPropCooldown('wishing_well', 12)) {
+          const lang = store.state.settings.lang;
+          if (Math.random() < 0.55) {
+            store.addCoins(6);
+            sound.coin();
+            spawnFloatingText(this, 152, 34, lang === 'vi' ? '★ Ước may +6g!' : '★ Lucky wish +6g!', '#ffe45e', 7);
+          } else {
+            store.collectGrassSecret(0, 4);
+            sound.meow();
+            spawnParticleBurst(this, 152, 40, 0, 5, 0xff8fb8, 22, 68);
+            spawnFloatingText(this, 152, 34, lang === 'vi' ? '♥ Chúc phúc +4♥!' : '♥ Wish bond +4♥!', '#ffb8d0', 7);
+          }
+        }
+      });
+
+      // Cat-Ear Mailbox (bounces flag + rotating cute EN/VI postcard snippets!)
+      this.add.ellipse(224, 94, 18, 6, 0x141a12, 0.34).setDepth(2);
+      const mailbox = this.add
+        .image(224, 92, 'props_extra', 1)
+        .setOrigin(0.5, 0.88)
+        .setDepth(92)
+        .setInteractive({ useHandCursor: true });
+      mailbox.on('pointerup', () => {
+        if (this.photoModeActive || this.modals.isOpen()) return;
+        this.shakeProp(mailbox, 1);
+        sound.uiClick();
+        if (this.tryPropCooldown('mailbox', 2.4)) {
+          const card = MAILBOX_POSTCARDS[this.mailboxIdx % MAILBOX_POSTCARDS.length];
+          this.mailboxIdx += 1;
+          const msg = store.state.settings.lang === 'vi' ? card.vi : card.en;
+          spawnParticleBurst(this, 224, 76, 2, 4, 0xfff0b2, 16, 98);
+          spawnFloatingText(this, 224, 68, msg, card.color, 6, 18, 1650);
+        }
+      });
+
+      // Fairy Mushroom Ring (forage sparkle -> +4g!)
+      const mush = this.add
+        .image(74, 204, 'props_extra', 2)
+        .setOrigin(0.5, 0.8)
+        .setDepth(204)
+        .setInteractive({ useHandCursor: true });
+      mush.on('pointerup', () => {
+        if (this.photoModeActive || this.modals.isOpen()) return;
+        this.shakeProp(mush, 1);
+        sound.grassRustle();
+        spawnParticleBurst(this, 74, 196, 2, 5, 0xa8f5a8, 18, 210);
+        if (this.tryPropCooldown('mushroom_ring', 10)) {
+          store.addCoins(4);
+          sound.coin();
+          const lbl = store.state.settings.lang === 'vi' ? 'Nấm rừng +4g!' : 'Mushroom +4g!';
+          spawnFloatingText(this, 74, 186, lbl, '#ffe082', 7);
+        }
+      });
+
+      // Pond Fishing Signpost (click -> leap right into FishingScene!)
+      this.add.ellipse(254, 180, 18, 6, 0x141a12, 0.34).setDepth(2);
+      const fishSign = this.add
+        .image(254, 178, 'props_extra', 5)
+        .setOrigin(0.5, 0.88)
+        .setDepth(178)
+        .setInteractive({ useHandCursor: true });
+      fishSign.on('pointerup', () => {
+        if (this.photoModeActive || this.modals.isOpen()) return;
+        this.shakeProp(fishSign, 1);
+        sound.waterPlop();
+        this.time.delayedCall(150, () => transitionToScene(this, 'FishingScene', {}, 'bayer'));
+      });
+    }
 
     // Wildflower clusters
     const flowers: [number, number, number][] = [
@@ -507,6 +843,249 @@ export class GardenScene extends Phaser.Scene {
     ];
     for (const [fx, fy, fr] of flowers) {
       this.add.image(fx, fy, 'flowers', fr).setDepth(3);
+    }
+  }
+
+  private buildWildlifeCritters(): void {
+    if (!this.textures.exists('critters_sheet')) return;
+
+    // 3 fluttering butterflies (0: gold, 1: sakura, 2: sky) hovering over wildflowers & tall grass
+    const butterflies: readonly [number, number, number][] = [
+      [0, 120, 122],
+      [1, 198, 174],
+      [2, 92, 190],
+    ];
+    butterflies.forEach(([col, bx, by], idx) => {
+      const img = this.add.image(bx, by, 'critters_sheet', col).setDepth(340);
+      this.critters.push({
+        kind: 'butterfly',
+        col,
+        img,
+        baseX: bx,
+        baseY: by,
+        x: bx,
+        y: by,
+        phase: idx * 2.1,
+        speed: 1.0 + idx * 0.22,
+        animRate: 9.5,
+        orbitRx: 26 + idx * 7,
+        orbitRy: 14 + idx * 4,
+        rippleTimer: 0,
+        zipTimer: 0,
+        targetX: bx,
+        targetY: by,
+      });
+    });
+
+    // 1 emerald dragonfly (col 3) darting across pond reeds
+    const dfImg = this.add.image(POND_CX - 34, POND_CY - 22, 'critters_sheet', 3).setDepth(345);
+    this.critters.push({
+      kind: 'dragonfly',
+      col: 3,
+      img: dfImg,
+      baseX: POND_CX,
+      baseY: POND_CY - 12,
+      x: POND_CX - 34,
+      y: POND_CY - 22,
+      phase: 0.7,
+      speed: 85,
+      animRate: 18,
+      orbitRx: 58,
+      orbitRy: 24,
+      rippleTimer: 0,
+      zipTimer: 1.2,
+      targetX: POND_CX + 32,
+      targetY: POND_CY - 18,
+    });
+
+    // 1 adorable pond frog (col 4) perched on lily pad near (284, 131), clickable!
+    const frogImg = this.add
+      .image(284, 128, 'critters_sheet', 4)
+      .setOrigin(0.5, 0.78)
+      .setDepth(132)
+      .setInteractive({ useHandCursor: true });
+    frogImg.on('pointerup', () => {
+      if (this.photoModeActive || this.modals.isOpen()) return;
+      sound.koiSplash();
+      this.ripples.push({ x: 284, y: 131, r: 2, maxR: 15, alpha: 0.85 });
+      this.tweens.killTweensOf(frogImg);
+      frogImg.setFrame(10);
+      this.tweens.add({
+        targets: frogImg,
+        y: 117,
+        duration: 130,
+        yoyo: true,
+        ease: 'Quad.Out',
+        onComplete: () => {
+          if (frogImg.active) frogImg.setFrame(4);
+        },
+      });
+      if (this.tryPropCooldown('pond_frog', 6)) {
+        store.addCoins(2);
+        sound.coin();
+        const lbl = store.state.settings.lang === 'vi' ? 'Ộp ộp! +2g' : 'Ribbit! +2g';
+        spawnFloatingText(this, 284, 112, lbl, '#9ef5a8', 7);
+      }
+    });
+    this.critters.push({
+      kind: 'frog',
+      col: 4,
+      img: frogImg,
+      baseX: 284,
+      baseY: 128,
+      x: 284,
+      y: 128,
+      phase: 0,
+      speed: 0,
+      animRate: 1.4,
+      orbitRx: 0,
+      orbitRy: 0,
+      rippleTimer: 0,
+      zipTimer: 0,
+      targetX: 284,
+      targetY: 128,
+    });
+
+    // 1 cute white pond duckling (col 5) paddling lazily inside the pond ellipse, clickable!
+    const duckImg = this.add
+      .image(POND_CX + 26, POND_CY + 8, 'critters_sheet', 5)
+      .setOrigin(0.5, 0.75)
+      .setDepth(POND_CY + 8)
+      .setInteractive({ useHandCursor: true });
+    const duckCritter: WildlifeCritter = {
+      kind: 'duck',
+      col: 5,
+      img: duckImg,
+      baseX: POND_CX + 4,
+      baseY: POND_CY + 4,
+      x: POND_CX + 26,
+      y: POND_CY + 8,
+      phase: 0.4,
+      speed: 0.42,
+      animRate: 3.2,
+      orbitRx: 38,
+      orbitRy: 17,
+      rippleTimer: 0.6,
+      zipTimer: 0,
+      targetX: POND_CX,
+      targetY: POND_CY,
+    };
+    duckImg.on('pointerup', () => {
+      if (this.photoModeActive || this.modals.isOpen()) return;
+      sound.koiSplash();
+      this.ripples.push({ x: duckCritter.x, y: duckCritter.y + 3, r: 2, maxR: 16, alpha: 0.85 });
+      this.shakeProp(duckImg, 1);
+      spawnParticleBurst(this, duckCritter.x, duckCritter.y - 8, 0, 3, 0xff9ec4, 16, 200);
+      if (this.tryPropCooldown('pond_duck', 6)) {
+        store.addCoins(2);
+        sound.coin();
+        const lbl = store.state.settings.lang === 'vi' ? 'Cạp cạp! +2g' : 'Quack! +2g';
+        spawnFloatingText(this, duckCritter.x, duckCritter.y - 14, lbl, '#fff4b8', 7);
+      }
+    });
+    this.critters.push(duckCritter);
+  }
+
+  private flushButterfly(x: number, y: number): void {
+    if (!this.textures.exists('critters_sheet')) {
+      spawnParticleBurst(this, x, y, 4, 4, 0xffd6e8, 22, 340);
+      return;
+    }
+    const bonusCount = this.critters.filter((c) => c.ttl !== undefined).length;
+    if (bonusCount >= 5) return;
+    const col = Math.floor(Math.random() * 3); // 0 gold, 1 sakura, 2 sky
+    const img = this.add.image(Math.round(x), Math.round(y), 'critters_sheet', col).setDepth(346);
+    this.critters.push({
+      kind: 'butterfly',
+      col,
+      img,
+      baseX: Phaser.Math.Clamp(x + (Math.random() - 0.5) * 48, 36, 444),
+      baseY: Phaser.Math.Clamp(y - 12, 46, 206),
+      x,
+      y,
+      phase: Math.random() * Math.PI * 2,
+      speed: 1.65,
+      animRate: 12,
+      orbitRx: 28,
+      orbitRy: 16,
+      rippleTimer: 0,
+      zipTimer: 0,
+      targetX: x,
+      targetY: y,
+      ttl: 9.0,
+    });
+  }
+
+  private updateWildlifeCritters(tSec: number, dt: number): void {
+    for (let i = this.critters.length - 1; i >= 0; i--) {
+      const c = this.critters[i];
+      if (!c.img.active) {
+        this.critters.splice(i, 1);
+        continue;
+      }
+
+      if (c.ttl !== undefined) {
+        c.ttl -= dt;
+        if (c.ttl <= 0) {
+          c.img.destroy();
+          this.critters.splice(i, 1);
+          continue;
+        }
+        if (c.ttl < 1.2) c.img.setAlpha(Math.max(0, c.ttl / 1.2));
+      }
+
+      if (c.kind === 'butterfly') {
+        const prevX = c.x;
+        const angle = tSec * c.speed + c.phase;
+        c.x = c.baseX + Math.sin(angle) * c.orbitRx + Math.cos(angle * 2.1) * 6;
+        c.y = c.baseY + Math.sin(angle * 1.7) * c.orbitRy;
+        c.img.setPosition(Math.round(c.x), Math.round(c.y));
+        if (Math.abs(c.x - prevX) > 0.05) c.img.setFlipX(c.x < prevX);
+        const flap = Math.floor(tSec * c.animRate + c.phase * 3) % 2;
+        c.img.setFrame(c.col + (flap === 1 ? 6 : 0));
+      } else if (c.kind === 'dragonfly') {
+        c.zipTimer -= dt;
+        const dx = c.targetX - c.x;
+        const dy = c.targetY - c.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 3) {
+          const step = Math.min(dist, c.speed * dt);
+          c.x += (dx / dist) * step;
+          c.y += (dy / dist) * step;
+          c.img.setFlipX(dx < 0);
+        } else if (c.zipTimer <= 0) {
+          c.zipTimer = 1.4 + Math.random() * 1.8;
+          c.targetX = c.baseX + (Math.random() - 0.5) * c.orbitRx * 2;
+          c.targetY = c.baseY + (Math.random() - 0.5) * c.orbitRy * 2;
+        }
+        const hoverY = Math.sin(tSec * 9 + c.phase) * 1.5;
+        c.img.setPosition(Math.round(c.x), Math.round(c.y + hoverY));
+        const flap = Math.floor(tSec * c.animRate) % 2;
+        c.img.setFrame(c.col + (flap === 1 ? 6 : 0));
+      } else if (c.kind === 'frog') {
+        // Occasional cute ribbit/blink idle frame toggle when resting on lily pad
+        if (!this.tweens.isTweening(c.img)) {
+          const blink = Math.sin(tSec * 1.3 + 0.5) > 0.88 ? 6 : 0;
+          c.img.setFrame(c.col + blink);
+        }
+      } else if (c.kind === 'duck') {
+        const prevX = c.x;
+        c.phase += c.speed * dt;
+        c.x = c.baseX + Math.cos(c.phase) * c.orbitRx;
+        c.y = c.baseY + Math.sin(c.phase) * c.orbitRy;
+        const bob = Math.sin(tSec * 3.6 + c.phase) * 0.8;
+        c.img.setPosition(Math.round(c.x), Math.round(c.y + bob));
+        c.img.setDepth(Math.round(c.y) + 2);
+        if (Math.abs(c.x - prevX) > 0.02) c.img.setFlipX(c.x < prevX);
+        const paddle = Math.floor(tSec * c.animRate) % 2;
+        c.img.setFrame(c.col + (paddle === 1 ? 6 : 0));
+
+        c.rippleTimer -= dt;
+        if (c.rippleTimer <= 0 && this.ripples.length < 18) {
+          c.rippleTimer = 0.85;
+          this.ripples.push({ x: c.x, y: c.y + 4, r: 1.5, maxR: 10, alpha: 0.48 });
+        }
+      }
     }
   }
 
@@ -553,12 +1132,12 @@ export class GardenScene extends Phaser.Scene {
 
       let moved = false;
       hit.on('dragstart', () => {
-        if (this.modals.isOpen()) return;
+        if (this.photoModeActive || this.modals.isOpen()) return;
         moved = false;
         container.setScale(1.08);
       });
       hit.on('drag', (_ptr: Phaser.Input.Pointer, dragX: number, dragY: number) => {
-        if (this.modals.isOpen()) return;
+        if (this.photoModeActive || this.modals.isOpen()) return;
         const nx = Phaser.Math.Clamp(container.x + dragX, 26, 454);
         const ny = Phaser.Math.Clamp(container.y + dragY + 14, 58, 222);
         if (!this.isInsidePond(nx, ny, 8)) {
@@ -578,11 +1157,41 @@ export class GardenScene extends Phaser.Scene {
         }
       });
       hit.on('pointerup', () => {
-        if (this.modals.isOpen() || moved) return;
+        if (this.photoModeActive || this.modals.isOpen() || moved) return;
+        const lang = store.state.settings.lang;
         sound.uiClick();
         this.tweens.killTweensOf(sprite);
         sprite.setScale(1.16, 0.86);
         this.tweens.add({ targets: sprite, scaleX: 1, scaleY: 1, duration: 220, ease: 'Back.Out' });
+
+        if (def.id === 'lantern' && node.glow) {
+          node.glowOff = !node.glowOff;
+          node.glow.setVisible(!node.glowOff);
+          const lbl = node.glowOff
+            ? lang === 'vi' ? 'Đèn TẮT' : 'Lantern OFF'
+            : lang === 'vi' ? 'Đèn BẬT' : 'Lantern ON';
+          spawnFloatingText(this, node.x, node.y - 24, lbl, node.glowOff ? '#c7bfcf' : '#ffe680', 6);
+          return;
+        }
+
+        if (def.id === 'fish_shrine') {
+          spawnParticleBurst(this, node.x, node.y - 18, 2, 6, 0xffe45e, 24, Math.round(node.y) + 4);
+          if (this.tryPropCooldown('decor_fish_shrine', 14)) {
+            store.addCoins(5);
+            sound.coin();
+            spawnFloatingText(this, node.x, node.y - 26, lang === 'vi' ? '★ Lộc miếu +5g!' : '★ Shrine +5g!', '#ffe45e', 7);
+          }
+          return;
+        }
+
+        if (def.id === 'cardboard_fort') {
+          this.shakeProp(sprite, 1);
+          sound.meow();
+          spawnParticleBurst(this, node.x, node.y - 18, 0, 4, 0xff8fb8, 20, Math.round(node.y) + 4);
+          spawnFloatingText(this, node.x, node.y - 26, lang === 'vi' ? 'Meo?! ♥' : 'Meow?! ♥', '#ffb8d0', 7);
+          return;
+        }
+
         const pFrame = def.hasEmbers ? 7 : def.hasPetals ? 4 : 2;
         const pTint = def.hasEmbers ? 0xffa64d : def.hasPetals ? 0xffb8d4 : 0xffe57f;
         spawnParticleBurst(this, node.x, node.y - 16, pFrame, 4, pTint, 18, Math.round(node.y) + 4);
@@ -732,7 +1341,7 @@ export class GardenScene extends Phaser.Scene {
 
     // Ambient sky mood tint + soft frame edge vignette (subtle backup when shader is off)
     this.moodOverlay = this.add.rectangle(240, 135, 480, 270, 0xff9e5e, 0.08).setDepth(390);
-    const vig = this.add.graphics().setDepth(392);
+    const vig = this.add.graphics().setDepth(852);
     vig.fillStyle(0x130d19, this.atmoFx ? 0.1 : 0.24);
     vig.fillRect(0, 0, 480, 8);
     vig.fillRect(0, 224, 480, 46);
@@ -961,6 +1570,28 @@ export class GardenScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(900)
         .setAlpha(0.92),
+    );
+
+    // Compact bottom-right zoom toggle badge (1× / 1.5× / 2× — keeps top bar airy!)
+    track(
+      makeWoodButton(this, {
+        x: 456,
+        y: 229,
+        w: 32,
+        h: 14,
+        label: '',
+        fillHex: 0x352c3e,
+        hoverHex: 0x4c4059,
+        borderHex: 0xc29b68,
+        depth: 906,
+        onClick: () => this.applyZoom(nextZoomLevel(this.targetZoom)),
+      }),
+    );
+    this.zoomBtnTxt = track(
+      this.add
+        .text(456, 229, `${this.targetZoom}×`, pixelTextStyle(5, '#ffe794', 1.5))
+        .setOrigin(0.5)
+        .setDepth(907),
     );
 
     // Bottom cozy wooden action dock (8 crisp buttons incl. Firefly mini-game & Decor shop!)
@@ -1576,7 +2207,7 @@ export class GardenScene extends Phaser.Scene {
     const isNight = store.state.settings.skyMood === 'night';
     for (const dn of this.decorNodes) {
       const def = DECOR_MAP[dn.id];
-      if (dn.glow) {
+      if (dn.glow && !dn.glowOff) {
         const baseA = isNight ? 0.36 : store.state.settings.skyMood === 'sunset' ? 0.22 : 0.1;
         dn.glow.setAlpha(baseA + Math.sin(tSec * 5.2 + dn.x) * 0.05);
       }
@@ -1619,8 +2250,9 @@ export class GardenScene extends Phaser.Scene {
       this.secretGfx.fillRect(sx, sy - 2, 1, 5);
     }
 
-    // Update dynamic pixel weather layer & ambient leaping pond koi
+    // Update dynamic pixel weather layer, living wildlife critters & ambient leaping pond koi
     this.weatherLayer.update(tSec, dt);
+    this.updateWildlifeCritters(tSec, dt);
     this.koiLeapTimer -= dt;
     if (this.koiLeapTimer <= 0) {
       this.koiLeapTimer = 5.2 + Math.random() * 4.5;
@@ -1671,6 +2303,49 @@ export class GardenScene extends Phaser.Scene {
         }
       }
     }
+
+    // 2-finger mobile pinch zoom handling
+    const p1 = this.input.pointer1;
+    const p2 = this.input.pointer2;
+    if (p1?.isDown && p2?.isDown && !this.modals.isOpen()) {
+      const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      if (this.pinchStartDist === null) {
+        this.pinchStartDist = Math.max(12, dist);
+        this.pinchStartZoom = this.targetZoom;
+      } else {
+        const ratio = dist / this.pinchStartDist;
+        if (ratio > 1.24) {
+          const next = stepZoomByWheel(this.pinchStartZoom, -1);
+          this.applyZoom(next);
+          this.pinchStartDist = Math.max(12, dist);
+          this.pinchStartZoom = next;
+        } else if (ratio < 0.8) {
+          const next = stepZoomByWheel(this.pinchStartZoom, 1);
+          this.applyZoom(next);
+          this.pinchStartDist = Math.max(12, dist);
+          this.pinchStartZoom = next;
+        }
+      }
+    } else if (this.pinchStartDist !== null && !p1?.isDown && !p2?.isDown) {
+      this.pinchStartDist = null;
+    }
+
+    // Frame-rate-independent smooth camera zoom & hero focus tracking (clamped strictly inside 480x270!)
+    const camSmooth = 1 - Math.exp(-8 * dt);
+    if (Math.abs(this.targetZoom - this.zoomLevel) > 0.002) {
+      this.zoomLevel += (this.targetZoom - this.zoomLevel) * camSmooth;
+    } else {
+      this.zoomLevel = this.targetZoom;
+    }
+    const heroActor = this.actors.find((a) => a.isHero);
+    const goalX = this.targetZoom > 1 ? (heroActor?.x ?? 240) : 240;
+    const goalY = this.targetZoom > 1 ? (heroActor?.y ?? 135) - 10 : 135;
+    this.camFocusX += (goalX - this.camFocusX) * camSmooth;
+    this.camFocusY += (goalY - this.camFocusY) * camSmooth;
+
+    this.cameras.main.setZoom(this.zoomLevel);
+    const { scrollX, scrollY } = computeZoomScroll(this.camFocusX, this.camFocusY, this.zoomLevel);
+    this.cameras.main.setScroll(scrollX, scrollY);
   }
 }
 

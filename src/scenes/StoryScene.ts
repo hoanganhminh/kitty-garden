@@ -139,8 +139,14 @@ export class StoryScene extends Phaser.Scene {
       ease: 'Sine.Out',
     });
 
-    // Expressive pixel portrait with cozy pop bounce!
-    this.portraitImg.setFrame(beat.portraitFrame ?? 4);
+    // Expressive pixel portrait with cozy pop bounce (crowned Mochi during campaign finale!)
+    if (this.mode === 'ending' && beat.speaker === 'Mochi' && this.textures.exists('portrait_mochi_crown')) {
+      this.portraitImg.setTexture('portrait_mochi_crown');
+    } else if (this.portraitImg.texture.key !== 'portraits_sheet') {
+      this.portraitImg.setTexture('portraits_sheet', beat.portraitFrame ?? 4);
+    } else {
+      this.portraitImg.setFrame(beat.portraitFrame ?? 4);
+    }
     this.portraitImg.setScale(1.35);
     this.tweens.killTweensOf(this.portraitImg);
     this.tweens.add({

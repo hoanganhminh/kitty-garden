@@ -102,6 +102,14 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "03_garden.png"))
             print("Saved 03_garden.png")
 
+            # Garden 2x camera zoom capture (verify crisp world zoom + fixed 1:1 HUD on uiCam!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.setZoom && window.__kittyDebug.setZoom(2)")
+            page.wait_for_timeout(280)
+            page.screenshot(path=str(OUT_DIR / "12_garden_zoom.png"))
+            print("Saved 12_garden_zoom.png")
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.setZoom && window.__kittyDebug.setZoom(1)")
+            page.wait_for_timeout(150)
+
             # Polaroid Photo Mode snapshot frame check
             page.evaluate("window.__kittyDebug && window.__kittyDebug.photoMode && window.__kittyDebug.photoMode(true)")
             page.wait_for_timeout(240)
@@ -223,7 +231,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 17 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 18 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

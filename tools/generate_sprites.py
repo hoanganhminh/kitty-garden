@@ -7282,6 +7282,826 @@ def build_bento_icons() -> Image.Image:
 
 
 # =============================================================================
+# 34. PROPS EXTRA SHEET — 192 x 32 (32x32, 6 cols x 1 row, grounded at y=29)
+# 0:wishing_well, 1:mailbox, 2:mushroom_ring, 3:fence_h, 4:tree_pine, 5:sign_fish
+# =============================================================================
+def draw_prop_wishing_well() -> Image.Image:
+    """Adorable mossy stone garden wishing well w/ timber posts, tiled gable roof, crank & bucket!"""
+    c = PixelCanvas(32, 32)
+    s_sp = hx("#b0bab8")
+    s_hi = hx("#8f9c9a")
+    s_md = hx("#646f70")
+    s_dk = hx("#40484d")
+    s_dp = hx("#282e33")
+    m_hi = hx("#95b254")
+    m_md = hx("#69873d")
+    m_dk = hx("#3e5928")
+    w_hi = hx("#b87c4b")
+    w_md = hx("#855430")
+    w_dk = hx("#54321c")
+    w_dp = hx("#331c11")
+    rf_sp = hx("#f08569")
+    rf_hi = hx("#d45d4a")
+    rf_md = hx("#a33b36")
+    rf_dk = hx("#662024")
+    aq_h = hx("#8cf0f5")
+    aq_m = hx("#2f8da1")
+    aq_d = hx("#184557")
+    st_h = hx("#c8d4e0")
+    st_d = hx("#525e70")
+
+    # Twin timber roof-support posts behind front well lip (x=7..8 and x=23..24, y=9..21)
+    for px0 in (7, 23):
+        c.rect(px0, 9, px0 + 1, 21, w_md)
+        c.vline(px0, 9, 20, w_hi if px0 < 16 else w_dk)
+        c.vline(px0 + 1, 9, 20, w_dk if px0 < 16 else w_dp)
+
+    # Horizontal rope windlass axle & iron crank handle poking right!
+    c.hline(9, 22, 12, w_md); c.hline(9, 22, 11, w_hi)
+    c.rect(13, 11, 18, 12, hx("#e6cf9e"))  # Coiled hemp rope around spool!
+    c.px(14, 12, hx("#a88b59")); c.px(16, 11, hx("#fff0c4")); c.px(17, 12, hx("#a88b59"))
+    c.hline(25, 27, 12, st_h); c.vline(27, 12, 14, st_d); c.px(28, 14, w_hi)
+
+    # Hanging rope down to tiny gleaming oak-and-iron bucket!
+    c.vline(15, 13, 15, hx("#d6ba84"))
+    c.rect(13, 15, 18, 19, w_md)
+    c.vline(13, 15, 19, w_hi); c.vline(18, 15, 19, w_dk)
+    c.hline(13, 18, 16, st_h); c.hline(13, 18, 18, st_d)  # Iron bucket hoops!
+    c.hline(14, 17, 15, aq_h)                             # Gleaming water brim!
+
+    # Deep circular well interior water peek (y=18..21)
+    c.ellipse(15.5, 20.0, 9.2, 2.8, s_hi)
+    c.ellipse(15.5, 20.1, 7.0, 1.8, aq_d)
+    c.hline(11, 19, 20, aq_m)
+    c.px(13, 20, aq_h); c.px(17, 19, aq_h)  # Wishing coin shimmer!
+    # Re-stamp bottom of suspended bucket over back rim so it hangs INSIDE the well!
+    c.rect(13, 15, 18, 19, w_md)
+    c.vline(13, 15, 19, w_hi); c.vline(18, 15, 19, w_dk)
+    c.hline(13, 18, 16, st_h); c.hline(13, 18, 18, st_d)
+    c.hline(14, 17, 15, aq_h)
+
+    # Curved mossy granite stone masonry well base grounded flat at y=28 (outline y=29)!
+    c.rect(6, 20, 25, 27, s_md)
+    c.ellipse(15.5, 26.8, 9.8, 2.2, s_dk)
+    c.hline(8, 23, 28, s_dp)
+    # Top stone coping lip ring
+    for x in range(6, 26):
+        ny = 21 if 9 <= x <= 22 else 20
+        c.px(x, ny, s_sp if x < 16 else (s_hi if x < 21 else s_md))
+        c.px(x, ny + 1, s_dk)
+    # Staggered masonry courses w/ Bayer stone texture!
+    for row_i, sy in enumerate((22, 25)):
+        off = 3 if row_i else 0
+        c.hline(6, 25, sy, s_dp)
+        for bx in range(6, 26, 5):
+            xx = bx + off
+            if 6 <= xx <= 25:
+                c.vline(xx, sy, min(28, sy + 2), s_dp)
+            for yy in range(sy + 1, min(28, sy + 3)):
+                for ix in range(max(6, xx + 1), min(26, xx + 5)):
+                    if ix < 12:
+                        tone = s_hi if BAYER_4X4[yy & 3, ix & 3] < 0.65 else s_sp
+                    elif ix > 20:
+                        tone = s_dk if BAYER_4X4[yy & 3, ix & 3] < 0.65 else s_dp
+                    else:
+                        tone = s_md if (ix + yy) % 3 else s_hi
+                    c.px(ix, yy, tone)
+    # Lush olive moss draping down well stones & root foot!
+    for mx, my, mc in [
+        (6, 21, m_hi), (7, 21, m_hi), (7, 22, m_md), (8, 22, m_md), (7, 23, m_dk),
+        (21, 21, m_hi), (22, 21, m_md), (22, 22, m_dk),
+        (6, 27, m_md), (7, 26, m_hi), (8, 27, m_dk), (23, 27, m_md), (24, 26, m_hi),
+    ]:
+        c.px(mx, my, mc)
+
+    # Terracotta tiled pitched gable roof (x=4..27, y=3..10)!
+    c.poly([(4, 9), (15, 3), (16, 3), (27, 9), (26, 10), (5, 10)], rf_md)
+    for sy in range(4, 10):
+        span = int((sy - 3) * 1.85) + 1
+        for sx in range(max(4, 15 - span), min(27, 16 + span) + 1):
+            shingle = ((sx + (sy // 2) * 2) % 3 == 0)
+            if sx > 19 + (sy - 4) * 0.4:
+                c.px(sx, sy, rf_dk)
+            elif shingle and sy > 4:
+                c.px(sx, sy, rf_dk)
+            elif sx < 16:
+                c.px(sx, sy, rf_sp if sy < 6 or BAYER_4X4[sy & 3, sx & 3] < 0.35 else rf_hi)
+            else:
+                c.px(sx, sy, rf_md)
+    c.hline(4, 27, 10, w_dp)
+    c.hline(5, 26, 9, w_hi if True else w_md)
+    c.hline(17, 26, 9, w_dk)
+    c.hline(14, 17, 3, hx("#ffe073"))  # Warm golden wood ridge cap!
+    # Tiny moss patch nestled on shady roof corner
+    c.px(21, 6, m_hi); c.px(22, 7, m_hi); c.px(23, 7, m_md); c.px(23, 8, m_dk)
+
+    c.arr[29:, :] = 0
+    return c.outlined(INK)
+
+
+def draw_prop_mailbox() -> Image.Image:
+    """Charming cozy red-roofed wooden cat-ear mailbox post w/ tiny white letter flag peeking out!"""
+    c = PixelCanvas(32, 32)
+    w_sp = hx("#d4965f")
+    w_hi = hx("#b07241")
+    w_md = hx("#7d4c2a")
+    w_dk = hx("#4d2c19")
+    w_dp = hx("#2e1810")
+    r_sp = hx("#ff8078")
+    r_hi = hx("#e8464c")
+    r_md = hx("#b52834")
+    r_dk = hx("#731622")
+    m_hi = hx("#95b254")
+    m_md = hx("#69873d")
+    m_dk = hx("#3b5426")
+    wh = hx("#ffffff")
+    wh_s = hx("#d6dce6")
+
+    # Cozy mossy earthen foot & pebbles grounded at y=28 (outline y=29)
+    c.ellipse(15, 27.5, 5.5, 1.8, m_dk)
+    c.hline(11, 19, 27, m_md); c.hline(12, 16, 26, m_hi)
+    c.px(10, 27, hx("#8f9c9a")); c.px(20, 27, hx("#646f70"))
+    c.px(19, 26, hx("#fff4bd"))  # Tiny daisy bud at post base!
+
+    # Sturdy vertical oak post + diagonal angled bracket brace
+    c.rect(13, 18, 17, 27, w_md)
+    c.vline(13, 18, 27, w_hi); c.vline(14, 19, 26, w_sp if True else w_hi)
+    c.vline(16, 18, 27, w_dk); c.vline(17, 18, 27, w_dp)
+    c.px(14, 21, w_md); c.px(14, 25, w_md); c.px(15, 23, w_dk)
+    c.line(10, 18, 13, 21, w_dk, thick=2)
+    c.line(20, 18, 17, 21, w_dp, thick=2)
+    c.hline(8, 23, 18, w_hi); c.hline(8, 23, 19, w_dp)  # Supporting tray shelf
+
+    # Raised cheerful RED POSTAL FLAG on back-left side of mailbox!
+    c.vline(9, 4, 11, hx("#c8d4e0"))
+    c.rect(5, 4, 9, 7, r_hi)
+    c.hline(5, 8, 4, r_sp); c.hline(5, 9, 7, r_dk)
+    c.px(7, 5, hx("#ffe566"))  # Tiny gold paw/star stamp on flag!
+
+    # Warm cream-and-oak wooden mailbox house body (x=7..23, y=10..18)
+    c.rect(8, 11, 22, 18, w_md)
+    c.rect(8, 11, 16, 18, w_hi)  # Sunlit side panel
+    # Decorative subtle plank lines + tiny painted paw badge on side!
+    c.hline(8, 16, 14, w_md); c.hline(8, 16, 17, w_dk)
+    c.rect(10, 13, 13, 15, hx("#f5e8cf"))
+    c.px(11, 14, r_hi); c.px(12, 14, r_hi); c.px(11, 13, r_md)
+    c.vline(16, 11, 18, w_dp)  # Corner crease between side & front door!
+
+    # Recessed dark front letter-door mouth (x=17..22, y=12..17) + PEEKING WHITE LETTER!
+    c.rect(17, 12, 22, 17, hx("#241921"))
+    c.hline(17, 22, 17, w_dk)
+    # Crisp white letter envelope poking cheerfully out right w/ crimson wax seal!
+    c.poly([(18, 14), (25, 13), (26, 16), (19, 17)], wh)
+    c.line(19, 17, 26, 16, wh_s)
+    c.line(19, 14, 22, 15, wh_s); c.line(25, 13, 22, 15, wh_s)
+    c.px(22, 15, r_hi)  # Tiny red wax heart seal!
+
+    # Charming crimson pitched roof w/ TWO ADORABLE CARVED CAT EARS on top (y=5..12)!
+    c.poly([(9, 9), (11, 5), (14, 8)], r_hi)
+    c.px(11, 5, r_sp); c.px(11, 7, hx("#ffbfd0"))  # Left inner pink ear!
+    c.poly([(17, 8), (20, 5), (22, 9)], r_md)
+    c.px(20, 5, r_hi); c.px(20, 7, hx("#f09cb3"))  # Right inner pink ear!
+    c.poly([(6, 11), (10, 8), (20, 8), (24, 11), (24, 12), (6, 12)], r_md)
+    c.hline(10, 19, 8, r_sp)
+    c.hline(8, 21, 9, r_hi)
+    for sx in (9, 13, 17, 21):
+        c.px(sx, 10, r_dk)
+    c.hline(6, 24, 12, r_dk)
+    c.px(7, 11, m_hi); c.px(8, 10, m_md)  # Cute moss speck on left eave!
+
+    c.arr[29:, :] = 0
+    return c.outlined(INK)
+
+
+def draw_prop_mushroom_ring() -> Image.Image:
+    """Lush cluster of 3 spotted red-and-cream toadstools + tiny golden glowing shroom in moss!"""
+    c = PixelCanvas(32, 32)
+    m_sp = hx("#b8cc6e")
+    m_hi = hx("#95b254")
+    m_md = hx("#69873d")
+    m_dk = hx("#405c29")
+    m_dp = hx("#263b21")
+    st_h = hx("#fffbf0")
+    st_m = hx("#ebd9ba")
+    st_d = hx("#bfa580")
+    r_sp = hx("#ff8578")
+    r_hi = hx("#eb4242")
+    r_md = hx("#bf2430")
+    r_dk = hx("#781422")
+    g_w = hx("#ffffff")
+    g_sp = hx("#fffbe0")
+    g_hi = hx("#ffe566")
+    g_md = hx("#e89a1c")
+    g_dk = hx("#9c580e")
+
+    # Lush mossy fairy-ring cushion bed grounded cleanly at y=28 (outline y=29)!
+    c.ellipse_shaded(15.5, 25.5, 11.8, 3.6, m_hi, m_md, m_dk, spec=m_sp, lx=-0.3, ly=-0.7)
+    c.hline(6, 25, 28, m_dp)
+    for gx in range(5, 27, 2):
+        if BAYER_4X4[25 & 3, gx & 3] < 0.55:
+            c.px(gx, 24, m_hi if gx < 18 else m_md)
+            c.px(gx, 23, m_sp if gx in (7, 15, 21) else m_hi)
+
+    def toadstool(cx: int, cap_y: int, rx: float, ry: float, stalk_h: int, spots: Sequence[Tuple[int, int, int]]) -> None:
+        # Plump tapered cream stalk
+        sw = max(1, int(rx * 0.36))
+        c.rect(cx - sw, cap_y + 1, cx + sw, cap_y + stalk_h, st_m)
+        c.vline(cx - sw, cap_y + 1, cap_y + stalk_h, st_h)
+        c.vline(cx + sw, cap_y + 1, cap_y + stalk_h, st_d)
+        c.hline(cx - sw, cx + sw, cap_y + 2, st_d)  # Shadow right under cap!
+        # Soft ribbed cream gills underside
+        c.ellipse(cx, cap_y + 1.4, rx * 0.88, max(1.1, ry * 0.42), st_m)
+        for gx in range(int(cx - rx + 2), int(cx + rx - 1), 2):
+            c.px(gx, cap_y + 2, st_d)
+        # Plump spotted crimson dome cap!
+        c.ellipse_shaded(cx, cap_y, rx, ry, r_hi, r_md, r_dk, spec=r_sp, lx=-0.35, ly=-0.7)
+        for ox, oy, big in spots:
+            c.px(cx + ox, cap_y + oy, st_h)
+            if big:
+                c.px(cx + ox + 1, cap_y + oy, st_h)
+                c.px(cx + ox, cap_y + oy + 1, st_m)
+                c.px(cx + ox + 1, cap_y + oy + 1, st_m)
+
+    # 1. Hero tall toadstool (back left-center)
+    toadstool(11, 13, 6.8, 4.4, 12, [(-4, -1, 1), (1, -3, 1), (4, 0, 0), (-1, 1, 0)])
+    # 2. Medium companion toadstool (right)
+    toadstool(22, 17, 5.2, 3.4, 9, [(-3, -1, 1), (2, -2, 0), (3, 1, 0)])
+    # 3. Baby toadstool (front left)
+    toadstool(6, 22, 3.2, 2.2, 5, [(-1, -1, 0), (1, 0, 0)])
+
+    # 4. TINY GLOWING GOLDEN WOODLAND SHROOM nestled magically in front-center!
+    c.rect(15, 22, 17, 27, g_hi)
+    c.vline(15, 22, 27, g_sp); c.vline(17, 23, 27, g_md)
+    c.ellipse_shaded(16, 21.0, 3.8, 2.4, g_hi, g_md, g_dk, spec=g_sp, lx=-0.25, ly=-0.7)
+    c.hline(14, 18, 20, g_w)
+    c.px(14, 21, g_sp); c.px(17, 21, g_sp)
+    # Warm golden reflected light on moss right around the glowing shroom!
+    c.hline(13, 19, 27, m_sp)
+    c.px(12, 26, g_hi); c.px(20, 26, m_sp)
+
+    c.arr[29:, :] = 0
+    img = c.outlined(INK)
+    # Pure un-outlined floating magical golden spore glints!
+    arr = np.array(img, dtype=np.uint8)
+    for sx, sy, col in [(16, 15, g_w), (19, 11, g_hi), (14, 6, g_sp), (25, 11, g_hi)]:
+        arr[sy, sx] = col
+    return Image.fromarray(arr, mode="RGBA")
+
+
+def draw_prop_fence_h() -> Image.Image:
+    """Rustic dark-outlined split-rail wooden picket fence segment w/ climbing ivy leaf & flower!"""
+    c = PixelCanvas(32, 32)
+    w_sp = hx("#db9f67")
+    w_hi = hx("#b87c4a")
+    w_md = hx("#855430")
+    w_dk = hx("#57331d")
+    w_dp = hx("#361e12")
+    ir_h = hx("#c4d0dc")
+    ir_d = hx("#404a5c")
+    iv_sp = hx("#b8cc6e")
+    iv_hi = hx("#7cb545")
+    iv_md = hx("#4d7d30")
+    iv_dk = hx("#2c4f22")
+    pk_h = hx("#ffd1e2")
+    pk_m = hx("#ff82ad")
+
+    # Twin horizontal rustic split rails spanning x=1..30 (seamless-friendly garden runs!)
+    for ry in (17, 23):
+        c.rect(1, ry, 30, ry + 2, w_md)
+        c.hline(1, 30, ry, w_sp if ry == 17 else w_hi)
+        c.hline(1, 30, ry + 2, w_dp)
+        for gx in range(3, 29, 5):
+            c.hline(gx, gx + 2, ry + 1, w_hi if (gx + ry) % 2 == 0 else w_dk)
+
+    # 3 chamfered middle wooden pickets grounded cleanly at y=28
+    for px0 in (9, 15, 21):
+        c.rect(px0, 14, px0 + 2, 28, w_md)
+        c.vline(px0, 14, 27, w_hi)
+        c.vline(px0 + 2, 14, 28, w_dk)
+        c.px(px0 + 1, 13, w_sp)  # Pointed chamfered picket tip!
+        c.px(px0, 14, w_sp)
+        c.hline(px0, px0 + 2, 28, w_dp)
+        # Tiny iron nail dots where picket meets rails!
+        c.px(px0 + 1, 18, ir_d); c.px(px0 + 1, 24, ir_d)
+
+    # 2 sturdy thick beveled end anchor posts (x=2..5 & x=26..29, taller w/ warm cap!)
+    for px0 in (2, 26):
+        c.rect(px0, 12, px0 + 3, 28, w_md)
+        c.vline(px0, 12, 27, w_hi)
+        c.vline(px0 + 1, 12, 26, w_sp if px0 == 2 else w_hi)
+        c.vline(px0 + 3, 12, 28, w_dp)
+        c.hline(px0 + 1, px0 + 2, 11, w_sp)
+        c.hline(px0, px0 + 3, 12, w_hi)
+        c.hline(px0, px0 + 3, 28, w_dp)
+        # Iron bolt catchlights & wood grain notch
+        c.px(px0 + 1, 18, ir_h); c.px(px0 + 2, 24, ir_d)
+        c.px(px0 + 2, 15, w_dk)
+
+    # Climbing olive IVY VINE curling gracefully across left post & upper rail!
+    vine_pts = [
+        (4, 27, iv_dk), (5, 26, iv_md), (6, 25, iv_hi), (5, 23, iv_md), (4, 22, iv_hi),
+        (5, 20, iv_md), (6, 19, iv_hi), (7, 17, iv_hi), (8, 16, iv_sp), (10, 16, iv_hi),
+        (11, 17, iv_md), (12, 18, iv_hi), (13, 17, iv_md), (15, 16, iv_hi), (16, 17, iv_dk),
+        (26, 27, iv_md), (27, 26, iv_hi), (28, 27, iv_dk), (25, 27, iv_hi),
+    ]
+    for vx, vy, vc in vine_pts:
+        c.px(vx, vy, vc)
+    # Plump little ivy leaf clusters
+    for lx, ly in [(5, 21), (8, 15), (12, 19), (16, 16)]:
+        c.px(lx, ly, iv_hi); c.px(lx + 1, ly, iv_sp if ly < 17 else iv_md)
+        c.px(lx, ly + 1, iv_dk)
+    # Two adorable tiny woodland blossoms tucked in the ivy!
+    c.px(7, 15, pk_h); c.px(6, 16, pk_m); c.px(8, 16, pk_m); c.px(7, 17, pk_m); c.px(7, 16, hx("#ffe566"))
+    c.px(14, 18, hx("#fff9e0")); c.px(13, 18, hx("#fff9e0")); c.px(14, 17, hx("#ffe566"))
+
+    c.arr[29:, :] = 0
+    return c.outlined(INK)
+
+
+def draw_prop_tree_pine() -> Image.Image:
+    """Rich dark-outlined layered conifer pine sapling w/ jagged needle boughs & Bayer dithering!"""
+    c = PixelCanvas(32, 32)
+    b_hi = hx("#96694a")
+    b_md = hx("#694530")
+    b_dk = hx("#3d251c")
+    p_pal = [
+        hx("#172924"),  # Deep forest shade
+        hx("#234232"),  # Cool dark pine
+        hx("#38663f"),  # Rich conifer evergreen
+        hx("#5e8f45"),  # Warm olive sunlit mid
+        hx("#95b856"),  # Bright sunlit needle tip!
+    ]
+    cone = hx("#8f5534")
+
+    # Flared mossy conifer trunk grounded cleanly at y=28 (outline y=29, matching all other props!)
+    c.poly([(13, 21), (18, 21), (18, 26), (20, 28), (16, 28), (11, 28), (13, 26)], b_md)
+    c.hline(12, 19, 28, b_dk)
+    c.vline(14, 22, 27, b_hi); c.vline(17, 22, 27, b_dk)
+    c.hline(13, 18, 22, b_dk)
+    c.px(12, 27, hx("#69873d")); c.px(19, 27, hx("#46612d"))
+
+    # 4 overlapping jagged scalloped evergreen needle bough tiers (bottom -> top)!
+    tiers = [
+        # (top_y, bot_y, half_w_bot, seed)
+        (15, 24, 11.0, 11),
+        (10, 19, 9.2, 22),
+        (6, 14, 7.0, 33),
+        (2, 9, 4.4, 44),
+    ]
+    cx = 15.5
+    for top_y, bot_y, hw, seed in tiers:
+        th = max(1, bot_y - top_y)
+        for y in range(top_y, bot_y + 1):
+            t = (y - top_y) / th
+            w_row = max(0.5, hw * (t ** 0.85))
+            x0 = int(math.floor(cx - w_row))
+            x1 = int(math.ceil(cx + w_row))
+            for x in range(x0, x1 + 1):
+                # Jagged natural pine-bough bottom fringe droop!
+                if y == bot_y and ((x + seed) % 3 == 0):
+                    continue
+                if y == bot_y - 1 and abs(x - cx) > w_row - 0.8 and ((x + seed) % 2 == 0):
+                    continue
+                nx = (x - cx) / max(1.0, hw)
+                # Warm sunlight from top-left, cool deep evergreen shade underneath & right!
+                shade = (-nx * 0.42 + (1.0 - t) * 0.56) * 0.72 + 0.30
+                if y >= bot_y - 1:
+                    shade -= 0.28
+                dith = (BAYER_4X4[y & 3, x & 3] - 0.5) * 0.24
+                needle = 0.12 * (((x * 3 + y * 5 + seed) & 3) / 3.0 - 0.5)
+                val = max(0.0, min(0.999, shade + dith + needle))
+                c.px(x, y, p_pal[int(val * len(p_pal))])
+        # Crisp bright sunlit left-edge bough tips!
+        c.px(int(round(cx - hw * 0.6)), bot_y - 2, p_pal[4])
+        c.px(int(round(cx - hw * 0.25)), bot_y - 2, p_pal[3])
+    # Starry upright leader spire needle at top
+    c.px(15, 2, p_pal[4]); c.px(16, 2, p_pal[3])
+    # Two adorable tiny warm brown pinecones tucked under boughs!
+    c.px(11, 21, cone); c.px(11, 22, b_dk)
+    c.px(20, 17, cone); c.px(19, 17, b_hi)
+
+    c.arr[29:, :] = 0
+    return c.outlined(INK)
+
+
+def draw_prop_sign_fish() -> Image.Image:
+    """Cute rustic wooden arrow signpost w/ tiny painted blue-teal fish plank!"""
+    c = PixelCanvas(32, 32)
+    w_sp = hx("#db9f67")
+    w_hi = hx("#b87c4a")
+    w_md = hx("#855430")
+    w_dk = hx("#57331d")
+    w_dp = hx("#361e12")
+    pl_h = hx("#e8d3b0")  # Lighter bleached painted plank face for contrast!
+    pl_m = hx("#cfb286")
+    pl_d = hx("#9e7f56")
+    t_sp = hx("#c7f9ff")
+    t_hi = hx("#4cd0e0")
+    t_md = hx("#23849c")
+    t_dk = hx("#164c61")
+    m_hi = hx("#95b254")
+    m_md = hx("#69873d")
+    m_dk = hx("#3b5426")
+
+    # Cozy mossy stones & tiny periwinkle wildflower at foot (y=26..28, outline y=29)
+    c.ellipse(14.5, 27.5, 5.4, 1.8, m_dk)
+    c.hline(10, 19, 27, m_md); c.hline(11, 16, 26, m_hi)
+    c.px(9, 27, hx("#8f9c9a")); c.px(19, 27, hx("#646f70"))
+    c.px(18, 25, hx("#9bc0ff")); c.px(19, 26, hx("#567dd6")); c.px(18, 26, hx("#fff4a3"))
+
+    # Sturdy vertical oak signpost (x=12..16, y=5..27) w/ chamfered top cap
+    c.rect(12, 6, 16, 27, w_md)
+    c.vline(12, 6, 27, w_hi); c.vline(13, 6, 26, w_sp)
+    c.vline(15, 6, 27, w_dk); c.vline(16, 6, 27, w_dp)
+    c.hline(13, 15, 5, w_sp)
+    c.px(13, 21, w_md); c.px(14, 24, w_dk)
+    # Moss touch clinging near post cap!
+    c.px(12, 6, m_hi); c.px(13, 6, m_md)
+
+    # Secondary tiny lower directional plank pointing slightly left (y=19..22)
+    c.poly([(8, 20), (10, 19), (18, 19), (18, 22), (10, 22)], w_dk)
+    c.hline(10, 18, 19, w_hi); c.hline(10, 17, 20, w_md)
+    c.px(14, 20, hx("#c4d0dc"))
+
+    # WIDE RUSTIC POINTED ARROW SIGNBOARD pointing RIGHT (x=5..28, y=9..17)!
+    c.poly([(5, 9), (23, 9), (28, 13), (23, 17), (5, 17)], w_md)
+    c.hline(5, 23, 9, w_sp)
+    c.line(23, 9, 28, 13, w_sp)
+    c.hline(5, 23, 17, w_dp)
+    c.line(23, 17, 27, 14, w_dp)
+    c.vline(5, 9, 17, w_hi)
+    # Recessed bleached cream-wood inner painted plaque so teal fish pops!
+    c.poly([(6, 10), (22, 10), (26, 13), (22, 16), (6, 16)], pl_m)
+    c.hline(6, 22, 10, pl_h)
+    c.hline(6, 22, 16, pl_d)
+    # Iron corner nails attaching board to post
+    c.px(13, 10, hx("#404a5c")); c.px(13, 16, hx("#404a5c"))
+
+    # CRISP PAINTED BLUE-TEAL PIXEL FISH EMBLEM pointing RIGHT across arrow plank!
+    c.poly([(11, 13), (8, 11), (8, 15)], t_md)
+    c.px(8, 11, t_hi)
+    c.ellipse(16, 13, 4.8, 2.1, t_hi)
+    c.hline(13, 19, 12, t_sp)
+    c.hline(13, 19, 14, t_md)
+    c.hline(14, 18, 15, t_dk)
+    c.px(15, 11, t_md)  # Tiny dorsal fin
+    c.px(19, 13, INK)   # Crisp painted fish eye!
+    c.px(23, 13, t_dk); c.px(24, 13, t_md)  # Mini painted arrow chevron
+
+    c.arr[29:, :] = 0
+    return c.outlined(INK)
+
+
+def build_props_extra() -> Image.Image:
+    """192 x 32 (32x32, 6 cols x 1 row, grounded cleanly at y=29) Sprint 9 woodland props."""
+    sheet = Image.new("RGBA", (192, 32), TRANSPARENT)
+    drawers = [
+        draw_prop_wishing_well,
+        draw_prop_mailbox,
+        draw_prop_mushroom_ring,
+        draw_prop_fence_h,
+        draw_prop_tree_pine,
+        draw_prop_sign_fish,
+    ]
+    for col, fn in enumerate(drawers):
+        paste_frame(sheet, fn(), col, 0, 32, 32)
+    return sheet
+
+
+# =============================================================================
+# 35. CRITTERS SHEET — 96 x 32 (16x16, 6 cols x 2 rows, 2 anim frames each!)
+# 0:butterfly_gold, 1:butterfly_sakura, 2:butterfly_sky, 3:dragonfly, 4:frog, 5:duck
+# =============================================================================
+def draw_butterfly(c_sp: RGBA, c_hi: RGBA, c_md: RGBA, c_dk: RGBA, pose_b: bool) -> Image.Image:
+    c = PixelCanvas(16, 16)
+    bd = hx("#2e2436")
+    if not pose_b:
+        # Row 0: Wide joyful spread wings!
+        for sgn in (-1, 1):
+            # Upper wide scalloped forewing
+            c.ellipse(7.5 + sgn * 3.2, 6.2, 2.7, 2.4, c_md)
+            c.rect(int(7.5 + sgn * 2) - 1, 5, int(7.5 + sgn * 2) + 1, 6, c_hi)
+            c.px(int(round(7.5 + sgn * 4.5)), 5, c_sp)   # Wingtip dot!
+            c.px(int(round(7.5 + sgn * 4.5)), 7, c_dk)
+            # Lower cute rounded hindwing
+            c.ellipse(7.5 + sgn * 2.5, 9.8, 2.0, 1.8, c_md)
+            c.px(int(round(7.5 + sgn * 2.5)), 10, c_hi)
+            c.px(int(round(7.5 + sgn * 3.5)), 11, c_dk)
+        # Delicate slender body & twin antennae
+        c.vline(7, 5, 10, bd); c.vline(8, 5, 10, bd)
+        c.px(6, 4, bd); c.px(9, 4, bd)
+        c.px(7, 6, c_sp)
+    else:
+        # Row 1: Fluttering symmetrical buoyant upbeat folded wings (lifted 1px!)
+        for sgn in (-1, 1):
+            bx = 7 if sgn < 0 else 8
+            c.poly(
+                [
+                    (bx, 8),
+                    (bx + sgn * 3, 3),
+                    (bx + sgn * 4, 5),
+                    (bx + sgn * 2, 10),
+                ],
+                c_md,
+            )
+            c.px(bx + sgn * 2, 5, c_hi)
+            c.px(bx + sgn * 3, 4, c_sp)
+            c.px(bx + sgn * 2, 9, c_dk)
+        c.vline(7, 6, 11, bd); c.vline(8, 6, 11, bd)
+        c.px(6, 5, bd); c.px(9, 5, bd)
+    return c.outlined(INK)
+
+
+def draw_dragonfly(pose_b: bool) -> Image.Image:
+    """Shimmering emerald-aqua pond dragonfly facing RIGHT w/ buzzing translucent-feel wings!"""
+    c = PixelCanvas(16, 16)
+    e_sp = hx("#9cffc4")
+    e_hi = hx("#36cf88")
+    e_md = hx("#1c7d64")
+    e_dk = hx("#124745")
+    wg_w = hx("#ffffff")
+    wg_c = hx("#99f2ff")
+    wg_d = hx("#52bfd4")
+
+    # Long slender iridescent segmented abdomen tail stretching LEFT (x=2..9, y=8..9)
+    for x in range(2, 10):
+        c.px(x, 8, e_hi if x % 2 == 0 else e_md)
+        if x >= 6:
+            c.px(x, 9, e_dk)
+    c.px(2, 8, e_sp)
+    # Plump metallic aqua thorax & big cute compound bead eye head facing RIGHT!
+    c.rect(9, 7, 11, 9, e_hi)
+    c.hline(9, 11, 7, e_sp); c.hline(9, 11, 9, e_dk)
+    c.rect(12, 7, 13, 9, hx("#5ce6ff"))
+    c.px(13, 8, INK); c.px(12, 7, wg_w)
+
+    # Twin shimmering fluttering wings!
+    if not pose_b:
+        # High V upbeat wings
+        c.poly([(10, 7), (6, 2), (9, 2), (11, 7)], wg_c)
+        c.line(7, 2, 10, 6, wg_w)
+        c.poly([(9, 7), (4, 4), (7, 4), (10, 7)], wg_d)
+        c.px(5, 4, wg_w)
+    else:
+        # Sleek buzzing back-swept wings keeping head & bead eye completely crisp!
+        c.poly([(10, 7), (4, 5), (9, 5), (11, 7)], wg_w)
+        c.hline(5, 9, 6, wg_c)
+        c.poly([(10, 9), (5, 11), (9, 11), (11, 9)], wg_c)
+        c.hline(6, 9, 10, wg_d)
+        # Re-stamp crisp iridescent head & eye on top
+        c.rect(12, 7, 13, 9, hx("#5ce6ff"))
+        c.px(13, 8, INK); c.px(12, 7, wg_w)
+    return c.outlined(INK)
+
+
+def draw_frog(pose_b: bool) -> Image.Image:
+    """Adorable plump olive-green pond frog facing RIGHT w/ big golden eyes (idle / croak puff!)."""
+    c = PixelCanvas(16, 16)
+    g_sp = hx("#b6e665")
+    g_hi = hx("#82bf41")
+    g_md = hx("#4e872c")
+    g_dk = hx("#2d521d")
+    bel = hx("#f5efbe")
+    eye = hx("#ffea54")
+    sac_h = hx("#fff2eb")
+    sac_m = hx("#ffa8bd")
+    sac_d = hx("#db6e8c")
+
+    # Cute crouched webbed feet grounded at y=13 (outline y=14)
+    c.hline(3, 7, 13, g_dk)
+    c.hline(9, 12, 13, g_md)
+    # Plump frog body & cozy cream belly!
+    lift = -1 if pose_b else 0
+    c.ellipse_shaded(7.5, 9.8 + lift * 0.5, 4.4, 3.2, g_hi, g_md, g_dk, spec=g_sp, lx=-0.3, ly=-0.65)
+    c.ellipse(9.2, 11.0 + lift * 0.4, 2.5, 1.8, bel)
+    # Folded chunky hind frog thigh on left
+    c.ellipse(5.2, 11.2, 2.3, 1.9, g_md)
+    c.px(4, 10, g_hi); c.hline(4, 6, 12, g_dk)
+    # Cute back freckles
+    c.px(6, 8 + lift, g_dk); c.px(8, 8 + lift, g_dk)
+
+    # TWO big adorable bulging golden-eyed bumps on top!
+    for ex in (7, 11):
+        c.rect(ex - 1, 5 + lift, ex + 1, 7 + lift, g_hi)
+        c.rect(ex - 1, 5 + lift, ex, 6 + lift, eye)
+        c.px(ex, 6 + lift, INK)
+        c.px(ex - 1, 5 + lift, hx("#ffffff"))
+
+    if pose_b:
+        # ADORABLE PUFFED-OUT PINK-CREAM *RIBBIT* CROAK VOCAL SAC!
+        c.ellipse_shaded(12.2, 10.2, 2.3, 2.1, sac_h, sac_m, sac_d, lx=-0.2, ly=-0.6)
+        c.px(11, 9, hx("#ffffff"))
+        c.hline(10, 12, 8, g_dk)
+    else:
+        # Sweet smug tiny frog smile & blush!
+        c.hline(10, 12, 9, g_dk)
+        c.px(9, 9, hx("#ff9eb5"))
+
+    c.arr[14:, :] = 0
+    return c.outlined(INK)
+
+
+def draw_duck(pose_b: bool) -> Image.Image:
+    """Tiny round rubber-cute snowy-white & amber pond duckling swimming RIGHT!"""
+    c = PixelCanvas(16, 16)
+    wh_sp = hx("#ffffff")
+    wh_lt = hx("#f7f4eb")
+    wh_md = hx("#d4dce8")
+    wh_dk = hx("#9aa8bd")
+    bk_hi = hx("#ffd647")
+    bk_md = hx("#f0941d")
+    bk_dk = hx("#b05a0e")
+    fm = hx("#e8f5ee")
+    aq = hx("#63d2e0")
+
+    dy = -1 if pose_b else 0
+    # Cute upturned fluffy tail tip on left!
+    c.poly([(2, 8 + dy), (5, 9 + dy), (4, 11 + dy)], wh_lt)
+    c.px(2, 8 + dy, wh_sp)
+    # Round plump floating duckling body
+    c.ellipse_shaded(7.2, 10.2 + dy, 4.4, 2.6, wh_lt, wh_md, wh_dk, spec=wh_sp, lx=-0.2, ly=-0.7)
+    # Cute little tucked/fluttering wing!
+    if pose_b:
+        c.ellipse(6.5, 9.2 + dy, 2.3, 1.3, wh_sp)
+        c.hline(5, 8, 10 + dy, wh_dk)
+    else:
+        c.hline(5, 8, 10 + dy, wh_dk)
+        c.hline(5, 7, 9 + dy, wh_sp)
+    # Round head + tiny fluffy tuft crest!
+    c.ellipse_shaded(10.0, 6.4 + dy, 3.0, 2.8, wh_lt, wh_md, wh_dk, spec=wh_sp, lx=-0.3, ly=-0.7)
+    c.px(9, 3 + dy, wh_sp); c.px(10, 3 + dy, wh_lt)
+    # Bright golden-amber rounded duck bill poking RIGHT!
+    c.rect(12, 6 + dy, 14, 7 + dy, bk_hi)
+    c.hline(12, 14, 7 + dy, bk_md)
+    c.px(14, 7 + dy, bk_dk)
+    # Glossy bead eye & tiny rosy cheek!
+    c.px(11, 5 + dy, INK); c.px(10, 5 + dy, wh_sp)
+    c.px(10, 7 + dy, hx("#ff9eb5"))
+
+    c.arr[13:, :] = 0
+    img = c.outlined(INK)
+    # Crisp un-outlined shimmering pond water ripple dashes under duck!
+    arr = np.array(img, dtype=np.uint8)
+    if not pose_b:
+        for rx in (2, 3, 5, 6, 7, 8, 10, 11):
+            arr[13, rx] = fm if rx in (3, 6, 7, 10) else aq
+    else:
+        for rx in (1, 2, 4, 5, 7, 8, 9, 12):
+            arr[13, rx] = fm if rx in (2, 5, 8, 9) else aq
+    return Image.fromarray(arr, mode="RGBA")
+
+
+def build_critters_sheet() -> Image.Image:
+    """96 x 32 (16x16, 6 cols x 2 anim rows) crisp dark-outlined ambient garden & pond critters."""
+    sheet = Image.new("RGBA", (96, 32), TRANSPARENT)
+    specs = [
+        lambda b: draw_butterfly(hx("#fff7bd"), hx("#ffe14d"), hx("#f0981f"), hx("#9c490e"), b),
+        lambda b: draw_butterfly(hx("#fff2f7"), hx("#ffbfd6"), hx("#f073a3"), hx("#a12f5e"), b),
+        lambda b: draw_butterfly(hx("#e6fdff"), hx("#63ebff"), hx("#248de8"), hx("#163d82"), b),
+        draw_dragonfly,
+        draw_frog,
+        draw_duck,
+    ]
+    for col, fn in enumerate(specs):
+        paste_frame(sheet, fn(False), col, 0, 16, 16)
+        paste_frame(sheet, fn(True), col, 1, 16, 16)
+    return sheet
+
+
+# =============================================================================
+# 36. PORTRAIT MOCHI CROWN — 32 x 32 (Ending Feast jubilant celebration portrait!)
+# Exact portraits_sheet.png bounds x=2..29, y=2..29
+# =============================================================================
+def build_portrait_mochi_crown() -> Image.Image:
+    """32 x 32 jubilant happy '^ ^' orange tabby Mochi wearing the Golden Sardine Crown (no helmet!)."""
+    c = PixelCanvas(32, 32)
+    t_sp = hx("#ffc978")
+    t_hi = hx("#f8a64d")
+    t_md = hx("#df772d")
+    t_dk = hx("#a6471f")
+    crm = hx("#fde7c5")
+    crm_sh = hx("#e3c196")
+    ear_in = hx("#ff99ad")
+    ear_d = hx("#d96a82")
+    r_sp = hx("#ff7a85")
+    r_hi = hx("#e83c48")
+    r_md = hx("#b82132")
+    r_dk = hx("#751222")
+    g_sp = hx("#fffde0")
+    g_hi = hx("#ffe566")
+    g_md = hx("#e09619")
+    g_dk = hx("#9c5d0c")
+    ruby = hx("#ff2950")
+    aqua = hx("#45e8d8")
+
+    # Cozy festive royal-cape shoulders & hero crimson scarf grounded flat at y=28 (outline y=29)!
+    c.ellipse_shaded(16, 27.5, 9.8, 4.2, r_hi, r_md, r_dk, lx=-0.3, ly=-0.7)
+    c.rect(7, 26, 24, 28, r_md)
+    c.line(8, 25, 11, 28, g_hi)  # Golden embroidered cape trim!
+    c.line(23, 25, 20, 28, g_md)
+    # Warm tabby fur chest + fluffy cream bib!
+    c.ellipse(16, 26.8, 5.4, 2.8, crm)
+    c.hline(12, 20, 28, crm_sh)
+    # Plump heroic crimson scarf ribbon w/ gleaming golden sardine clasp!
+    c.hline(9, 22, 24, r_md); c.hline(10, 21, 23, r_hi)
+    c.px(11, 23, r_sp); c.px(12, 25, r_hi); c.px(13, 25, r_dk)
+    c.rect(15, 23, 17, 25, g_hi); c.px(15, 23, g_sp); c.px(16, 24, ruby)
+
+    # TWO ADORABLE POINTED ORANGE TABBY CAT EARS standing tall & clearly visible beside crown!
+    # Left ear
+    c.poly([(5, 15), (5, 6), (12, 12)], t_hi)
+    c.line(5, 6, 5, 14, t_sp)
+    c.poly([(6, 13), (6, 9), (10, 12)], ear_in)
+    c.px(8, 12, ear_d)
+    # Right ear
+    c.poly([(20, 12), (26, 6), (26, 15)], t_md)
+    c.line(26, 6, 21, 11, t_hi)
+    c.poly([(21, 12), (25, 9), (25, 13)], ear_in)
+    c.px(23, 12, ear_d)
+
+    # Big round joyful warm orange tabby cat head!
+    c.ellipse_shaded(16, 17.5, 9.4, 6.8, t_hi, t_md, t_dk, spec=t_sp, lx=-0.35, ly=-0.65)
+    # Soft fluffy cheek tufts poking gently out left & right
+    c.px(6, 18, t_hi); c.px(6, 19, t_md)
+    c.px(25, 18, t_md); c.px(25, 19, t_dk)
+    c.hline(9, 22, 23, t_dk)
+    # Classic bold tabby forehead M-stripes & cheek stripes!
+    c.vline(13, 12, 13, t_dk); c.vline(16, 11, 13, t_dk); c.vline(19, 12, 13, t_dk)
+    c.hline(7, 9, 17, t_dk); c.hline(7, 9, 19, t_dk)
+    c.hline(22, 24, 17, t_dk); c.hline(22, 24, 19, t_dk)
+
+    # Cozy cream round muzzle cheeks
+    c.ellipse(16, 20.6, 4.6, 2.3, crm)
+    c.hline(12, 20, 22, crm_sh)
+
+    # JUBILANT ECSTATIC '^ ^' HAPPY ARCHED SMILING EYES!!
+    for ex in (12, 20):
+        c.px(ex - 2, 17, INK)
+        c.px(ex - 1, 16, INK)
+        c.px(ex, 16, INK)
+        c.px(ex + 1, 17, INK)
+        c.px(ex - 1, 15, t_sp)  # Subtle joyful raised lid catchlight!
+        c.px(ex, 15, t_sp)
+    # Extra-glowy rosy celebration blush spots!
+    c.rect(8, 18, 10, 19, hx("#ff8085")); c.px(9, 18, hx("#ffb8b8"))
+    c.rect(21, 18, 23, 19, hx("#ff8085")); c.px(22, 18, hx("#ffb8b8"))
+    # Cute pink triangular nose + BIG joyous open ':D' celebration cat-grin!
+    c.hline(15, 16, 18, hx("#f26d85"))
+    c.px(13, 19, INK_SOFT); c.px(18, 19, INK_SOFT)
+    c.hline(14, 17, 20, INK)
+    c.rect(14, 20, 17, 21, hx("#db3b59"))
+    c.hline(15, 16, 21, hx("#ff99ab"))  # Tiny happy tongue!
+    c.px(13, 20, INK); c.px(18, 20, INK)
+    c.hline(14, 17, 22, INK_SOFT)
+
+    # GLEAMING GOLDEN SARDINE CROWN nestled snugly BETWEEN Mochi's pointed tabby ears (x=8..23, y=3..11)!
+    # Forked golden sardine tail fin poking left
+    c.poly([(11, 9), (8, 6), (10, 8), (8, 10)], g_hi)
+    c.px(8, 6, g_sp); c.px(8, 10, g_dk)
+    # Ornate arched golden royal band
+    c.rect(11, 8, 21, 11, g_hi)
+    c.hline(11, 21, 8, g_sp)
+    c.hline(11, 21, 10, g_md)
+    c.hline(11, 21, 11, g_dk)
+    # Cute curved golden sardine snout & eye on right!
+    c.poly([(21, 8), (23, 9), (23, 10), (21, 11)], g_hi)
+    c.px(22, 9, g_sp); c.px(21, 9, INK)
+    # Crisp subtle dark shadow separating crown base from forehead fur
+    c.hline(11, 21, 12, t_dk)
+    # 3 soaring royal crown spires topped w/ white-gold pearl orbs!
+    for sx, top_y in [(12, 5), (16, 4), (20, 5)]:
+        c.vline(sx, top_y, 8, g_hi)
+        c.px(sx, top_y, g_sp)
+        c.px(sx + 1, top_y + 1, g_md)
+        if sx == 16:
+            c.px(sx - 1, top_y + 2, g_hi)
+            c.px(sx + 1, top_y + 2, g_md)
+            c.px(sx, top_y - 1, g_sp)
+    # Sparkling central RUBY & flanking AQUA jewels!
+    c.rect(15, 9, 17, 10, ruby); c.px(15, 9, hx("#ffc2cf"))
+    c.px(12, 9, aqua); c.px(19, 9, aqua)
+
+    # Clean flat storybook bust bottom at y=28 -> crisp dark outline on y=29!
+    c.arr[29:, :] = 0
+    for xx in range(7, 25):
+        if c.is_solid(xx, 28):
+            c.px(xx, 28, crm_sh if 12 <= xx <= 20 else r_dk)
+
+    img = c.outlined(INK)
+    # Pure un-outlined gold-rimmed celebration star sparkles (reads on BOTH parchment & dark UI!)
+    arr = np.array(img, dtype=np.uint8)
+    for sx, sy, big in [(4, 4, True), (27, 4, True), (27, 15, False), (4, 15, False)]:
+        arr[sy, sx] = hx("#ffffff")
+        if big:
+            for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                arr[sy + oy, sx + ox] = g_md
+            arr[sy - 1, sx] = g_hi
+        else:
+            arr[sy, sx - 1] = g_md; arr[sy, sx + 1] = g_md
+    return Image.fromarray(arr, mode="RGBA")
+
+
+# =============================================================================
 # VERIFICATION & CONTACT SHEET GENERATOR
 # =============================================================================
 EXPECTED_FILES: List[Tuple[Path, int, int]] = [
@@ -7305,12 +8125,15 @@ EXPECTED_FILES: List[Tuple[Path, int, int]] = [
     (SPRITES_DIR / "lily_pad.png", 60, 14),
     (SPRITES_DIR / "cattail.png", 32, 28),
     (SPRITES_DIR / "flowers.png", 48, 12),
+    (SPRITES_DIR / "props_extra.png", 192, 32),
+    (SPRITES_DIR / "critters_sheet.png", 96, 32),
     (SPRITES_DIR / "cat_wagon.png", 64, 56),
     (SPRITES_DIR / "crow_tower.png", 64, 68),
     (SPRITES_DIR / "slash_arc.png", 84, 28),
     (SPRITES_DIR / "particles.png", 64, 8),
     (SPRITES_DIR / "icons.png", 160, 16),
     (SPRITES_DIR / "portraits_sheet.png", 256, 32),
+    (SPRITES_DIR / "portrait_mochi_crown.png", 32, 32),
     (SPRITES_DIR / "cursor_paw.png", 16, 16),
     (SPRITES_DIR / "decor_sheet.png", 256, 32),
     (SPRITES_DIR / "emotes_sheet.png", 96, 16),
@@ -7530,12 +8353,15 @@ def generate_all(make_contact: bool = False) -> None:
         (SPRITES_DIR / "lily_pad.png", build_lily_pad()),
         (SPRITES_DIR / "cattail.png", build_cattail()),
         (SPRITES_DIR / "flowers.png", build_flowers()),
+        (SPRITES_DIR / "props_extra.png", build_props_extra()),
+        (SPRITES_DIR / "critters_sheet.png", build_critters_sheet()),
         (SPRITES_DIR / "cat_wagon.png", build_cat_wagon()),
         (SPRITES_DIR / "crow_tower.png", build_crow_tower()),
         (SPRITES_DIR / "slash_arc.png", build_slash_arc()),
         (SPRITES_DIR / "particles.png", build_particles()),
         (SPRITES_DIR / "icons.png", build_icons()),
         (SPRITES_DIR / "portraits_sheet.png", build_portraits_sheet()),
+        (SPRITES_DIR / "portrait_mochi_crown.png", build_portrait_mochi_crown()),
         (SPRITES_DIR / "cursor_paw.png", build_cursor_paw()),
         (SPRITES_DIR / "decor_sheet.png", build_decor_sheet()),
         (SPRITES_DIR / "emotes_sheet.png", build_emotes_sheet()),

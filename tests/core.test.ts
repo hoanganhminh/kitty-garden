@@ -11,6 +11,13 @@ import { BOSS_BANTER_CH1, ENDING_FEAST_BEATS, PROLOGUE_BEATS, VICTORY_STORY_CH1 
 import { evaluateAchievements } from '../src/systems/achievements.ts';
 import { stepBoids, type Boid } from '../src/systems/boids.ts';
 import {
+  ZOOM_LEVELS,
+  canTriggerInteract,
+  computeZoomScroll,
+  nextZoomLevel,
+  stepZoomByWheel,
+} from '../src/systems/cameraZoom.ts';
+import {
   buildEndlessWave,
   calculateAttackDamage,
   calculateCannonDamage,
@@ -1173,5 +1180,90 @@ describe('Daily Quests & Save Export/Import Integrity', () => {
     } finally {
       store.importSaveJson(snapshot);
     }
+  });
+});
+
+describe('Garden Camera Zoom & Prop Interaction Cooldowns', () => {
+  it('cycles ZOOM_LEVELS [1, 1.5, 2] cleanly and clamps wheel zoom steps', () => {
+    expect(ZOOM_LEVELS).toEqual([1, 1.5, 2]);
+    expect(nextZoomLevel(1)).toBe(1.5);
+    expect(nextZoomLevel(1.5)).toBe(2);
+    expect(nextZoomLevel(2)).toBe(1);
+    expect(nextZoomLevel(1.48)).toBe(2); // nearest snap
+
+    // Negative deltaY zooms in; clamps at 2
+    expect(stepZoomByWheel(1, -120)).toBe(1.5);
+    expect(stepZoomByWheel(1.5, -120)).toBe(2);
+    expect(stepZoomByWheel(2, -120)).toBe(2);
+
+    // Positive deltaY zooms out; clamps at 1
+    expect(stepZoomByWheel(2, 120)).toBe(1.5);
+    expect(stepZoomByWheel(1.5, 120)).toBe(1);
+    expect(stepZoomByWheel(1, 120)).toBe(1);
+
+    // Zero or non-finite wheel delta stays on current level
+    expect(stepZoomByWheel(1.5, 0)).toBe(1.5);
+    expect(stepZoomByWheel(1.5, Number.NaN)).toBe(1.5);
+  });
+
+  it('clamps computeZoomScroll inside world edges with zero -0 for zoom 1, 1.5, and 2', () => {
+    for (const [fx, fy] of [
+      [0, 0],
+      [240, 135],
+      [480, 270],
+      [-100, 999],
+    ]) {
+      const z1 = computeZoomScroll(fx, fy, 1);
+      expect(z1).toEqual({ scrollX: 0, scrollY: 0 });
+      expect(Object.is(z1.scrollX, -0)).toBe(false);
+      expect(Object.is(z1.scrollY, -0)).toBe(false);
+    }
+
+    // zoom = 1.5 (vis 320x180, half 160x90)
+    expect(computeZoomScroll(0, 0, 1.5)).toEqual({ scrollX: -80, scrollY: -45 });
+    expect(computeZoomScroll(480, 270, 1.5)).toEqual({ scrollX: 80, scrollY: 45 });
+    const z15Center = computeZoomScroll(240, 135, 1.5);
+    expect(z15Center).toEqual({ scrollX: 0, scrollY: 0 });
+    expect(Object.is(z15Center.scrollX, -0)).toBe(false);
+    expect(Object.is(z15Center.scrollY, -0)).toBe(false);
+
+    // zoom = 2 (vis 240x135, half 120x67.5)
+    expect(computeZoomScroll(-40, -30, 2)).toEqual({ scrollX: -120, scrollY: -67.5 });
+    expect(computeZoomScroll(550, 340, 2)).toEqual({ scrollX: 120, scrollY: 67.5 });
+    const z2Center = computeZoomScroll(240, 135, 2);
+    expect(z2Center).toEqual({ scrollX: 0, scrollY: 0 });
+    expect(Object.is(z2Center.scrollX, -0)).toBe(false);
+    expect(Object.is(z2Center.scrollY, -0)).toBe(false);
+
+    // Invariant: visible camera rect never peeks outside [0, 480] x [0, 270]
+    for (const zoom of ZOOM_LEVELS) {
+      const visW = 480 / zoom;
+      const visH = 270 / zoom;
+      for (const fx of [-200, 0, 110, 240, 390, 480, 700]) {
+        for (const fy of [-100, 0, 60, 135, 220, 270, 500]) {
+          const { scrollX, scrollY } = computeZoomScroll(fx, fy, zoom);
+          const left = scrollX + 240 - visW / 2;
+          const right = scrollX + 240 + visW / 2;
+          const top = scrollY + 135 - visH / 2;
+          const bottom = scrollY + 135 + visH / 2;
+          expect(left).toBeGreaterThanOrEqual(-1e-9);
+          expect(right).toBeLessThanOrEqual(480 + 1e-9);
+          expect(top).toBeGreaterThanOrEqual(-1e-9);
+          expect(bottom).toBeLessThanOrEqual(270 + 1e-9);
+        }
+      }
+    }
+  });
+
+  it('evaluates canTriggerInteract cooldown boundaries accurately', () => {
+    expect(canTriggerInteract(Number.NEGATIVE_INFINITY, 0, 2.5)).toBe(true);
+    expect(canTriggerInteract(10, 11.99, 2.0)).toBe(false);
+    expect(canTriggerInteract(10, 12.0, 2.0)).toBe(true);
+    expect(canTriggerInteract(10, 15.5, 2.0)).toBe(true);
+    expect(canTriggerInteract(10, 10, 0)).toBe(true);
+    expect(canTriggerInteract(10, 10, -1)).toBe(true);
+    expect(canTriggerInteract(Number.NaN, 12, 2)).toBe(false);
+    expect(canTriggerInteract(10, Number.NaN, 2)).toBe(false);
+    expect(canTriggerInteract(10, 12, Number.POSITIVE_INFINITY)).toBe(false);
   });
 });
