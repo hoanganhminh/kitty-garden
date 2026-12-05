@@ -2,9 +2,9 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.7.0",
-  "currentSprint": 8,
-  "totalSprintsPlanned": 7,
+  "version": "0.8.0",
+  "currentSprint": 9,
+  "totalSprintsPlanned": 12,
   "autoEvolveThreshold": 15,
   "goals": [
     {
@@ -104,6 +104,69 @@
         "GitHub Pages CI workflow",
         "60 FPS performance optimization pass",
         "README.md updated with screenshots and ffmpeg gameplay GIF"
+      ]
+    },
+    {
+      "id": "GOAL-08",
+      "sprint": 8,
+      "name": "Daily Cozy Quests, Save Import, Story Journal & Clean Polaroid Snapshots",
+      "status": "done",
+      "criteria": [
+        "Daily Cozy Quests board with 3 rotating cross-loop tasks, live progress pips, claimable rewards & VI/EN localization",
+        "Validated JSON Save Import in Settings with safe schema migration & corrupt-file error handling",
+        "Story Epilogue Viewer inside Story Journal allowing replay of unlocked Prologue, Ch.1 Victory & Ch.5 Feast cards",
+        "Polaroid Photo Mode suppresses achievement toasts, pet-me pointers & floating popups during PNG snapshot export"
+      ]
+    },
+    {
+      "id": "GOAL-09",
+      "sprint": 9,
+      "name": "Mini-Game #4 (Lily Pad Hop), Cat Pair Bonds & Crowned Mochi Portrait",
+      "status": "pending",
+      "criteria": [
+        "Playable Mini-Game #4 (Lily Pad Hop) with pure lilyHopSim logic, S/A/B/C ranks, splash FX & persisted best score",
+        "Cat Friendship Pair Synergy buffs active in BattleScene with double-heart Garden emotes & Cats modal indicators",
+        "Crowned Mochi 9th 32x32 portrait frame added to portraits_sheet.png with verified shared frame-index map",
+        "Idle blink micro-animation frames on cats & multi-species fish shadow variety drifting in the woodland pond"
+      ]
+    },
+    {
+      "id": "GOAL-10",
+      "sprint": 10,
+      "name": "Seasonal Festivals (Tết Peach Blossom, Winter Snow Shader, Spooky Lantern Night)",
+      "status": "pending",
+      "criteria": [
+        "Tết Festival pack: Áo Dài trim, Nón Lá hat, Peach Blossom tree decor & lucky red envelope grass secret",
+        "Winter Cozy Snowfall shader/particles, Red Knit Scarf accessory & frosty pond rim accents",
+        "Spooky Lantern Night pack: Pumpkin Hat, glowing amber/violet fog weather & floating cat wisps",
+        "Mid-Autumn Mooncake bento buff & paper star lantern decor",
+        "Persistent Seasonal Festival theme switcher in Settings/Garden"
+      ]
+    },
+    {
+      "id": "GOAL-11",
+      "sprint": 11,
+      "name": "Boss Rush Gauntlet, 6-Slot Squad Deck Editor & Ch.2-4 Comic Story Cards",
+      "status": "pending",
+      "criteria": [
+        "Boss Rush Gauntlet pitting players against all 5 bosses back-to-back with snack recovery, timer & best record",
+        "6-slot Squad Deck Editor supporting toggle/reorder, synergy preview & preset swap",
+        "Elemental weapon bonus badges (Sun/Tide/Blossom/Iron) across all 10 weapons",
+        "Custom 16-bit AI key art story cards for Chapters 2, 3 & 4 cleanly processed to 480x270",
+        "Bilingual EN/VI pre-boss banter portrait dialogues for Chapters 2-5"
+      ]
+    },
+    {
+      "id": "GOAL-12",
+      "sprint": 12,
+      "name": "Ambient Sound Jukebox, Discord/Steam SDK Hooks & v1.0.0 Launch Polish",
+      "status": "pending",
+      "criteria": [
+        "Garden Music-Box Jukebox & independent ambient foley mixer (waves, campfire, seagulls, crickets, rain)",
+        "Object pooling stress pass sustaining 60 FPS with 100+ active entities",
+        "Optional dynamic Discord Embedded App SDK hook inside PlatformAdapter.ts with zero web bundle bloat",
+        "Tauri Steam build template config & SteamPipe draft documentation",
+        "v1.0.0 release trailer GIF, updated README showcase & full multi-scene QA regression pass with 0 errors"
       ]
     }
   ]

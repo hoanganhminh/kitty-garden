@@ -20,6 +20,14 @@ import {
   workerUpgradeCost,
 } from '../src/systems/combatMath.ts';
 import {
+  claimQuestReward,
+  countClaimableQuests,
+  createDailyQuestBoard,
+  getQuestProgress,
+  getTodayKey,
+  type QuestMetric,
+} from '../src/systems/dailyQuests.ts';
+import {
   FIREFLY_BURR_PENALTY_SEC,
   catchFireflyAt,
   computeFireflySummary,
@@ -72,6 +80,7 @@ import {
   triggerGrillFlip,
 } from '../src/systems/grillSim.ts';
 import { deserializeState, serializeState } from '../src/systems/saveSystem.ts';
+import { store } from '../src/systems/store.ts';
 import {
   WEATHER_ORDER,
   createWeatherDrops,
@@ -1044,5 +1053,125 @@ describe('Wardrobe Expansion, Cat Roster, Bentos & Hibachi Fish Grill', () => {
     const unlocked = evaluateAchievements(s).map((a) => a.id);
     expect(unlocked).toContain('master_chef');
     expect(unlocked).toContain('wardrobe_royalty');
+  });
+});
+
+describe('Daily Quests & Save Export/Import Integrity', () => {
+  it('generates deterministic 3-quest boards per dateKey, varies across dates, tracks deltas, and pays once', () => {
+    expect(getTodayKey(new Date(2026, 0, 5))).toBe('2026-01-05');
+    expect(getTodayKey(new Date(2026, 11, 25))).toBe('2026-12-25');
+
+    const baseStats: Record<QuestMetric, number> = {
+      totalPets: 10,
+      totalFishCaught: 4,
+      totalFishFed: 2,
+      totalBattlesWon: 1,
+      totalGrassRustles: 20,
+      totalGrassSecrets: 0,
+      perfectBentosCooked: 0,
+    };
+
+    const boardA1 = createDailyQuestBoard('2026-12-05', baseStats);
+    const boardA2 = createDailyQuestBoard('2026-12-05', baseStats);
+    expect(boardA1.dateKey).toBe('2026-12-05');
+    expect(boardA1.quests).toHaveLength(3);
+    expect(new Set(boardA1.quests.map((q) => q.id)).size).toBe(3);
+    expect(boardA1.quests.map((q) => q.id)).toEqual(boardA2.quests.map((q) => q.id));
+
+    // Confirm board selection varies across distinct dates
+    const signatures = new Set<string>();
+    for (let day = 1; day <= 10; day++) {
+      const key = `2026-12-${String(day).padStart(2, '0')}`;
+      signatures.add(createDailyQuestBoard(key, baseStats).quests.map((q) => q.id).join(','));
+    }
+    expect(signatures.size).toBeGreaterThan(1);
+
+    // Baseline delta clamping to [0, targetDelta]
+    const q0 = boardA1.quests[0];
+    const stats = { ...baseStats };
+    stats[q0.metric] = Math.max(0, q0.baseline - 5);
+    expect(getQuestProgress(q0, stats)).toEqual({ current: 0, goal: q0.targetDelta, done: false });
+    expect(countClaimableQuests(boardA1, stats)).toBe(0);
+    expect(claimQuestReward(boardA1, q0.id, stats)).toBe(0);
+
+    // Exceeding goal clamps current to targetDelta and marks claimable
+    stats[q0.metric] = q0.baseline + q0.targetDelta + 99;
+    expect(getQuestProgress(q0, stats)).toEqual({
+      current: q0.targetDelta,
+      goal: q0.targetDelta,
+      done: true,
+    });
+    expect(countClaimableQuests(boardA1, stats)).toBe(1);
+
+    // Claiming pays exactly once; re-claiming returns 0
+    const payout = claimQuestReward(boardA1, q0.id, stats);
+    expect(payout).toBe(q0.rewardCoins);
+    expect(payout).toBeGreaterThan(0);
+    expect(q0.claimed).toBe(true);
+    expect(claimQuestReward(boardA1, q0.id, stats)).toBe(0);
+    expect(countClaimableQuests(boardA1, stats)).toBe(0);
+    expect(claimQuestReward(boardA1, 'unknown_quest', stats)).toBe(0);
+  });
+
+  it('round-trips valid dailyQuests in saveSystem and drops malformed dailyQuests safely', () => {
+    const s = createInitialGameState();
+    s.dailyQuests = createDailyQuestBoard('2026-12-05', s.stats);
+    const restored = deserializeState(serializeState(s));
+    expect(restored.dailyQuests).toEqual(s.dailyQuests);
+
+    const malformedPayloads = [
+      { coins: 100, dailyQuests: 'not-an-object' },
+      { coins: 100, dailyQuests: { dateKey: 123, quests: [] } },
+      { coins: 100, dailyQuests: { dateKey: '2026-12-05', quests: 'bad' } },
+      {
+        coins: 100,
+        dailyQuests: {
+          dateKey: '2026-12-05',
+          quests: [{ id: 'pet_cats', metric: 'totalPets', baseline: 'NaN' }],
+        },
+      },
+    ];
+    for (const payload of malformedPayloads) {
+      const cleaned = deserializeState(JSON.stringify(payload));
+      expect(cleaned.dailyQuests).toBeNull();
+      expect(cleaned.coins).toBe(100);
+    }
+  });
+
+  it('rejects invalid payloads in store.importSaveJson without corrupting state and accepts valid exports', () => {
+    const snapshot = serializeState(store.state);
+    try {
+      const base = createInitialGameState();
+      base.coins = 321;
+      expect(store.importSaveJson(serializeState(base))).toBe(true);
+      expect(store.state.coins).toBe(321);
+
+      const badInputs = [
+        '',
+        '   ',
+        '{broken json',
+        'null',
+        '42',
+        '"hello"',
+        '[1,2,3]',
+        JSON.stringify({ hello: 'world' }), // missing both version & coins
+        JSON.stringify({ version: '1', coins: '999' }), // wrong types
+      ];
+      for (const bad of badInputs) {
+        expect(store.importSaveJson(bad), `reject ${bad}`).toBe(false);
+        expect(store.state.coins).toBe(321);
+      }
+
+      const valid = createInitialGameState();
+      valid.coins = 888;
+      valid.clearedStages = ['ch1_1', 'ch1_2'];
+      valid.dailyQuests = createDailyQuestBoard('2026-12-05', valid.stats);
+      expect(store.importSaveJson(serializeState(valid))).toBe(true);
+      expect(store.state.coins).toBe(888);
+      expect(store.state.clearedStages).toEqual(['ch1_1', 'ch1_2']);
+      expect(store.state.dailyQuests?.dateKey).toBe('2026-12-05');
+    } finally {
+      store.importSaveJson(snapshot);
+    }
   });
 });

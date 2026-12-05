@@ -15,7 +15,7 @@ import { spawnGrassSecret, stepGrassSecrets, tryCollectGrassSecret, type GrassSe
 import { store } from '../systems/store.ts';
 import { getWeatherLabel, getWeatherMist, getWeatherWindMultiplier, nextWeather, type WeatherKind } from '../systems/weather.ts';
 import { ModalController, type ModalKind } from '../ui/Modals.ts';
-import { bindAchievementToast, createCatRig, drawWoodPanel, makeWoodButton, pixelTextStyle, type CatAvatarRig } from '../ui/PixelUi.ts';
+import { bindAchievementToast, createCatRig, drawWoodPanel, makeWoodButton, pixelTextStyle, setAchievementToastsVisible, type CatAvatarRig } from '../ui/PixelUi.ts';
 
 interface GardenCatActor {
   breedId: CatBreedId;
@@ -231,6 +231,10 @@ export class GardenScene extends Phaser.Scene {
         if (h) this.handlePetCat(h);
       },
       photoMode: (active: boolean) => this.setPhotoMode(Boolean(active)),
+      openQuests: () => {
+        this.modals.setAchTab('quests');
+        this.modals.open('achievements');
+      },
     };
   }
 
@@ -407,12 +411,13 @@ export class GardenScene extends Phaser.Scene {
       this.cattails.push({ img, phase: i * 0.9 });
     });
 
-    // Subtle floating "FISH" hover cue beside pond
+    // Subtle floating "FISH" hover cue beside pond (hidden cleanly during Cozy Photo Mode!)
     const badge = this.add
       .text(POND_CX, POND_CY + POND_RY + 8, t(store.state.settings.lang, 'clickPondHint'), pixelTextStyle(5, '#c7f0f2', 2))
       .setOrigin(0.5)
       .setDepth(18)
       .setAlpha(0.86);
+    this.hudLayer.push(badge);
     this.tweens.add({ targets: badge, alpha: 0.45, duration: 1400, yoyo: true, repeat: -1 });
   }
 
@@ -1064,6 +1069,7 @@ export class GardenScene extends Phaser.Scene {
     if (this.petMeTag?.active) {
       this.petMeTag.setVisible(!active);
     }
+    setAchievementToastsVisible(this, !active);
 
     if (this.photoOverlay) {
       this.photoOverlay.destroy(true);

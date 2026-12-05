@@ -9,3 +9,39 @@
   - When downscaling AI key art to `480×270`, check nearest vs box/lanczos + dark outline crispness so thin lines never fragment.
   - Keep every simulation rule pure in `src/systems/` so `vitest` executes in <1 second without browser overhead.
   - Visually inspect EVERY scene screenshot with `read_file` after `verify:visual` — never trust exit code alone for art quality.
+
+## Sprints 1–7 Arc Summary (v0.1.0 → v0.7.0)
+- **Quality Trajectory**: Visual polish rose from **8.3 / 10** (Sprint 1) → **9.1** (Sprint 2) → **9.2** (Sprints 3–4) → **9.5** (Sprints 5–6) → **9.6 / 10** (Sprint 7).
+- **Test & Verification Growth**: Vitest unit tests grew from **9 → 35** (`100%` passing, `<1s`); Playwright visual smoke verification expanded from **6 → 16** live scenes with **0 console / page / HTTP errors**.
+- **Scope Shipped**: 3 core loops (*Woodland Garden*, *5-Biome Cross-Section Fishing*, *5-Chapter / 15-Stage Lane Combat + Endless*), 3 playable mini-games (*Fishing*, *Firefly Catcher*, *Fish Grill*), 24 fish species + golden shinies + trophy crowns, 5 animated bosses, 18 hats, 10 weapons, 10 cat skins, 8 trails, 8 draggable interactive decor props, 25 achievements, Polaroid Photo Mode, CI/CD GitHub Pages workflow, itch.io packager (`3.32 MB`), and 60-frame `ffmpeg` animated README showcase.
+
+## Sprint-by-Sprint Wins & Key Lessons (Sprints 1–7)
+- **Sprint 1 (Vertical Slice — 8.3/10)**:
+  - *Win*: Full 6-scene playable loop shipped immediately with deterministic Pillow+NumPy pixel sheets and pure simulation tests (`9/9`).
+  - *Lesson*: Switching Bayer dithering from `2×2` blocks to native `1×1` texels and interpolating continuous dirt paths dramatically improved perceived resolution at `480×270`. Inline SVG favicon eliminated spurious 404 noise.
+- **Sprint 2 (GLSL Shaders, Weather, Portraits & EN/VI — 9.1/10)**:
+  - *Win*: `CozyAtmospherePostFX` and `FishingWaterPostFX` brought living warmth & underwater caustic shimmer with clean Canvas fallback; full `EN`/`VI` bilingual support landed cleanly.
+  - *Lesson*: **Always render HUD/modals on a separate un-shaded `uiCam` when applying screen-space GLSL distortion shaders** (`FishingWaterPostFX` rippled the Tension Reel gauge until `uiCam` separated world from UI). Enlarging Boss Banter popups to `h=46` with **integer `1:1` (`32×32`) portraits** prevented sub-pixel shimmer and clipped ears. Keep achievement toasts at depth `1500` behind open modals (`2000`).
+- **Sprint 3 (Decor, Grass Secrets & Firefly Mini-Game — 9.2/10)**:
+  - *Win*: 8 interactive draggable decorations with autonomous cat AI, twinkling tall-grass secrets, `emotes_sheet.png`, and *Dusk Firefly & Leaf Catcher*.
+  - *Lesson*: **Use layered `fillCircle` / `fillEllipse` organic glow halos instead of hard rectangles** for fireflies, lanterns, and campfires — swapping halos alone bumped visual score from `9.0 → 9.2/10`. Ground every `32×32` top-down prop consistently (e.g., `y=29`) and add explicit save migrations when renaming item IDs (`'paper_lantern' -> 'lantern'`).
+- **Sprint 4 (5 Fishing Biomes, 24 Fish & Tackle Shop — 9.2/10)**:
+  - *Win*: Bespoke palettes/silhouettes for all 5 fishing maps (`Moonlit Lagoon` scored `9.4/10`, later `9.6/10`), 24 unique fish (`fish_sheet_2.png`), shiny variants, size crowns, Tackle Shop, and Sunken Treasure chests (`0 P0/P1 defects`).
+  - *Lesson*: **Always run binary-alpha (`[0, 255]`) contact-sheet QA at 2×/4× zoom** on newly generated sprite sheets so outline breaks, stray alpha fringes, or silhouette clutter are caught before wiring scenes. Paginating dense RPG overlays (`1/2`, `2/2`) keeps `480×270` layouts cozy and uncrowded.
+- **Sprint 5 (5-Chapter Campaign, 5 Bosses & Endless Mode — 9.5/10)**:
+  - *Win*: All 15 stages, 4 new animated bosses (`bosses_sheet.png`), *Giant Sardine Splash* Cat Cannon, dynamic Boss BGM percussion, Endless survival mode, and custom AI key art ending (`story_ending_feast.png`, `9.6/10`).
+  - *Lesson*: Reusing shared parallax tint tables + bespoke sky gradients scales biome identity efficiently without bloating bundle size. Subtle spacing polish (like horizon reflection & `TACKLE` button breathing room) compounds older scenes to `9.5+/10`.
+- **Sprint 6 (Fish Grill Mini-Game & Cosmetics Expansion — 9.5/10)**:
+  - *Win*: *Grandpa Biscuit's Fish Grill* closed the Garden ↔ Fishing ↔ Battle economy via tangible Battle Bento buffs; doubled wardrobe depth (18 hats, 10 weapons, 8 trails, 10 skins).
+  - *Lesson*: **Explicitly cross-check multi-sheet frame index maps between `art-agent` and `po-agent`/`dev-agent`**, and guard multi-sheet cosmetic rigs with `id !== 'none'` checks to prevent phantom index-0 hats/weapons rendering when unequipped. Also verify small HUD icon anchor coordinates (`CANNON [C]` fish icon at `x=399`).
+- **Sprint 7 (Photo Mode, Touch Controls, Packaging & Showcase — 9.6/10)**:
+  - *Win*: Polaroid Photo Mode PNG export, touch battle pads, first-time `♥ PET ME!` signifier, JSON Save Export, GitHub Pages CI, `3.32 MB` itch.io zip, and crisp `917 KB` 60-frame gameplay GIF in `README.md`.
+  - *Lesson*: Bind custom pixel cursors via runtime canvas data URLs instead of CSS static URLs to eliminate Vite relative-base build warnings (`0` warnings achieved). Polaroid capture revealed that transient toasts/helpers must be explicitly suppressed during snapshots (tracked in Sprint 8 `KG-083`).
+
+## Golden Technical Playbook (Carry Forward into Sprints 8–12)
+1. **Un-shaded `uiCam` separation**: Any scene with GLSL refraction, snowfall distortion, or fog post-FX keeps HUD, gauges, and modals on an un-shaded pixel-locked camera.
+2. **Binary-alpha contact-sheet gate**: Every `tools/generate_sprites.py` change enforces strict `[0, 255]` alpha, dark outlines (`#1c1420` / `#1e1722`), shared baseline grounding, and 2×/4× visual inspection.
+3. **Organic circular glow halos**: Lamps, fireflies, hibachi embers, moon-lanterns, and spooky wisps use concentric low-alpha `fillCircle` / `fillEllipse` steps — never flat boxes.
+4. **Integer `1:1` portraits & crisp bounds**: Render `32×32` dialogue busts at integer scale with generous padded frames (`h >= 46`) and readable contrast.
+5. **Single-source frame-index maps**: Export named constants (e.g., `PORTRAIT_INDEX`, `DECOR_FRAME`, `HAT_SHEET_MAP`) agreed between `art-agent` and `po-agent` before implementing dialogue or new cosmetic packs (`KG-092`, `KG-100`, `KG-114`).
+6. **Pure systems + safe save migration**: Every new mini-game or mechanic (`dailyQuests`, `lilyHopSim`, `pairBonds`, `bossRushSim`) begins as pure TypeScript under `src/systems/` with deterministic Vitest coverage and additive save-schema migration.

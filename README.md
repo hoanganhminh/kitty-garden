@@ -1,6 +1,6 @@
 # 🐱 Kitty Garden: Whiskers & Waves
 
-> A cozy, charming, subtly hilarious **2D pixel-art single-player game** blending **woodland cat sanctuary raising**, **sunset cross-section fishing**, **cozy mini-games**, and **Battle-Cats-style tactical lane combat** — built end-to-end by an autonomous Agile Scrum multi-agent studio (`v0.7.0`).
+> A cozy, charming, subtly hilarious **2D pixel-art single-player game** blending **woodland cat sanctuary raising**, **sunset cross-section fishing**, **cozy mini-games**, and **Battle-Cats-style tactical lane combat** — built end-to-end by an autonomous Agile Scrum multi-agent studio (`v0.8.0`).
 
 ![Kitty Garden Gameplay Showcase](./docs/showcase/gameplay_preview.gif)
 
@@ -18,7 +18,7 @@
 
 ---
 
-## ✨ Feature Highlights (`v0.7.0` — Sprints 0–7 Complete)
+## ✨ Feature Highlights (`v0.8.0` — Sprints 0–8 Complete)
 
 - **🌿 Cozy Woodland Garden (Top-Down 2.5D)**
   - **Interactive Y-Sorted Tall Grass** (`Hooke's law` spring physics, dynamic weather wind scaling, trample recovery, leaf puffs, rustle SFX) hiding **twinkling tall-grass secrets** (Fish Coins, Shiny Beetles, mood-filling Catnip).
@@ -46,7 +46,7 @@
 
 - **👑 Customization, Story, Audio & Portability**
   - **10 Cat Breeds/Skins**, **18 Funny Hats & Armor** (*Knight Helm*, *Chef Toque*, *Samurai Kabuto*, *Melon Helmet*, *Toadstool Cap*, *Bumble Hood*, *Cardboard Box*, *Astro Dome*, *Sardine Crown*...), **10 Weapons** (*Tiny Sword*, *Grill Spatula*, *Stale Baguette*, *Mega Fishbone*, *Sakura Fan*, *Golden Katana*, *Giant Spoon*...), **8 Aura Step Trails**.
-  - **Custom 16-bit Key Art Story Cards** (Prologue, Ch.1 Epilogue, Grand Sardine Feast Finale) + **8 expressive `32×32` dialogue portraits** + **25 Achievements** + full **English / Vietnamese (`EN` / `VI`)** localization + **JSON Save Export**.
+  - **Custom 16-bit Key Art Story Cards** (Prologue, Ch.1 Epilogue, Grand Sardine Feast Finale — replayable anytime) + **8 expressive `32×32` dialogue portraits** + **25 Achievements** + **Daily Cozy Quests** board (3 rotating quests/day!) + full **English / Vietnamese (`EN` / `VI`)** localization + **JSON Save Export & Import**.
   - **Procedural Web Audio Synth** (`SoundEngine.ts`): 4 pentatonic BGM loops with dynamic **Boss Phase percussion**, looping rain ambience & custom SFX.
   - **Multi-Platform Ready**: `480×270` integer pixel scaling (`pixelArt: true`), GitHub Pages CI (`.github/workflows/deploy.yml`), itch.io HTML5 packager (`npm run package:itch`), and `PlatformAdapter.ts` for Web, **Discord Activities**, **Steam**, and **Mobile** (see [docs/PUBLISHING.md](./docs/PUBLISHING.md)).
 
@@ -67,9 +67,9 @@ Open `http://localhost:5173` in your browser!
 | `npm run dev` | Start Vite dev server with HMR |
 | `npm run build` | TypeScript strict check + production bundle to `dist/` |
 | `npm run typecheck` | Strict TypeScript validation (`tsc --noEmit`) |
-| `npm test` | Run Vitest pure-simulation unit test suite (`35+` tests) |
+| `npm test` | Run Vitest pure-simulation unit test suite (`38` tests) |
 | `npm run assets:generate` | Regenerate all 33 deterministic crisp binary-alpha pixel sheets (`py tools/generate_sprites.py`) |
-| `npm run verify:visual` | Run Playwright headless 16-scene smoke test & screenshot capture |
+| `npm run verify:visual` | Run Playwright headless 17-scene smoke test & screenshot capture |
 | `npm run package:itch` | Build upload-ready itch.io HTML5 `.zip` archive in `artifacts/releases/` |
 | `npm run record:showcase` | Record animated `ffmpeg` gameplay GIF & export `docs/showcase/` stills |
 

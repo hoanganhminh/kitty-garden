@@ -7,6 +7,12 @@ import { sound } from '../audio/SoundEngine.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
 import { evaluateAchievements } from './achievements.ts';
 import {
+  claimQuestReward,
+  createDailyQuestBoard,
+  getTodayKey,
+  type DailyQuestBoard,
+} from './dailyQuests.ts';
+import {
   addCaughtFish,
   applyFireflyResult,
   applyTreasureLoot,
@@ -25,7 +31,7 @@ import {
   type GameStateData,
   type SettingsState,
 } from './gameState.ts';
-import { clearStorage, loadFromStorage, saveToStorage } from './saveSystem.ts';
+import { clearStorage, deserializeState, loadFromStorage, saveToStorage } from './saveSystem.ts';
 
 type Listener = () => void;
 type AchievementListener = (def: AchievementDef) => void;
@@ -287,6 +293,48 @@ class GameStore {
     const isBest = applyFireflyResult(this.state, score, coins, bondGain);
     this.emit(true);
     return isBest;
+  }
+
+  getDailyQuests(now?: Date): DailyQuestBoard {
+    const today = getTodayKey(now);
+    const cur = this.state.dailyQuests;
+    if (!cur || cur.dateKey !== today || cur.quests.length === 0) {
+      const fresh = createDailyQuestBoard(today, this.state.stats);
+      this.state.dailyQuests = fresh;
+      this.scheduleSave(false);
+      return fresh;
+    }
+    return cur;
+  }
+
+  claimDailyQuest(questId: string): number {
+    const board = this.getDailyQuests();
+    const reward = claimQuestReward(board, questId, this.state.stats);
+    if (reward > 0) {
+      this.state.coins += reward;
+      this.emit(true);
+    }
+    return reward;
+  }
+
+  importSaveJson(raw: string): boolean {
+    if (typeof raw !== 'string' || raw.trim().length === 0) return false;
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
+      const obj = parsed as Record<string, unknown>;
+      const hasVersion = typeof obj.version === 'number' && Number.isFinite(obj.version);
+      const hasCoins = typeof obj.coins === 'number' && Number.isFinite(obj.coins);
+      if (!hasVersion && !hasCoins) return false;
+
+      this.state = deserializeState(raw);
+      sound.syncSettings(this.state.settings);
+      this.scheduleSave(true);
+      this.listeners.forEach((fn) => fn());
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 

@@ -281,14 +281,57 @@ export function createCatRig(
   return { container, shadow, body, hat, weapon, setFrame, setFacing, applyCosmetics, flashWhite, squash };
 }
 
+const TOAST_LIST_KEY = '__toasts';
+const TOAST_SUPPRESS_KEY = '__suppressToasts';
+
+/**
+ * Temporarily hides or shows any active achievement toast containers on `scene`
+ * (used by Cozy Photo Mode so Polaroid snapshots are spotless!).
+ */
+export function setAchievementToastsVisible(scene: Phaser.Scene, visible: boolean): void {
+  scene.data?.set(TOAST_SUPPRESS_KEY, !visible);
+  const raw = scene.data?.get(TOAST_LIST_KEY) as Phaser.GameObjects.Container[] | undefined;
+  if (!Array.isArray(raw)) return;
+  for (let i = raw.length - 1; i >= 0; i--) {
+    const toast = raw[i];
+    if (!toast || !toast.active) {
+      raw.splice(i, 1);
+      continue;
+    }
+    toast.setVisible(visible);
+  }
+}
+
 /**
  * Displays a cozy golden slide-down toast when an achievement unlocks.
  * Automatically stays at depth 1500 (above world HUD 900, neatly behind open RPG modals at 2000!).
  */
 export function bindAchievementToast(scene: Phaser.Scene, subscribeFn: (fn: (def: { title: string; titleVi: string; rewardCoins: number }) => void) => () => void, getLang: () => 'en' | 'vi'): void {
+  const getToastList = (): Phaser.GameObjects.Container[] => {
+    const existing = scene.data?.get(TOAST_LIST_KEY) as Phaser.GameObjects.Container[] | undefined;
+    if (Array.isArray(existing)) return existing;
+    const fresh: Phaser.GameObjects.Container[] = [];
+    scene.data?.set(TOAST_LIST_KEY, fresh);
+    return fresh;
+  };
+
   const unsub = subscribeFn((def) => {
     if (!scene.sys.isActive()) return;
-    const box = scene.add.container(358, -28).setDepth(1500).setScrollFactor(0);
+    const suppressed = Boolean(scene.data?.get(TOAST_SUPPRESS_KEY));
+    const box = scene.add
+      .container(358, -28)
+      .setDepth(1500)
+      .setScrollFactor(0)
+      .setVisible(!suppressed);
+    box.setData('__achToast', true);
+    const list = getToastList();
+    list.push(box);
+
+    const removeFromList = () => {
+      const idx = list.indexOf(box);
+      if (idx >= 0) list.splice(idx, 1);
+    };
+
     const g = scene.add.graphics();
     drawWoodPanel(g, -112, -13, 224, 26, 0x2e2030, 0xf5c242, 0.98);
     box.add(g);
@@ -314,19 +357,30 @@ export function bindAchievementToast(scene: Phaser.Scene, subscribeFn: (fn: (def
       ease: 'Back.Out',
       onComplete: () => {
         scene.time.delayedCall(2500, () => {
-          if (!box.active) return;
+          if (!box.active) {
+            removeFromList();
+            return;
+          }
           scene.tweens.add({
             targets: box,
             y: -30,
             alpha: 0,
             duration: 240,
-            onComplete: () => box.destroy(),
+            onComplete: () => {
+              removeFromList();
+              box.destroy();
+            },
           });
         });
       },
     });
   });
 
-  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, unsub);
-  scene.events.once(Phaser.Scenes.Events.DESTROY, unsub);
+  const cleanup = () => {
+    unsub();
+    scene.data?.set(TOAST_SUPPRESS_KEY, false);
+    scene.data?.set(TOAST_LIST_KEY, []);
+  };
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, cleanup);
+  scene.events.once(Phaser.Scenes.Events.DESTROY, cleanup);
 }

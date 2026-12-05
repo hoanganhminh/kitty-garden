@@ -1,4 +1,28 @@
+import type { DailyQuestBoard, DailyQuestItem } from './dailyQuests.ts';
 import { createInitialGameState, type GameStateData } from './gameState.ts';
+
+function isValidQuestBoard(value: unknown): value is DailyQuestBoard {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<DailyQuestBoard>;
+  if (typeof candidate.dateKey !== 'string' || !Array.isArray(candidate.quests)) return false;
+  return candidate.quests.every((q: unknown) => {
+    if (!q || typeof q !== 'object') return false;
+    const item = q as Partial<DailyQuestItem>;
+    return (
+      typeof item.id === 'string' &&
+      typeof item.metric === 'string' &&
+      typeof item.title === 'string' &&
+      typeof item.titleVi === 'string' &&
+      typeof item.baseline === 'number' &&
+      Number.isFinite(item.baseline) &&
+      typeof item.targetDelta === 'number' &&
+      Number.isFinite(item.targetDelta) &&
+      typeof item.rewardCoins === 'number' &&
+      Number.isFinite(item.rewardCoins) &&
+      typeof item.claimed === 'boolean'
+    );
+  });
+}
 
 export const SAVE_STORAGE_KEY = 'kitty_garden_save_v1';
 
@@ -43,6 +67,7 @@ export function deserializeState(raw: string | null): GameStateData {
       fishDex: parsed.fishDex && typeof parsed.fishDex === 'object' ? parsed.fishDex : fallback.fishDex,
       clearedStages: Array.isArray(parsed.clearedStages) ? parsed.clearedStages : fallback.clearedStages,
       unlockedAchievements: Array.isArray(parsed.unlockedAchievements) ? parsed.unlockedAchievements : fallback.unlockedAchievements,
+      dailyQuests: isValidQuestBoard(parsed.dailyQuests) ? parsed.dailyQuests : null,
       settings: {
         ...fallback.settings,
         ...(parsed.settings ?? {}),

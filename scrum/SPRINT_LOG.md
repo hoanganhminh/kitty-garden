@@ -99,3 +99,13 @@
   - Resolved Vite CSS `cursor_paw.png` warning (0 asset warnings!), bolded Grandpa Biscuit dialogue, polished `FLIP!` spacing, verified fixed Cat Cannon pixel fish icon.
 - **Quality Gate**: `typecheck` PASS | `vitest` 35/35 PASS | `build` PASS (3.28s, 0 warnings) | `verify:visual` PASS (**16/16 scenes, 0 errors**).
 - **Visual Score**: **9.6 / 10**!
+
+## Sprint 8 — Daily Cozy Quests, Save Import, Story Viewer, Clean Photo Mode & Goal Evolution (2026-12-05)
+- **Shipped (`v0.8.0`)**:
+  - `src/systems/dailyQuests.ts`: deterministic date-seeded **Daily Cozy Quests** board (3 rotating quests/day from 7 EN/VI templates, baseline delta tracking, claimable coin rewards & notification dot) integrated inside `AWARDS` → `DAILY QUESTS` parchment noticeboard.
+  - Safe **JSON Save Import (`IMPORT`)** alongside `EXPORT` + quick **PROLOGUE / ENDING** story replay buttons inside `Settings`.
+  - **Spotless Polaroid Photo Mode**: active achievement toasts & floating pond hint badge automatically hide while in Photo Mode (`10_photo_mode.png`: **9.6/10**!).
+  - **Autonomous Goal Evolution**: added **20 fresh open backlog stories** (`KG-090`–`KG-124`) and **4 future goals (`GOAL-09`..`GOAL-12`)** in `scrum/GOALS.json` & `scrum/BACKLOG.md`, plus full Sprints 1–7 engineering playbook in `scrum/RETROSPECTIVE.md`.
+  - Repackaged `artifacts/releases/kitty-garden-v0.8.0-web.zip` (`42` files, `3.32 MB`).
+- **Quality Gate**: `typecheck` PASS | `vitest` **38/38 PASS** | `build` PASS (0 warnings) | `verify:visual` PASS (**17/17 scenes, 0 errors, 0 P0/P1 defects**).
+- **Visual Score**: **9.5 / 10** (`10_photo_mode.png` & `09_grill.png`: **9.6/10**!).

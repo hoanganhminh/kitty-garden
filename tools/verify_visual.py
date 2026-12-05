@@ -129,6 +129,12 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "04b_decor.png"))
             print("Saved 04b_decor.png")
 
+            # Open Daily Quests modal tab
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.openQuests && window.__kittyDebug.openQuests()")
+            page.wait_for_timeout(280)
+            page.screenshot(path=str(OUT_DIR / "11_daily_quests.png"))
+            print("Saved 11_daily_quests.png")
+
             # Switch to FishingScene (Sunset Cove cross-section + GLSL FishingWaterPostFX + reel bar demo)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.go('FishingScene')")
             page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.startReelDemo)", timeout=10000)
@@ -217,7 +223,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 16 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 17 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

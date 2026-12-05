@@ -2,6 +2,7 @@ import { CAT_BREEDS, CAT_BREED_MAP, type CatBreedId } from '../data/cats.ts';
 import { HATS, HAT_MAP, TRAILS, WEAPONS, WEAPON_MAP } from '../data/cosmetics.ts';
 import { BAIT_MAP, FISH_MAP, ROD_MAP, type BaitId, type FishingSpotId, type RodId } from '../data/fish.ts';
 import type { Lang } from '../data/i18n.ts';
+import type { DailyQuestBoard } from './dailyQuests.ts';
 import type { SizeCrown } from './fishingSim.ts';
 import type { ActiveBentoBuff } from './grillSim.ts';
 
@@ -83,6 +84,7 @@ export interface GameStateData {
   fishBag: Record<string, number>; // fishId -> count
   fishDex: Record<string, FishDexEntry>;
   activeBento: ActiveBentoBuff | null;
+  dailyQuests: DailyQuestBoard | null;
   clearedStages: string[];
   unlockedAchievements: string[];
   settings: SettingsState;
@@ -127,6 +129,7 @@ export function createInitialGameState(): GameStateData {
     fishBag: { sardine: 1 },
     fishDex: {},
     activeBento: null,
+    dailyQuests: null,
     clearedStages: [],
     unlockedAchievements: [],
     settings: {

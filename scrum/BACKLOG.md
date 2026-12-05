@@ -64,3 +64,37 @@ Priority: `P0` Critical | `P1` High | `P2` Medium | `P3` Delight / Polish
 - [x] `KG-073` (P2) `UniversalPlatformAdapter` auto-detect (`discord`/`steam`/`mobile`/`web`), GitHub Pages CI (`.github/workflows/deploy.yml`), itch.io zip packager (`tools/package_itch.py` → `3.32 MB`), and `docs/PUBLISHING.md`
 - [x] `KG-074` (P1) Eliminated Vite `cursor_paw.png` build warning via runtime canvas cursor binding + Grandpa Biscuit bold text & `FLIP!` spacing polish
 - [x] `KG-075` (P2) Showcase `README.md` with **60-frame `ffmpeg` animated gameplay GIF** (`docs/showcase/gameplay_preview.gif`, `917 KB`) + 6 live gameplay stills (`docs/showcase/*.png`)
+
+## In Progress — Sprint 8 (Daily Cozy Quests, Save Import, Story Journal & Clean Polaroid Snapshots)
+- [x] `KG-080` (P1) **Daily Cozy Quests Board** — 3 rotating daily tasks spanning Garden, Fishing, Battle & Fish Grill (`dailyQuests.ts`), live progress bars, claimable coin/bait rewards, date-key reset & full `EN`/`VI` labels
+- [x] `KG-081` (P1) **JSON Save Import** — `IMPORT JSON` button in Settings w/ file picker, strict save schema validation, version migration fallback, friendly toast feedback & safe guard against malformed JSON
+- [x] `KG-082` (P2) **Story Epilogue Viewer** — Replayable chapter gallery in Story Journal unlocking Prologue, Ch.1 Victory & Ch.5 *Sunset Sardine Feast* epilogue comic cards anytime once seen
+- [x] `KG-083` (P1) **Photo Mode Toast Suppression** — Hide achievement toasts, `♥ PET ME!` pointers, and floating popups during Polaroid framing & `renderer.snapshot()` capture for spotless PNG souvenirs
+
+## Queued — Sprint 9 (Mini-Game #4 Lily Pad Hop, Cat Pair Bonds & Crowned Mochi Portrait)
+- [ ] `KG-090` (P1) **Mini-Game #4: *Lily Pad Hop*** (`lilyHopSim.ts` + `LilyHopScene.ts`) — Cozy pond-crossing timing arcade with drifting lotus pads, leaping koi boost pads, golden dragonfly combo pickups, wobbling sink cues, ripple FX, S/A/B/C ranks & persisted best score
+- [ ] `KG-091` (P1) **Cat Friendship Pair Synergy Buffs** (`pairBonds.ts`) — Named duo bonuses when favorite cat pairs deploy together (e.g., *Tea & Rice Cake*, *Sunset Mariners*), subtle double-heart emote when loafing near each other in Garden & synergy badge in Battle/Cats UI
+- [ ] `KG-092` (P2) **Crowned Mochi 9th Portrait Frame** — Expand `portraits_sheet.png` to 9 crisp `32×32` dark-outlined busts with triumphant Mochi wearing the reclaimed Golden Sardine Crown (shared frame-index constant cross-checked across `art-agent` & `po-agent`, shown in post-Ch.5 banter & Epilogue)
+- [ ] `KG-093` (P2) **Cat Blink Animation Frames** — Subtle idle eye-blink & ear-twitch micro-frames across all 10 cat breeds/skins in `GardenScene` and `Wardrobe` preview so resting kitties feel extra expressive
+- [ ] `KG-094` (P2) **Fish Shadow Variety in Woodland Pond** — Distinct underwater silhouette classes (slim minnow, plump koi, whiskered loach/catfish & rare golden-glint king shadow) drifting smoothly beneath the pond water reflection layers
+
+## Planned — Sprint 10 (Seasonal Festivals: Tết, Winter Snow, Spooky Night & Mid-Autumn)
+- [ ] `KG-100` (P1) **Tết Festival Skin Pack** — Festive *Áo Dài* outfit trim, *Nón Lá* conical palm hat, blooming *Peach Blossom (Hoa Đào)* placeable garden tree with drifting pink petals & lucky red envelope (`Lì Xì`) tall-grass collectible
+- [ ] `KG-101` (P1) **Winter Cozy Snowfall Shader & Red Scarf** — Gentle parallax pixel snowfall shader/particle layer with subtle ground glint, knit *Red Scarf* cosmetic hat/wrap, frosty pond-rim accents & warm breath puffs in `GardenScene`
+- [ ] `KG-102` (P2) **Spooky Lantern Night Pack** — Carved *Pumpkin Hat*, glowing amber/violet low-lying fog weather preset, drifting mischievous cat-shaped wisps & glowing jack-o'-lantern garden decoration
+- [ ] `KG-103` (P2) **Mid-Autumn Mooncake Bento & Star Lantern** — Cookable golden *Mooncake Bento* recipe in `GrillScene` (balanced HP/ATK/Coin feast buff) + interactive *Đèn Ông Sao* bamboo paper star lantern prop with soft `fillCircle` warm halo
+- [ ] `KG-104` (P1) **Seasonal Theme Switcher** — Cozy theme toggle in Settings/Garden (`Auto`, `Classic`, `Tết Blossom`, `Mid-Autumn`, `Spooky Night`, `Cozy Winter`) persisted in save data, tinting mood lighting, drifting foliage & festival greeting banner
+
+## Planned — Sprint 11 (Boss Rush Gauntlet, 6-Slot Squad Deck & Ch.2–4 Comic Story Cards)
+- [ ] `KG-110` (P1) **Boss Rush Gauntlet Mode** (`bossRushSim.ts`) — Back-to-back 5-boss arena (*Baron Crow* → *King Mudslime* → *Admiral Pinch* → *Ronin Raccoon* → *Emperor Seagull*) with short intermission sardine heals, run timer, best clear record & trophy achievement
+- [ ] `KG-111` (P1) **6-Slot Squad Deck Loadout Editor** — Interactive toggle/drag/reorder 6-cat deployment deck modal with energy cost curve summary, active Pair Synergy highlights & 2 quick-swap loadout presets
+- [ ] `KG-112` (P2) **Elemental Weapon Bonus Badges** — Crisp `8×8` pixel badges (`Sun`, `Tide`, `Blossom`, `Iron`) across all 10 weapons granting gentle `1.15×` elemental bonuses against matching chapter foes with clear tooltip flavor
+- [ ] `KG-113` (P1) **Ch.2, Ch.3 & Ch.4 AI Key Art Story Cards** — Generate custom 16-bit comic illustrations via `image-generator` (*Mossy Aqueduct*, *Sunset Harbor*, *Sakura Bridge*), downscaled crisply to `480×270` (`_hd.png` archived) with cohesive dark outlines & integrated into `StoryScene`
+- [ ] `KG-114` (P2) **Ch.2–5 Pre-Boss Banter Dialogues** — Witty bilingual `EN`/`VI` typewriter portrait exchanges before *King Mudslime*, *Admiral Pinch*, *Ronin Raccoon* & *Emperor Seagull* wired via verified portrait index constants
+
+## Planned — Sprint 12 (Ambient Sound Jukebox, Discord/Steam SDK Hooks & v1.0.0 Launch Polish)
+- [ ] `KG-120` (P1) **Garden Music-Box Jukebox & Ambient Foley Mixer** — Interactive music-box prop/modal allowing players to spin any unlocked BGM loop plus independent procedural foley sliders (ocean waves, campfire crackle, distant seagulls, night crickets, gentle rain) in `SoundEngine.ts`
+- [ ] `KG-121` (P1) **Object Pooling Stress Pass (100+ Entities @ 60 FPS)** — Pool particles, rain ripples, slash arcs, floating numbers & projectiles; benchmark `BattleScene` + `GardenScene` with `100+` simultaneous active entities ensuring smooth 60 FPS and minimal GC pauses
+- [ ] `KG-122` (P2) **Discord Embedded App SDK Optional Dynamic Hook** — Lazy dynamic import hook for `@discord/embedded-app-sdk` inside `PlatformAdapter.ts` (`ready()` handshake + Activity URL proxy mapping) with graceful fallback and zero bundle bloat on web/itch builds
+- [ ] `KG-123` (P2) **Tauri Steam Build Template Config** — Add drop-in desktop wrapper template config (`tauri.conf.json` snippet + integer pixel-scaling fullscreen flags + SteamPipe `app_build.vdf` template) documented in `docs/PUBLISHING.md`
+- [ ] `KG-124` (P0) **v1.0.0 Release Trailer GIF & Full QA Regression Pass** — Capture high-charm multi-biome animated trailer GIF via Playwright + `ffmpeg`, polish `README.md`, audit all `EN`/`VI` strings, verify legacy save migration (`v0.1`→`v1.0`) & pass every scene screenshot with 0 errors

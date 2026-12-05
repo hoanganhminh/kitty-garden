@@ -8,6 +8,7 @@ import { t } from '../data/i18n.ts';
 import { sound } from '../audio/SoundEngine.ts';
 import { spawnFloatingText, spawnParticleBurst } from '../fx/FloatingText.ts';
 import { transitionToScene } from '../fx/PixelTransition.ts';
+import { countClaimableQuests, getQuestProgress, type QuestMetric } from '../systems/dailyQuests.ts';
 import { getCatCombatStats, totalBagFishCount, xpNeededForLevel, type SkyMood } from '../systems/gameState.ts';
 import { serializeState } from '../systems/saveSystem.ts';
 import { store } from '../systems/store.ts';
@@ -25,6 +26,7 @@ export class ModalController {
   private catsPage = 0;
   private fishPage = 0;
   private achPage = 0;
+  private achTab: 'trophies' | 'quests' = 'trophies';
   private resetConfirm = false;
   private onMutate?: () => void;
 
@@ -39,6 +41,13 @@ export class ModalController {
 
   current(): ModalKind | null {
     return this.activeKind;
+  }
+
+  setAchTab(tab: 'trophies' | 'quests'): void {
+    this.achTab = tab;
+    if (this.activeKind === 'achievements' && this.root) {
+      this.render();
+    }
   }
 
   close(): void {
@@ -786,14 +795,234 @@ export class ModalController {
   private renderAchievements(root: Phaser.GameObjects.Container, x: number, y: number): void {
     const s = this.scene;
     const lang = store.state.settings.lang;
+    const board = store.getDailyQuests();
+    const claimable = countClaimableQuests(board, store.state.stats);
+    const isQuests = this.achTab === 'quests';
+
+    // Header sub-tab toggle: TROPHIES / DAILY QUESTS (with glowing badge dot when claimable!)
+    root.add(
+      makeWoodButton(s, {
+        x: x + 42,
+        y: y + 6,
+        w: 80,
+        h: 15,
+        label: lang === 'vi' ? 'THÀNH TỰU' : 'TROPHIES',
+        fontSize: 5.5,
+        fillHex: !isQuests ? 0x705626 : 0x3b2c2a,
+        borderHex: !isQuests ? 0xf5c242 : 0x7a5c44,
+        onClick: () => {
+          this.achTab = 'trophies';
+          this.render();
+        },
+      }),
+    );
+    root.add(
+      makeWoodButton(s, {
+        x: x + 132,
+        y: y + 6,
+        w: 92,
+        h: 15,
+        label: lang === 'vi' ? 'NHIỆM VỤ NGÀY' : 'DAILY QUESTS',
+        fontSize: 5.5,
+        fillHex: isQuests ? 0x3e6b4a : 0x3b2c2a,
+        borderHex: isQuests ? 0xf5c242 : claimable > 0 ? 0xffd54a : 0x7a5c44,
+        onClick: () => {
+          this.achTab = 'quests';
+          this.render();
+        },
+      }),
+    );
+    if (claimable > 0) {
+      const dot = s.add.graphics();
+      dot.fillStyle(0x1c1420, 1);
+      dot.fillCircle(x + 175, y + 1, 4);
+      dot.fillStyle(0xff5e6c, 1);
+      dot.fillCircle(x + 175, y + 1, 3);
+      dot.fillStyle(0xffe88a, 1);
+      dot.fillCircle(x + 174, y, 1);
+      root.add(dot);
+    }
+
+    if (isQuests) {
+      const claimedCount = board.quests.filter((q) => q.claimed).length;
+      root.add(
+        s.add
+          .text(
+            x + 402,
+            y + 6,
+            `${board.dateKey}  •  ${claimedCount}/${board.quests.length}`,
+            pixelTextStyle(6, '#ffe794', 1.5),
+          )
+          .setOrigin(1, 0.5),
+      );
+
+      const metricIcons: Record<QuestMetric, number> = {
+        totalPets: 2,
+        totalFishCaught: 4,
+        totalFishFed: 1,
+        totalBattlesWon: 3,
+        totalGrassRustles: 9,
+        totalGrassSecrets: 6,
+        perfectBentosCooked: 0,
+      };
+
+      const cw = 404;
+      const ch = 42;
+      board.quests.forEach((q, idx) => {
+        const cy = y + 22 + idx * (ch + 7);
+        const prog = getQuestProgress(q, store.state.stats);
+        const ready = prog.done && !q.claimed;
+        const pct = Math.max(0, Math.min(1, prog.current / prog.goal));
+
+        // Cozy parchment-accented noticeboard card
+        const cg = s.add.graphics();
+        cg.fillStyle(0x140d18, 0.45);
+        cg.fillRect(x + 2, cy + 2, cw, ch);
+        cg.fillStyle(0x1c1420, 1);
+        cg.fillRect(x, cy, cw, ch);
+        cg.fillStyle(ready ? 0xf5c242 : q.claimed ? 0x6f9468 : 0x8f5d38, 1);
+        cg.fillRect(x + 1, cy + 1, cw - 2, ch - 2);
+        cg.fillStyle(q.claimed ? 0xd2dec4 : ready ? 0xfff3d4 : 0xf2e3c4, 1);
+        cg.fillRect(x + 3, cy + 3, cw - 6, ch - 6);
+        // Subtle warm parchment inner accent bar on left
+        cg.fillStyle(ready ? 0xf5b942 : q.claimed ? 0x7da372 : 0xb57c49, 0.4);
+        cg.fillRect(x + 3, cy + 3, 34, ch - 6);
+        // Medallion socket
+        cg.fillStyle(0x2c1d24, 1);
+        cg.fillCircle(x + 20, cy + ch / 2, 11);
+        cg.fillStyle(ready ? 0x4f3b18 : q.claimed ? 0x2f4530 : 0x3b2a26, 1);
+        cg.fillCircle(x + 20, cy + ch / 2, 9);
+        // Progress bar trough
+        const barX = x + 46;
+        const barY = cy + 25;
+        const barW = 216;
+        const barH = 9;
+        cg.fillStyle(0x2c1d24, 1);
+        cg.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
+        cg.fillStyle(0x47352b, 1);
+        cg.fillRect(barX, barY, barW, barH);
+        const fillW = Math.round(barW * pct);
+        if (fillW > 0) {
+          cg.fillStyle(q.claimed ? 0x5ca864 : ready ? 0xe8a82e : 0xd98a2b, 1);
+          cg.fillRect(barX, barY, fillW, barH);
+          cg.fillStyle(q.claimed ? 0x8ef096 : 0xffe46b, 1);
+          cg.fillRect(barX, barY + 1, fillW, 3);
+        }
+        root.add(cg);
+
+        if (s.textures.exists('icons')) {
+          const ic = s.add.image(x + 20, cy + ch / 2, 'icons', metricIcons[q.metric]).setScale(0.85);
+          if (q.claimed) ic.setAlpha(0.75);
+          root.add(ic);
+        }
+
+        // Quest title (dark espresso ink on crisp parchment!)
+        root.add(
+          s.add
+            .text(x + 46, cy + 12, lang === 'vi' ? q.titleVi : q.title, {
+              fontFamily: '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif',
+              fontSize: '9px',
+              fontStyle: 'bold',
+              color: q.claimed ? '#3b5239' : '#2d1c17',
+              resolution: 2,
+            })
+            .setOrigin(0, 0.5),
+        );
+
+        // Reward pill text
+        root.add(
+          s.add
+            .text(x + 306, cy + 12, `+${q.rewardCoins}g`, pixelTextStyle(7, q.claimed ? '#a8d9a4' : '#ffd54a', 1.5))
+            .setOrigin(1, 0.5),
+        );
+
+        // Progress counter beside bar
+        root.add(
+          s.add
+            .text(barX + barW + 6, barY + 4, `${prog.current} / ${prog.goal}`, {
+              fontFamily: '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif',
+              fontSize: '7px',
+              fontStyle: 'bold',
+              color: q.claimed ? '#355c37' : '#4a2f22',
+              resolution: 2,
+            })
+            .setOrigin(0, 0.5),
+        );
+
+        // Right status / CLAIM button
+        if (ready) {
+          root.add(
+            makeWoodButton(s, {
+              x: x + 356,
+              y: cy + ch / 2,
+              w: 78,
+              h: 22,
+              label: lang === 'vi' ? 'NHẬN THƯỞNG' : 'CLAIM!',
+              fontSize: 5.5,
+              fillHex: 0x3b7a46,
+              hoverHex: 0x4d995a,
+              borderHex: 0xffe066,
+              textColor: '#fffbe6',
+              onClick: () => {
+                const earned = store.claimDailyQuest(q.id);
+                if (earned > 0) {
+                  sound.coin();
+                  const allClaimed = board.quests.every((item) => item.claimed);
+                  if (allClaimed) sound.victory();
+                  spawnFloatingText(s, x + 356, cy + 4, `+${earned}g!`, '#ffd54a', 9);
+                  this.onMutate?.();
+                  this.render();
+                }
+              },
+            }),
+          );
+        } else {
+          const pillG = s.add.graphics();
+          pillG.fillStyle(0x1c1420, 0.85);
+          pillG.fillRect(x + 317, cy + ch / 2 - 10, 78, 20);
+          pillG.fillStyle(q.claimed ? 0x385e3c : 0x5c483d, 1);
+          pillG.fillRect(x + 318, cy + ch / 2 - 9, 76, 18);
+          root.add(pillG);
+          root.add(
+            s.add
+              .text(
+                x + 356,
+                cy + ch / 2,
+                q.claimed
+                  ? lang === 'vi' ? '✓ XONG' : '✓ DONE'
+                  : lang === 'vi' ? 'ĐANG LÀM' : 'IN PROGRESS',
+                pixelTextStyle(5.5, q.claimed ? '#a8f5a6' : '#e6d8c3', 1),
+              )
+              .setOrigin(0.5),
+          );
+        }
+      });
+
+      root.add(
+        s.add
+          .text(
+            x + 202,
+            y + 170,
+            lang === 'vi'
+              ? 'Nhiệm vụ tự động làm mới mỗi ngày • Hoàn thành mọi nơi trong Vườn Mèo!'
+              : 'Quests refresh automatically each day • Complete anywhere in Kitty Garden!',
+            pixelTextStyle(5.5, '#e8dcc8', 1.5),
+          )
+          .setOrigin(0.5),
+      );
+      return;
+    }
+
     const done = store.state.unlockedAchievements.length;
     root.add(
-      s.add.text(
-        x + 2,
-        y + 2,
-        `${lang === 'vi' ? 'Thành tựu' : 'Unlocked'}: ${done} / ${ACHIEVEMENTS.length}`,
-        pixelTextStyle(7, '#ffd54a', 2),
-      ),
+      s.add
+        .text(
+          x + 250,
+          y + 6,
+          `${done} / ${ACHIEVEMENTS.length}`,
+          pixelTextStyle(6.5, '#ffd54a', 1.5),
+        )
+        .setOrigin(0.5),
     );
 
     const perPage = 12;
@@ -963,40 +1192,31 @@ export class ModalController {
       store.updateSettings({ weather: nextWeather(cfg.weather) });
     });
 
-    addRow(
-      6,
-      `${t(lang, 'lang')} / FX`,
-      `${lang === 'vi' ? 'VI' : 'EN'} • GLSL ${cfg.shadersEnabled ? 'ON' : 'OFF'}`,
-      undefined,
-      undefined,
-      () => {
-        store.updateSettings({ lang: lang === 'en' ? 'vi' : 'en' });
-      },
-    );
-
-    // Bottom action strip (5 evenly fitted buttons inside 404px usable width)
-    const by = y + 158;
+    // Row 6: split side-by-side Language (EN/VI) and GLSL Shader toggle
+    const row6Y = y + 11 + 6 * 20;
+    root.add(s.add.text(x + 22, row6Y, `${t(lang, 'lang')} / FX`, pixelTextStyle(7, '#fff4dc', 2)).setOrigin(0, 0.5));
     root.add(
       makeWoodButton(s, {
-        x: x + 42,
-        y: by,
-        w: 84,
-        h: 20,
-        label: t(lang, 'replayStory'),
-        fontSize: 5.5,
+        x: x + 247,
+        y: row6Y,
+        w: 58,
+        h: 17,
+        label: lang === 'vi' ? 'VI' : 'EN',
+        fontSize: 6,
+        fillHex: 0x456b58,
         onClick: () => {
-          this.close();
-          transitionToScene(s, 'StoryScene', { nextScene: 'GardenScene' }, 'bayer');
+          store.updateSettings({ lang: lang === 'en' ? 'vi' : 'en' });
+          this.onMutate?.();
+          this.render();
         },
       }),
     );
-
     root.add(
       makeWoodButton(s, {
-        x: x + 121,
-        y: by,
-        w: 66,
-        h: 20,
+        x: x + 311,
+        y: row6Y,
+        w: 62,
+        h: 17,
         label: `GLSL: ${cfg.shadersEnabled ? 'ON' : 'OFF'}`,
         fontSize: 5.5,
         fillHex: cfg.shadersEnabled ? 0x524b82 : 0x423a42,
@@ -1008,29 +1228,64 @@ export class ModalController {
       }),
     );
 
+    // Bottom action strip (6 evenly fitted buttons across 404px usable width: Prologue, Ending, Save, Export, Import, Reset)
+    const by = y + 158;
     root.add(
       makeWoodButton(s, {
-        x: x + 191,
+        x: x + 30,
         y: by,
-        w: 66,
+        w: 60,
         h: 20,
-        label: t(lang, 'saveNow'),
+        label: lang === 'vi' ? 'MỞ ĐẦU' : 'PROLOGUE',
         fontSize: 5.5,
-        fillHex: 0x3d734b,
+        fillHex: 0x5c4230,
         onClick: () => {
-          store.saveNow();
-          spawnFloatingText(s, x + 191, by - 14, t(lang, 'saved'), '#9ef0a6', 8);
+          this.close();
+          transitionToScene(s, 'StoryScene', { nextScene: 'GardenScene', mode: 'prologue' }, 'bayer');
         },
       }),
     );
 
     root.add(
       makeWoodButton(s, {
-        x: x + 267,
+        x: x + 93,
         y: by,
-        w: 78,
+        w: 58,
         h: 20,
-        label: lang === 'vi' ? 'XUẤT JSON' : 'EXPORT JSON',
+        label: lang === 'vi' ? 'ĐẠI TIỆC' : 'ENDING',
+        fontSize: 5.5,
+        fillHex: 0x6b4730,
+        borderHex: 0xf5c242,
+        onClick: () => {
+          this.close();
+          transitionToScene(s, 'StoryScene', { nextScene: 'GardenScene', mode: 'ending' }, 'bayer');
+        },
+      }),
+    );
+
+    root.add(
+      makeWoodButton(s, {
+        x: x + 152,
+        y: by,
+        w: 52,
+        h: 20,
+        label: lang === 'vi' ? 'LƯU' : 'SAVE',
+        fontSize: 5.5,
+        fillHex: 0x3d734b,
+        onClick: () => {
+          store.saveNow();
+          spawnFloatingText(s, x + 152, by - 14, t(lang, 'saved'), '#9ef0a6', 8);
+        },
+      }),
+    );
+
+    root.add(
+      makeWoodButton(s, {
+        x: x + 211,
+        y: by,
+        w: 58,
+        h: 20,
+        label: lang === 'vi' ? 'XUẤT' : 'EXPORT',
         fontSize: 5.5,
         fillHex: 0x2f6278,
         hoverHex: 0x3e7d99,
@@ -1056,9 +1311,9 @@ export class ModalController {
             }
             spawnFloatingText(
               s,
-              x + 267,
+              x + 211,
               by - 14,
-              lang === 'vi' ? 'ĐÃ XUẤT JSON!' : 'EXPORTED!',
+              lang === 'vi' ? 'ĐÃ XUẤT!' : 'EXPORTED!',
               '#9ce8f0',
               8,
             );
@@ -1071,9 +1326,72 @@ export class ModalController {
 
     root.add(
       makeWoodButton(s, {
-        x: x + 357,
+        x: x + 273,
         y: by,
-        w: 94,
+        w: 58,
+        h: 20,
+        label: lang === 'vi' ? 'NHẬP' : 'IMPORT',
+        fontSize: 5.5,
+        fillHex: 0x3a5478,
+        hoverHex: 0x4c6e9c,
+        borderHex: 0xa6c8f5,
+        onClick: () => {
+          try {
+            if (typeof document === 'undefined') return;
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json,application/json';
+            input.style.display = 'none';
+            input.addEventListener('change', () => {
+              const file = input.files?.[0];
+              input.remove();
+              if (!file) return;
+              void file
+                .text()
+                .then((raw) => {
+                  const ok = store.importSaveJson(raw);
+                  if (ok) {
+                    sound.levelUp();
+                    spawnFloatingText(
+                      s,
+                      x + 273,
+                      by - 14,
+                      lang === 'vi' ? 'ĐÃ NHẬP SAVE!' : 'IMPORTED!',
+                      '#9ef0a6',
+                      8,
+                    );
+                    this.onMutate?.();
+                    this.render();
+                  } else {
+                    sound.mothBonk();
+                    spawnFloatingText(
+                      s,
+                      x + 273,
+                      by - 14,
+                      lang === 'vi' ? 'FILE LỖI!' : 'INVALID JSON!',
+                      '#ff8882',
+                      8,
+                    );
+                  }
+                })
+                .catch(() => {
+                  // Ignore read failures safely
+                });
+            });
+            document.body.appendChild(input);
+            input.click();
+          } catch {
+            // Safe no-op in restricted/headless contexts
+          }
+        },
+      }),
+    );
+
+    root.add(
+      makeWoodButton(s, {
+        x: x + 355,
+        y: by,
+        w: 98,
         h: 20,
         label: this.resetConfirm ? t(lang, 'confirmReset') : t(lang, 'resetSave'),
         fontSize: 5.5,
