@@ -176,68 +176,184 @@ export class FishingScene extends Phaser.Scene {
       hills.fillStyle(0xdffffc, 0.48);
       hills.fillRect(236, WATER_Y - 1, 100, 2);
     } else if (this.spot.id === 'glacier') {
-      // Crisp white-capped crystal ice peaks + drifting shoreline ice floes
+      // Sweeping layered pixel aurora borealis curtain (mint-green 0x66f2c2 + soft-violet 0xb88aff) behind ice peaks
+      const aurora = this.add.graphics().setDepth(1);
+      for (let ax = 12; ax < 468; ax += 3) {
+        const u = (ax - 12) / 456;
+        const env = Math.sin(u * Math.PI); // feather smoothly to 0 at left/right edges
+        const wave1 = Math.sin(u * Math.PI * 2.3 + 0.4) * 14 + Math.cos(u * Math.PI * 5.1) * 4;
+        const baseY = Math.round(62 + wave1 - env * 12);
+        const shimmer = 0.65 + 0.35 * Math.sin(ax * 0.17 + 1.2);
+        const colH = Math.round((16 + env * 22) * shimmer);
+        // Bayer-style subtle vertical dithering offset
+        const ditherOff = (ax / 3) % 2 === 0 ? 0 : 2;
+        // Soft violet upper veil
+        aurora.fillStyle(0xb88aff, 0.16 * env * shimmer);
+        aurora.fillRect(ax, baseY - colH - 10 + ditherOff, 3, Math.max(4, Math.round(colH * 0.55)));
+        aurora.fillStyle(0xb88aff, 0.08 * env * shimmer);
+        aurora.fillRect(ax, baseY - colH - 18, 3, 10);
+        // Aqua-teal mid blend
+        aurora.fillStyle(0x5adcf0, 0.18 * env * shimmer);
+        aurora.fillRect(ax, baseY - Math.round(colH * 0.65) + ditherOff, 3, Math.max(4, Math.round(colH * 0.42)));
+        // Radiant mint-green lower curtain edge
+        aurora.fillStyle(0x66f2c2, 0.28 * env * shimmer);
+        aurora.fillRect(ax, baseY - Math.round(colH * 0.32), 3, Math.max(4, Math.round(colH * 0.34)));
+        aurora.fillStyle(0xa8ffe0, 0.34 * env * shimmer);
+        aurora.fillRect(ax, baseY - 2, 3, 2);
+      }
+      // Second faint distant ribbon arcing high across right sky
+      for (let ax = 172; ax < 452; ax += 4) {
+        const u = (ax - 172) / 280;
+        const env = Math.sin(u * Math.PI);
+        const ry = Math.round(42 + Math.sin(u * Math.PI * 1.8 - 0.6) * 8);
+        const rh = Math.round(8 + env * 12);
+        aurora.fillStyle(0xb88aff, 0.13 * env);
+        aurora.fillRect(ax, ry - rh, 4, rh);
+        aurora.fillStyle(0x66f2c2, 0.18 * env);
+        aurora.fillRect(ax, ry - 3, 4, 3);
+      }
+
+      // 5 grounded snow-capped crystal ice peaks extending cleanly PAST WATER_Y + 6 behind wave crest!
+      const baseBottomY = WATER_Y + 6;
       const peaks: readonly [number, number, number][] = [
-        [136, 46, 44],
-        [204, 34, 34],
-        [292, 58, 52],
-        [368, 42, 38],
-        [436, 36, 32],
+        [136, 56, 48],
+        [204, 44, 38],
+        [292, 72, 58],
+        [368, 54, 44],
+        [436, 48, 36],
       ];
       for (const [px, pw, ph] of peaks) {
-        for (let row = 0; row < ph; row += 2) {
-          const span = Math.max(2, Math.round((row / ph) * pw));
+        const topY = WATER_Y - ph;
+        const totalH = baseBottomY - topY;
+        for (let row = 0; row < totalH; row += 2) {
+          const frac = Math.min(1.15, row / Math.max(1, ph));
+          const span = Math.max(2, Math.round(frac * pw));
           const left = px - Math.floor(span / 2);
-          hills.fillStyle(row < ph * 0.42 ? 0xeefaff : 0x5c8db5, 0.94);
-          hills.fillRect(left, WATER_Y - 10 - ph + row, span, 2);
-          if (row >= ph * 0.42) {
-            hills.fillStyle(0x9ed3f0, 0.72);
-            hills.fillRect(left, WATER_Y - 10 - ph + row, Math.max(2, Math.floor(span * 0.36)), 2);
+          const ry = topY + row;
+          const ridgeSplit = Math.round(span * 0.48 + Math.sin(row * 0.25) * 2);
+          const leftW = Math.max(2, Math.min(span, ridgeSplit));
+          const rightW = Math.max(0, span - leftW);
+          // Crisp dark-ink outline flank pixels above waterline
+          if (ry < WATER_Y) {
+            hills.fillStyle(0x1c1420, 0.72);
+            hills.fillRect(left - 1, ry, 1, 2);
+            hills.fillRect(left + span, ry, 1, 2);
+          }
+          if (row < ph * 0.4) {
+            // Sunlit crisp snow-white cap (left bright, right cool pale ice)
+            hills.fillStyle(0xf4fcff, 0.98);
+            hills.fillRect(left, ry, leftW, 2);
+            if (rightW > 0) {
+              hills.fillStyle(0xbfe4f7, 0.96);
+              hills.fillRect(left + leftW, ry, rightW, 2);
+            }
+          } else {
+            // 2-tone faceted crystal glacier body: pale cyan left, shaded dark-sapphire right
+            hills.fillStyle(0x7db8db, 0.96);
+            hills.fillRect(left, ry, leftW, 2);
+            hills.fillStyle(0xaee0f7, 0.78);
+            hills.fillRect(left, ry, Math.max(2, Math.floor(leftW * 0.42)), 2);
+            if (rightW > 0) {
+              hills.fillStyle(row > ph * 0.78 ? 0x264166 : 0x365b87, 0.98);
+              hills.fillRect(left + leftW, ry, rightW, 2);
+            }
           }
         }
       }
-      // Drifting shoreline ice floes along WATER_Y
-      for (const [fx, fw] of [[124, 34], [242, 42], [392, 38]] as const) {
-        hills.fillStyle(0x88bdd9, 0.9);
+      // Subtle #1c1420 shoreline base grounding strip right at the waterline
+      hills.fillStyle(0x1c1420, 0.65);
+      hills.fillRect(92, WATER_Y - 1, 388, 2);
+      // Drifting grounded shoreline ice floes hugging WATER_Y
+      for (const [fx, fw] of [[120, 38], [240, 46], [390, 42]] as const) {
+        hills.fillStyle(0x1c1420, 0.8);
+        hills.fillRect(fx - 1, WATER_Y - 1, fw + 2, 3);
+        hills.fillStyle(0x78b2d1, 0.94);
         hills.fillRect(fx, WATER_Y - 2, fw, 3);
-        hills.fillStyle(0xf2fcff, 0.96);
+        hills.fillStyle(0xf2fcff, 0.98);
         hills.fillRect(fx + 2, WATER_Y - 4, fw - 4, 2);
       }
     } else if (this.spot.id === 'volcano') {
-      // Smoking basalt caldera silhouette + glowing molten crater & horizon fissure
+      // Smoking basalt caldera silhouette grounded past WATER_Y + 6 with stepped craggy shoulders
       const cx = 316;
-      const coneH = 54;
-      for (let row = 0; row < coneH; row += 2) {
-        const span = 30 + Math.round((row / coneH) * 116);
-        hills.fillStyle(0x28131d, 0.96);
-        hills.fillRect(cx - Math.floor(span / 2), WATER_Y - 10 - coneH + row, span, 2);
+      const coneH = 56;
+      const topY = WATER_Y - coneH;
+      const baseBottomY = WATER_Y + 6;
+      // Organic drifting layered dark-ash circular smoke clouds above caldera (drawn behind rim!)
+      const puffs: readonly [number, number, number, number, number][] = [
+        [cx - 4, topY - 4, 13, 0x3b1c24, 0.56],
+        [cx + 6, topY - 8, 15, 0x47232c, 0.48],
+        [cx - 10, topY - 10, 11, 0x3f1f28, 0.44],
+        [cx + 16, topY - 17, 17, 0x522933, 0.38],
+        [cx + 2, topY - 20, 13, 0x4c252f, 0.34],
+        [cx + 30, topY - 26, 20, 0x5f313b, 0.28],
+        [cx + 46, topY - 33, 18, 0x6b3a44, 0.20],
+        [cx + 62, topY - 38, 14, 0x70414a, 0.14],
+      ];
+      for (const [sx, sy, sr, scol, sa] of puffs) {
+        hills.fillStyle(scol, sa);
+        hills.fillCircle(sx, sy, sr);
       }
-      // Secondary jagged volcanic ridge peak left
-      for (let row = 0; row < 30; row += 2) {
-        const span = 12 + Math.round((row / 30) * 64);
-        hills.fillStyle(0x311722, 0.94);
-        hills.fillRect(168 - Math.floor(span / 2), WATER_Y - 10 - 30 + row, span, 2);
+      // Subtle warm amber underglow bouncing off the lowest ash puffs above the molten crater
+      hills.fillStyle(0xff7d38, 0.20);
+      hills.fillCircle(cx, topY - 3, 12);
+      hills.fillStyle(0xffaa4c, 0.14);
+      hills.fillCircle(cx + 8, topY - 8, 10);
+
+      // Craggy stepped shoulder ridges framing both flanks of the main caldera
+      const shoulders: readonly [number, number, number, number][] = [
+        [152, 76, 30, 0x311722],
+        [232, 68, 34, 0x2c141f],
+        [398, 66, 28, 0x301621],
+        [446, 56, 22, 0x361925],
+      ];
+      for (const [sx, sw, sh, scol] of shoulders) {
+        const sTop = WATER_Y - sh;
+        for (let row = 0; row < baseBottomY - sTop; row += 2) {
+          const jag = Math.round(Math.sin(row * 0.42 + sx) * 2);
+          const span = Math.max(6, Math.round((row / Math.max(1, sh)) * sw) + jag);
+          const left = sx - Math.floor(span / 2);
+          hills.fillStyle(scol, 0.96);
+          hills.fillRect(left, sTop + row, span, 2);
+          if (row < sh * 0.55) {
+            hills.fillStyle(0x4d2632, 0.55);
+            hills.fillRect(left, sTop + row, Math.max(2, Math.floor(span * 0.2)), 2);
+          }
+        }
       }
-      // Soft rising volcanic ash plume above caldera
-      hills.fillStyle(0x4a242c, 0.42);
-      hills.fillRect(cx - 16, WATER_Y - 72, 32, 8);
-      hills.fillRect(cx - 10, WATER_Y - 82, 36, 10);
-      hills.fillStyle(0x633138, 0.28);
-      hills.fillRect(cx + 2, WATER_Y - 94, 44, 12);
-      // Glowing molten crater lip & lava fissures
-      hills.fillStyle(0xff5e24, 0.92);
-      hills.fillRect(cx - 13, WATER_Y - 10 - coneH, 26, 3);
-      hills.fillRect(cx - 4, WATER_Y - 10 - coneH + 3, 4, 18);
-      hills.fillRect(cx + 2, WATER_Y - 10 - coneH + 8, 3, 22);
-      hills.fillStyle(0xffcc52, 0.95);
-      hills.fillRect(cx - 9, WATER_Y - 10 - coneH, 18, 2);
-      hills.fillStyle(0xff7733, 0.72);
+
+      // Main stepped basalt caldera cone
+      for (let row = 0; row < baseBottomY - topY; row += 2) {
+        const stepJag = row > 10 && row < coneH ? Math.round(Math.sin(row * 0.35) * 3) : 0;
+        const span = 28 + Math.round((row / coneH) * 124) + stepJag;
+        const left = cx - Math.floor(span / 2);
+        hills.fillStyle(0x26121c, 0.98);
+        hills.fillRect(left, topY + row, span, 2);
+        // Subtle warm volcanic rim light on left crag face
+        hills.fillStyle(0x4d2430, 0.65);
+        hills.fillRect(left, topY + row, Math.max(2, Math.floor(span * 0.14)), 2);
+      }
+      // Dark shoreline anchor line
+      hills.fillStyle(0x1c1420, 0.72);
+      hills.fillRect(92, WATER_Y - 1, 388, 2);
+
+      // Glowing molten crater lip & branching lava fissures
+      hills.fillStyle(0xff5e24, 0.94);
+      hills.fillRect(cx - 13, topY, 26, 3);
+      hills.fillRect(cx - 5, topY + 3, 4, 18);
+      hills.fillRect(cx - 8, topY + 15, 3, 14);
+      hills.fillRect(cx + 3, topY + 7, 3, 24);
+      hills.fillRect(cx + 6, topY + 22, 3, 12);
+      hills.fillStyle(0xffcc52, 0.96);
+      hills.fillRect(cx - 9, topY, 18, 2);
+      hills.fillRect(cx - 4, topY + 4, 2, 10);
+      hills.fillRect(cx + 3, topY + 9, 2, 12);
+      hills.fillStyle(0xff7733, 0.76);
       hills.fillRect(118, WATER_Y - 6, 48, 2);
       hills.fillRect(264, WATER_Y - 5, 96, 2);
       hills.fillRect(398, WATER_Y - 6, 42, 2);
-      hills.fillStyle(0xffe082, 0.85);
+      hills.fillStyle(0xffe082, 0.88);
       hills.fillRect(284, WATER_Y - 4, 56, 1);
-      hills.fillStyle(0xff9c42, 0.45);
+      hills.fillStyle(0xff9c42, 0.48);
       hills.fillRect(272, WATER_Y - 2, 80, 2);
     }
 
@@ -284,14 +400,26 @@ export class FishingScene extends Phaser.Scene {
         this.petals.push({ img, vx: 14 + Math.random() * 14, vy: 8 + Math.random() * 10, phase: i });
       }
     } else if (this.spot.id === 'glacier') {
-      for (let i = 0; i < 18; i++) {
+      // Pure crisp 2x2 white & ice-blue pixel snowflakes (never warm-centered particles frame 7!)
+      const snowKey = 'fx_fishing_snow_2x2';
+      if (!this.textures.exists(snowKey)) {
+        const stex = this.textures.createCanvas(snowKey, 2, 2);
+        if (stex) {
+          const sctx = stex.getContext();
+          sctx.fillStyle = '#ffffff';
+          sctx.fillRect(0, 0, 2, 2);
+          stex.refresh();
+        }
+      }
+      const snowPalette = [0xffffff, 0xe8f7ff, 0xc4ebff];
+      for (let i = 0; i < 24; i++) {
         const img = this.add
-          .image(Math.random() * 480, 24 + Math.random() * (WATER_Y - 24), 'particles', i % 4 === 0 ? 3 : 7)
+          .image(Math.random() * 480, 24 + Math.random() * (WATER_Y - 26), snowKey)
           .setDepth(28)
-          .setTint(i % 2 === 0 ? 0xffffff : 0xc8f0ff)
-          .setAlpha(0.88)
-          .setScale(i % 3 === 0 ? 0.9 : 0.68);
-        this.petals.push({ img, vx: -6 + Math.random() * 10, vy: 12 + Math.random() * 11, phase: i * 0.7 });
+          .setTint(snowPalette[i % snowPalette.length])
+          .setAlpha(i % 3 === 0 ? 0.96 : 0.78)
+          .setScale(i % 5 === 0 ? 1 : 0.75);
+        this.petals.push({ img, vx: -5 + Math.random() * 8, vy: 11 + Math.random() * 11, phase: i * 0.7 });
       }
     } else if (this.spot.id === 'volcano') {
       for (let i = 0; i < 16; i++) {

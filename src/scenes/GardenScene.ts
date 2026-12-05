@@ -198,6 +198,7 @@ export class GardenScene extends Phaser.Scene {
   private pondFoams: { img: Phaser.GameObjects.Image; baseY: number; phase: number }[] = [];
   private cattails: { img: Phaser.GameObjects.Image; phase: number }[] = [];
   private leaves: { img: Phaser.GameObjects.Image; vx: number; vy: number; phase: number }[] = [];
+  private seasonFlakes: { img: Phaser.GameObjects.Image; vx: number; vy: number; phase: number; baseAlpha: number }[] = [];
   private fireflies: { gfx: Phaser.GameObjects.Rectangle; baseX: number; baseY: number; phase: number }[] = [];
   private groundImg?: Phaser.GameObjects.Image;
   private seasonOverlay?: Phaser.GameObjects.Rectangle;
@@ -302,6 +303,7 @@ export class GardenScene extends Phaser.Scene {
     this.pondFoams = [];
     this.cattails = [];
     this.leaves = [];
+    this.seasonFlakes = [];
     this.fireflies = [];
     this.decorNodes = [];
     this.grassSecrets = [];
@@ -583,6 +585,25 @@ export class GardenScene extends Phaser.Scene {
         const actor = this.actors.find((a) => a.breedId === cat.breedId);
         actor?.rig.applyCosmetics(cat);
         this.refreshHud();
+      },
+      moveHero: (x: number, y: number, facingRight = true) => {
+        const hero = this.actors.find((a) => a.isHero) ?? this.actors[0];
+        if (!hero) return;
+        hero.sleeping = false;
+        hero.vx = 0;
+        hero.vy = 0;
+        hero.targetX = null;
+        hero.targetY = null;
+        hero.aiTimer = 14;
+        hero.x = Phaser.Math.Clamp(x, 24, SANCTUARY_W - 24);
+        hero.y = Phaser.Math.Clamp(y, 36, SANCTUARY_H - 24);
+        hero.facingRight = facingRight;
+        hero.rig.setFacing(facingRight);
+        hero.rig.setFrame(0);
+        hero.rig.container.setPosition(Math.round(hero.x), Math.round(hero.y)).setDepth(Math.round(hero.y));
+        hero.emoteTimer = 0;
+        hero.emoteImg.setVisible(false);
+        this.dismissPetMeTag();
       },
       setLang: (lang: 'en' | 'vi') => {
         store.updateSettings({ lang });
@@ -3103,9 +3124,8 @@ export class GardenScene extends Phaser.Scene {
   }
 
   private buildAtmosphere(): void {
-    // Drifting woodland leaves / seasonal petals, snow & Tết confetti across the full 960x540 sanctuary
-    // First 24 particles keep classic summer density; extra 12 activate only in non-summer seasons!
-    for (let i = 0; i < 36; i++) {
+    // Drifting woodland oak leaves & NE sakura petals across the full 960x540 sanctuary (classic 24 in summer!)
+    for (let i = 0; i < 24; i++) {
       const lx = Math.random() * SANCTUARY_W;
       const ly = Math.random() * SANCTUARY_H;
       const inOrchard = lx >= VIEW_W && ly < VIEW_H;
@@ -3114,13 +3134,32 @@ export class GardenScene extends Phaser.Scene {
         .image(lx, ly, 'particles', isPetal ? 4 : 1)
         .setDepth(620)
         .setTint(isPetal ? 0xf7b9ce : i % 2 === 0 ? 0xa5bf54 : 0xdba04b)
-        .setAlpha(0.85)
-        .setVisible(i < 24);
+        .setAlpha(0.85);
       this.leaves.push({
         img,
         vx: 9 + Math.random() * 11,
         vy: 6 + Math.random() * 8,
         phase: Math.random() * Math.PI * 2,
+      });
+    }
+
+    // Viewport-anchored seasonal overlay particles (depth 836 < 850 stays on world cam, behind HUD/Polaroid!)
+    // Hidden in classic summer; 42 pure-white snowflakes in winter & 42 festive hoa đào/mai/confetti in Tết!
+    this.ensureSeasonalParticleTextures();
+    for (let i = 0; i < 42; i++) {
+      const sx = ((i * 67 + 23) % VIEW_W) + (Math.random() - 0.5) * 14;
+      const sy = ((i * 41 + 17) % (VIEW_H - 20)) + 10;
+      const img = this.add
+        .image(sx, sy, 'fx_winter_flake_2')
+        .setScrollFactor(0)
+        .setDepth(836)
+        .setVisible(false);
+      this.seasonFlakes.push({
+        img,
+        vx: 8,
+        vy: 12,
+        phase: i * 0.73 + Math.random() * 1.4,
+        baseAlpha: 0.9,
       });
     }
 
@@ -3180,6 +3219,42 @@ export class GardenScene extends Phaser.Scene {
     this.refreshSeason(true);
   }
 
+  private ensureSeasonalParticleTextures(): void {
+    // Pure crisp 2x2 white pixel snowflake (zero warm amber center!)
+    if (!this.textures.exists('fx_winter_flake_2')) {
+      const t2 = this.textures.createCanvas('fx_winter_flake_2', 2, 2);
+      if (t2) {
+        const ctx = t2.getContext();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 2, 2);
+        t2.refresh();
+      }
+    }
+    // Pure crisp 3x3 pixel cross snowflake (#ffffff center + #d6f0ff tips)
+    if (!this.textures.exists('fx_winter_flake_3')) {
+      const t3 = this.textures.createCanvas('fx_winter_flake_3', 3, 3);
+      if (t3) {
+        const ctx = t3.getContext();
+        ctx.fillStyle = '#d6f0ff';
+        ctx.fillRect(1, 0, 1, 3);
+        ctx.fillRect(0, 1, 3, 1);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(1, 1, 1, 1);
+        t3.refresh();
+      }
+    }
+    // Pure white 3x2 festive petal/confetti chip for crisp Tết tinting (crimson, gold, đào, mai)
+    if (!this.textures.exists('fx_tet_confetti')) {
+      const tc = this.textures.createCanvas('fx_tet_confetti', 3, 2);
+      if (tc) {
+        const ctx = tc.getContext();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, 3, 2);
+        tc.refresh();
+      }
+    }
+  }
+
   private refreshSeason(force = false): void {
     const raw = store.state.settings.season;
     const season: SeasonId = isValidSeason(raw) ? raw : 'summer';
@@ -3197,50 +3272,87 @@ export class GardenScene extends Phaser.Scene {
         .setVisible(cfg.overlayAlpha > 0);
     }
 
+    // World-space ambient leaves: classic 24 in summer; hidden in winter so ZERO warm amber-centered particles show!
     this.leaves.forEach((lf, i) => {
       if (!lf.img.active) return;
       if (season === 'summer') {
         const inOrchard = lf.img.x >= VIEW_W && lf.img.y < VIEW_H;
         const isPetal = inOrchard ? i % 3 !== 0 : i % 4 === 0;
         lf.img
-          .setVisible(i < 24)
-          .setFrame(isPetal ? 4 : 1)
+          .setVisible(true)
+          .setTexture('particles', isPetal ? 4 : 1)
           .setTint(isPetal ? 0xf7b9ce : i % 2 === 0 ? 0xa5bf54 : 0xdba04b)
           .setAlpha(0.85)
           .setScale(1);
         lf.vx = 9 + (i % 5) * 2.4;
         lf.vy = 6 + (i % 4) * 2.1;
+      } else if (season === 'winter') {
+        lf.img.setVisible(false);
       } else {
         const pal = cfg.particleColors;
         const col = pal[i % pal.length];
-        lf.img.setVisible(true).setTint(col);
-        if (cfg.particleKind === 'snow') {
-          lf.img
-            .setFrame(i % 4 === 0 ? 3 : 7)
-            .setAlpha(0.92)
-            .setScale(i % 3 === 0 ? 0.95 : 0.72)
-            .setAngle(0);
-          lf.vx = (i % 2 === 0 ? 1 : -0.6) * cfg.particleDriftX * (0.5 + (i % 3) * 0.25);
-          lf.vy = cfg.particleSpeedY * (0.7 + (i % 4) * 0.18);
-        } else if (cfg.particleKind === 'confetti') {
-          // Tết: pink hoa đào, gold hoa mai blossoms + lucky red confetti petals
-          const frame = i % 3 === 2 ? 7 : 4;
-          lf.img
-            .setFrame(frame)
-            .setAlpha(0.92)
-            .setScale(i % 4 === 0 ? 1.05 : 0.9);
-          lf.vx = cfg.particleDriftX * (0.55 + (i % 5) * 0.18);
-          lf.vy = cfg.particleSpeedY * (0.68 + (i % 4) * 0.18);
-        } else if (cfg.particleKind === 'petal') {
-          lf.img.setFrame(4).setAlpha(0.88).setScale(1);
-          lf.vx = cfg.particleDriftX * (0.6 + (i % 5) * 0.18);
-          lf.vy = cfg.particleSpeedY * (0.68 + (i % 4) * 0.18);
+        const frame = cfg.particleKind === 'leaf' ? 1 : 4;
+        lf.img.setVisible(true).setTexture('particles', frame).setTint(col).setAlpha(0.88).setScale(1);
+        lf.vx = cfg.particleDriftX * (0.6 + (i % 5) * 0.16);
+        lf.vy = cfg.particleSpeedY * (0.68 + (i % 4) * 0.18);
+      }
+    });
+
+    // Viewport-anchored seasonal particles (~42 twinkling winter snowflakes / ~42 joyful Tết blossoms & confetti!)
+    this.ensureSeasonalParticleTextures();
+    this.seasonFlakes.forEach((sf, i) => {
+      if (!sf.img.active) return;
+      if (season === 'summer') {
+        sf.img.setVisible(false);
+      } else if (season === 'winter') {
+        const isLarge = i % 3 === 0;
+        const tint = i % 4 === 0 ? 0xd6f0ff : 0xffffff;
+        sf.baseAlpha = isLarge ? 0.95 : 0.8;
+        sf.img
+          .setVisible(true)
+          .setTexture(isLarge ? 'fx_winter_flake_3' : 'fx_winter_flake_2')
+          .setTint(tint)
+          .setAlpha(sf.baseAlpha)
+          .setScale(1)
+          .setAngle(0);
+        sf.vx = (i % 2 === 0 ? 1 : -0.7) * (3.5 + (i % 4) * 1.4);
+        sf.vy = 11 + (i % 5) * 2.6;
+      } else if (season === 'tet') {
+        // Joyful Tết: pink hoa đào (0xff9ec2), golden hoa mai (0xffe04a), & lucky crimson/gold confetti!
+        const mod = i % 5;
+        sf.baseAlpha = 0.94;
+        if (mod === 0 || mod === 1) {
+          // Pink hoa đào blossom petal
+          sf.img.setVisible(true).setTexture('particles', 4).setTint(0xff9ec2).setAlpha(sf.baseAlpha).setScale(1);
+        } else if (mod === 2 || mod === 3) {
+          // Golden hoa mai blossom petal
+          sf.img.setVisible(true).setTexture('particles', 4).setTint(0xffe04a).setAlpha(sf.baseAlpha).setScale(1);
         } else {
-          // Autumn maple leaves
-          lf.img.setFrame(1).setAlpha(0.9).setScale(1);
-          lf.vx = cfg.particleDriftX * (0.6 + (i % 5) * 0.16);
-          lf.vy = cfg.particleSpeedY * (0.7 + (i % 4) * 0.18);
+          // Lucky crimson / gold pixel confetti chip
+          sf.img
+            .setVisible(true)
+            .setTexture('fx_tet_confetti')
+            .setTint(i % 10 === 4 ? 0xe84848 : 0xffd24a)
+            .setAlpha(0.95)
+            .setScale(1);
         }
+        sf.vx = 8 + (i % 5) * 2.4;
+        sf.vy = 9 + (i % 4) * 2.4;
+      } else if (season === 'spring') {
+        const show = i < 20;
+        sf.baseAlpha = 0.86;
+        const pal = cfg.particleColors;
+        sf.img.setVisible(show).setTexture('particles', 4).setTint(pal[i % pal.length]).setAlpha(sf.baseAlpha).setScale(1);
+        sf.vx = 10 + (i % 4) * 2.5;
+        sf.vy = 8 + (i % 4) * 2.2;
+      } else {
+        // Autumn fiery maple leaves
+        const show = i < 20;
+        sf.baseAlpha = 0.88;
+        const pal = cfg.particleColors;
+        sf.img.setVisible(show).setTexture('particles', 1).setTint(pal[i % pal.length]).setAlpha(sf.baseAlpha).setScale(1);
+        sf.vx = 12 + (i % 4) * 2.8;
+        sf.vy = 11 + (i % 4) * 2.4;
       }
     });
   }
@@ -4695,18 +4807,35 @@ export class GardenScene extends Phaser.Scene {
       spr.setPosition(Math.round(tuft.x + tuft.lean * 0.35), Math.round(tuft.y));
     }
 
-    // Drifting leaves / seasonal petals, snow & Tết confetti across the full 960x540 sanctuary
+    // Drifting leaves + viewport-anchored seasonal snowflakes / Tết petals & confetti
     const isWinterSnow = this.appliedSeason === 'winter';
     for (const lf of this.leaves) {
       if (!lf.img.visible) continue;
-      lf.img.x += (lf.vx + Math.sin(tSec * 2 + lf.phase) * (isWinterSnow ? 5 : 7)) * dt;
+      lf.img.x += (lf.vx + Math.sin(tSec * 2 + lf.phase) * 7) * dt;
       lf.img.y += lf.vy * dt;
-      lf.img.angle = isWinterSnow ? 0 : Math.sin(tSec * 3.4 + lf.phase) * 24;
+      lf.img.angle = Math.sin(tSec * 3.4 + lf.phase) * 24;
       if (lf.img.x > SANCTUARY_W + 10) lf.img.x = -10;
       if (lf.img.x < -12) lf.img.x = SANCTUARY_W + 8;
       if (lf.img.y > SANCTUARY_H + 8) {
         lf.img.y = -8;
         lf.img.x = Math.random() * SANCTUARY_W;
+      }
+    }
+    for (const sf of this.seasonFlakes) {
+      if (!sf.img.visible) continue;
+      sf.img.x += (sf.vx + Math.sin(tSec * 1.9 + sf.phase) * (isWinterSnow ? 5.5 : 8)) * dt;
+      sf.img.y += sf.vy * dt;
+      if (isWinterSnow) {
+        sf.img.angle = 0;
+        sf.img.setAlpha(sf.baseAlpha * (0.68 + 0.32 * Math.sin(tSec * 3.2 + sf.phase * 1.7)));
+      } else {
+        sf.img.angle = Math.sin(tSec * 3.6 + sf.phase) * 26;
+      }
+      if (sf.img.x > VIEW_W + 8) sf.img.x = -6;
+      if (sf.img.x < -8) sf.img.x = VIEW_W + 6;
+      if (sf.img.y > VIEW_H + 6) {
+        sf.img.y = -6;
+        sf.img.x = Math.random() * VIEW_W;
       }
     }
 

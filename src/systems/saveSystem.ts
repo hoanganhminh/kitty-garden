@@ -9,6 +9,7 @@ import {
   type GameStateData,
   type PlacedDecor,
 } from './gameState.ts';
+import { isValidJukeboxTrack, sanitizeAmbientMix } from './jukebox.ts';
 import { isValidSeason } from './seasons.ts';
 import { isValidTouchMode } from './touchInput.ts';
 
@@ -142,6 +143,10 @@ export function deserializeState(raw: string | null): GameStateData {
         season: isValidSeason(parsed.settings?.season)
           ? parsed.settings.season
           : 'summer',
+        jukeboxTrack: isValidJukeboxTrack(parsed.settings?.jukeboxTrack)
+          ? parsed.settings.jukeboxTrack
+          : 'auto',
+        ambientMix: sanitizeAmbientMix(parsed.settings?.ambientMix),
       },
       stats: {
         ...fallback.stats,

@@ -1,11 +1,30 @@
 import type { SettingsState } from '../systems/gameState.ts';
+import {
+  AMBIENT_CHANNELS,
+  defaultAmbientMix,
+  isValidJukeboxTrack,
+  sanitizeAmbientMix,
+  type AmbientChannelId,
+} from '../systems/jukebox.ts';
 
-export type BgmTrack = 'none' | 'title' | 'garden' | 'fishing' | 'battle';
+export type BgmTrack =
+  | 'none'
+  | 'title'
+  | 'garden'
+  | 'fishing'
+  | 'battle'
+  | 'boss'
+  | 'sakura'
+  | 'glacier'
+  | 'volcano'
+  | 'tet';
 
 const NOTE_HZ: Record<string, number> = {
+  A2: 110.0, B2: 123.47,
   C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.0, A3: 220.0, B3: 246.94,
   C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.0, A4: 440.0, B4: 493.88,
-  C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.0,
+  C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880.0, B5: 987.77,
+  C6: 1046.5, D6: 1174.66, E6: 1318.51,
 };
 
 interface TrackPattern {
@@ -13,6 +32,8 @@ interface TrackPattern {
   lead: (string | null)[];
   bass: (string | null)[];
   wave: OscillatorType;
+  percussion?: 'boss' | 'forge' | 'tet';
+  shimmer?: boolean;
 }
 
 const TRACKS: Record<Exclude<BgmTrack, 'none'>, TrackPattern> = {
@@ -40,23 +61,68 @@ const TRACKS: Record<Exclude<BgmTrack, 'none'>, TrackPattern> = {
     lead: ['C5', 'E5', 'G5', 'E5', 'F5', 'E5', 'D5', null, 'E5', 'G5', 'A5', 'G5', 'E5', 'D5', 'C5', null],
     bass: ['C3', null, 'G3', null, 'F3', null, 'G3', null, 'A3', null, 'E3', null, 'G3', 'G3', 'C3', null],
   },
+  boss: {
+    bpm: 146,
+    wave: 'square',
+    percussion: 'boss',
+    lead: ['A4', 'C5', 'E5', 'A5', 'G5', 'E5', 'F5', 'E5', 'D5', 'F5', 'A5', 'G5', 'E5', 'D5', 'C5', 'B4'],
+    bass: ['A2', null, 'E3', null, 'F3', null, 'E3', null, 'D3', null, 'F3', null, 'E3', 'E3', 'A2', null],
+  },
+  sakura: {
+    bpm: 78,
+    wave: 'triangle',
+    shimmer: true,
+    lead: ['A4', null, 'A4', 'B4', null, 'A4', 'B4', null, 'A4', 'B4', 'C5', 'B4', 'A4', 'F4', 'E4', null],
+    bass: ['A3', null, null, null, 'E3', null, null, null, 'F3', null, null, null, 'E3', null, null, null],
+  },
+  glacier: {
+    bpm: 68,
+    wave: 'sine',
+    shimmer: true,
+    lead: ['E5', null, 'B5', null, 'G5', 'A5', 'B5', null, 'D6', null, 'B5', 'A5', 'G5', null, 'E5', null],
+    bass: ['E3', null, null, null, 'C3', null, null, null, 'G3', null, null, null, 'D3', null, null, null],
+  },
+  volcano: {
+    bpm: 124,
+    wave: 'sawtooth',
+    percussion: 'forge',
+    lead: ['D4', 'F4', 'A4', null, 'G4', 'F4', 'D4', 'C4', 'D4', 'A4', 'C5', 'A4', 'G4', 'F4', 'E4', null],
+    bass: ['D3', null, 'D3', null, 'C3', null, 'A2', null, 'D3', null, 'F3', null, 'G3', 'F3', 'D3', null],
+  },
+  tet: {
+    bpm: 104,
+    wave: 'triangle',
+    percussion: 'tet',
+    shimmer: true,
+    lead: ['G5', 'E5', 'D5', 'E5', 'G5', 'A5', 'G5', null, 'C6', 'A5', 'G5', 'E5', 'D5', 'E5', 'G5', null],
+    bass: ['C3', null, 'G3', null, 'A3', null, 'G3', null, 'F3', null, 'C3', null, 'G3', null, 'C3', null],
+  },
+};
+
+const AMBIENT_BASE_SCALE: Record<AmbientChannelId, number> = {
+  waves: 0.2,
+  campfire: 0.17,
+  rain: 0.16,
+  crickets: 0.022,
+  breeze: 0.15,
 };
 
 /**
- * Pure Web Audio API retro-cozy procedural music box & SFX synthesizer.
- * Zero external audio assets required; gracefully silent in headless browsers.
+ * Pure Web Audio API retro-cozy procedural music box, jukebox, ambient foley mixer,
+ * and SFX synthesizer. Zero external audio assets required; gracefully silent in headless browsers.
  */
 export class SoundEngine {
   private ctx: AudioContext | null = null;
+  private requestedTrack: BgmTrack = 'none';
   private currentTrack: BgmTrack = 'none';
   private stepIdx = 0;
   private timerId: number | null = null;
   private lastGrassMs = 0;
   private lastHoverMs = 0;
-  private rainNode: AudioBufferSourceNode | null = null;
-  private rainGain: GainNode | null = null;
   private rainActive = false;
   private bossPhase = false;
+  private ambientGains: Partial<Record<AmbientChannelId, GainNode>> = {};
+  private ambientStarted = new Set<AmbientChannelId>();
   private settings: SettingsState = {
     masterVolume: 0.75,
     bgmVolume: 0.45,
@@ -70,11 +136,30 @@ export class SoundEngine {
     autoBattle: false,
     touchControls: 'auto',
     season: 'summer',
+    jukeboxTrack: 'auto',
+    ambientMix: defaultAmbientMix(),
   };
 
+  applySettings(s: SettingsState): void {
+    this.settings = {
+      ...s,
+      jukeboxTrack: isValidJukeboxTrack(s.jukeboxTrack) ? s.jukeboxTrack : 'auto',
+      ambientMix: sanitizeAmbientMix(s.ambientMix),
+    };
+    this.applyEffectiveBgm();
+    this.updateAmbientMix();
+  }
+
   syncSettings(s: SettingsState): void {
-    this.settings = { ...s };
-    this.updateRainGain();
+    this.applySettings(s);
+  }
+
+  getCurrentTrack(): BgmTrack {
+    return this.currentTrack;
+  }
+
+  getRequestedTrack(): BgmTrack {
+    return this.requestedTrack;
   }
 
   unlock(): void {
@@ -88,9 +173,7 @@ export class SoundEngine {
       if (this.ctx.state === 'suspended') {
         void this.ctx.resume();
       }
-      if (this.rainActive && !this.rainNode) {
-        this.startRainNode();
-      }
+      this.updateAmbientMix();
     } catch {
       // Headless or blocked autoplay
     }
@@ -98,64 +181,185 @@ export class SoundEngine {
 
   setRainAmbience(active: boolean): void {
     this.rainActive = active;
-    if (active) {
-      if (this.ctx && !this.rainNode) this.startRainNode();
-      this.updateRainGain();
-    } else if (this.rainGain && this.ctx) {
-      try {
-        this.rainGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.12);
-      } catch {
-        // ignore
+    this.updateAmbientMix();
+  }
+
+  updateAmbientMix(): void {
+    try {
+      const baseVol = this.settings.muted ? 0 : this.settings.masterVolume * this.settings.bgmVolume;
+      for (const ch of AMBIENT_CHANNELS) {
+        const active =
+          ch === 'rain' ? this.rainActive || this.settings.ambientMix.rain : this.settings.ambientMix[ch];
+        if (active && this.ctx && !this.ambientStarted.has(ch)) {
+          this.startAmbientChannel(ch);
+        }
+        const gain = this.ambientGains[ch];
+        if (gain && this.ctx) {
+          const target =
+            active && baseVol > 0.002 ? Math.max(0.0001, baseVol * AMBIENT_BASE_SCALE[ch]) : 0.0001;
+          gain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.16);
+        }
       }
+    } catch {
+      // ignore in headless browsers or restricted audio contexts
     }
   }
 
-  private startRainNode(): void {
-    if (!this.ctx || this.rainNode) return;
+  private startAmbientChannel(ch: AmbientChannelId): void {
+    if (!this.ctx || this.ambientStarted.has(ch)) return;
     try {
-      const sr = this.ctx.sampleRate;
-      const len = sr * 2;
-      const buf = this.ctx.createBuffer(1, len, sr);
-      const data = buf.getChannelData(0);
-      let last = 0;
-      for (let i = 0; i < len; i++) {
-        const w = Math.random() * 2 - 1;
-        // Soft pink-ish filtered rain hiss
-        last = last * 0.72 + w * 0.28;
-        data[i] = last;
+      const ctx = this.ctx;
+      const sr = ctx.sampleRate;
+      const masterGain = ctx.createGain();
+      masterGain.gain.value = 0.0001;
+      masterGain.connect(ctx.destination);
+
+      if (ch === 'rain') {
+        const len = Math.max(1, Math.floor(sr * 2));
+        const buf = ctx.createBuffer(1, len, sr);
+        const data = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          last = last * 0.72 + w * 0.28;
+          data[i] = last;
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 1150;
+
+        src.connect(filter);
+        filter.connect(masterGain);
+        src.start();
+      } else if (ch === 'waves') {
+        const len = Math.max(1, Math.floor(sr * 3));
+        const buf = ctx.createBuffer(1, len, sr);
+        const data = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          last = last * 0.92 + w * 0.08;
+          data[i] = Math.max(-1, Math.min(1, last * 2.2));
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 460;
+
+        const swell = ctx.createGain();
+        swell.gain.value = 0.65;
+
+        const lfo = ctx.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.value = 0.16;
+        const lfoDepth = ctx.createGain();
+        lfoDepth.gain.value = 0.32;
+        lfo.connect(lfoDepth);
+        lfoDepth.connect(swell.gain);
+
+        src.connect(filter);
+        filter.connect(swell);
+        swell.connect(masterGain);
+        src.start();
+        lfo.start();
+      } else if (ch === 'campfire') {
+        const len = Math.max(1, Math.floor(sr * 2.5));
+        const buf = ctx.createBuffer(1, len, sr);
+        const data = buf.getChannelData(0);
+        let rumble = 0;
+        let pop = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          rumble = rumble * 0.95 + w * 0.05;
+          if (Math.random() < 0.0014) {
+            pop = (Math.random() * 0.9 + 0.35) * (Math.random() < 0.5 ? 1 : -1);
+          } else {
+            pop *= 0.86;
+          }
+          data[i] = Math.max(-1, Math.min(1, rumble * 1.9 + pop * 0.45));
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 1800;
+
+        src.connect(filter);
+        filter.connect(masterGain);
+        src.start();
+      } else if (ch === 'crickets') {
+        const chirp = ctx.createGain();
+        chirp.gain.value = 0.5;
+
+        const oscA = ctx.createOscillator();
+        oscA.type = 'sine';
+        oscA.frequency.value = 3920;
+
+        const oscB = ctx.createOscillator();
+        oscB.type = 'sine';
+        oscB.frequency.value = 4080;
+
+        const lfo = ctx.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.value = 6.5;
+        const lfoDepth = ctx.createGain();
+        lfoDepth.gain.value = 0.45;
+        lfo.connect(lfoDepth);
+        lfoDepth.connect(chirp.gain);
+
+        oscA.connect(chirp);
+        oscB.connect(chirp);
+        chirp.connect(masterGain);
+        oscA.start();
+        oscB.start();
+        lfo.start();
+      } else {
+        // Soft woodland breeze with slowly sweeping bandpass filter
+        const len = Math.max(1, Math.floor(sr * 3));
+        const buf = ctx.createBuffer(1, len, sr);
+        const data = buf.getChannelData(0);
+        let last = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          last = last * 0.84 + w * 0.16;
+          data[i] = last;
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 620;
+        filter.Q.value = 1.8;
+
+        const lfo = ctx.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.value = 0.12;
+        const lfoDepth = ctx.createGain();
+        lfoDepth.gain.value = 220;
+        lfo.connect(lfoDepth);
+        lfoDepth.connect(filter.frequency);
+
+        src.connect(filter);
+        filter.connect(masterGain);
+        src.start();
+        lfo.start();
       }
-      const src = this.ctx.createBufferSource();
-      src.buffer = buf;
-      src.loop = true;
 
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 1150;
-
-      const gain = this.ctx.createGain();
-      gain.gain.value = 0.0001;
-      src.connect(filter);
-      filter.connect(gain);
-      gain.connect(this.ctx.destination);
-      src.start();
-      this.rainNode = src;
-      this.rainGain = gain;
-      this.updateRainGain();
+      this.ambientGains[ch] = masterGain;
+      this.ambientStarted.add(ch);
     } catch {
       // ignore in headless browsers
-    }
-  }
-
-  private updateRainGain(): void {
-    if (!this.rainGain || !this.ctx) return;
-    const target =
-      this.rainActive && !this.settings.muted
-        ? Math.max(0.0001, this.settings.masterVolume * this.settings.bgmVolume * 0.16)
-        : 0.0001;
-    try {
-      this.rainGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.15);
-    } catch {
-      // ignore
     }
   }
 
@@ -163,49 +367,97 @@ export class SoundEngine {
     this.bossPhase = active;
   }
 
+  startBgm(track: BgmTrack): void {
+    this.playBgm(track);
+  }
+
   playBgm(track: BgmTrack): void {
+    this.requestedTrack = track;
     if (track !== 'battle') this.bossPhase = false;
-    if (this.currentTrack === track) return;
-    this.currentTrack = track;
-    this.stepIdx = 0;
-    if (this.timerId !== null) {
-      window.clearInterval(this.timerId);
-      this.timerId = null;
+    this.applyEffectiveBgm();
+  }
+
+  private resolveEffectiveTrack(): BgmTrack {
+    const locked = this.settings.jukeboxTrack;
+    if (locked && locked !== 'auto') {
+      return locked;
     }
-    if (track === 'none' || typeof window === 'undefined') return;
-    const pat = TRACKS[track];
-    const stepMs = Math.round((60 / pat.bpm / 2) * 1000);
-    this.timerId = window.setInterval(() => this.tickBgm(), stepMs);
+    return this.requestedTrack;
+  }
+
+  private applyEffectiveBgm(): void {
+    const target = this.resolveEffectiveTrack();
+    if (this.currentTrack === target) return;
+    this.currentTrack = target;
+    this.stepIdx = 0;
+    try {
+      if (this.timerId !== null && typeof window !== 'undefined') {
+        window.clearInterval(this.timerId);
+        this.timerId = null;
+      }
+      if (target === 'none' || typeof window === 'undefined') return;
+      const pat = TRACKS[target];
+      const stepMs = Math.round((60 / pat.bpm / 2) * 1000);
+      this.timerId = window.setInterval(() => this.tickBgm(), stepMs);
+    } catch {
+      // Safe no-op in headless/restricted contexts
+    }
   }
 
   private tickBgm(): void {
-    if (this.currentTrack === 'none' || this.settings.muted || !this.ctx || this.ctx.state !== 'running') {
-      return;
-    }
-    const vol = this.settings.masterVolume * this.settings.bgmVolume;
-    if (vol <= 0.005) return;
-    const pat = TRACKS[this.currentTrack];
-    const i = this.stepIdx % pat.lead.length;
-    this.stepIdx++;
-
-    const leadNote = pat.lead[i];
-    if (leadNote && NOTE_HZ[leadNote]) {
-      const leadGain = pat.wave === 'square' ? vol * 0.065 : vol * 0.14;
-      this.tone(NOTE_HZ[leadNote], 0.24, pat.wave, leadGain, 0.012);
-    }
-    const bassNote = pat.bass[i];
-    if (bassNote && NOTE_HZ[bassNote]) {
-      this.tone(NOTE_HZ[bassNote], 0.36, 'triangle', vol * 0.14, 0.015);
-    }
-    // Layered dynamic percussion during Boss phase in Battle BGM!
-    if (this.currentTrack === 'battle' && this.bossPhase) {
-      if (i % 4 === 0) {
-        this.tone(110, 0.09, 'sine', vol * 0.22, 0.002, 42);
-      } else if (i % 4 === 2) {
-        this.noise(0.055, 2400, vol * 0.11, 1.2);
-      } else if (i % 2 === 1) {
-        this.noise(0.025, 6200, vol * 0.04, 2.0);
+    try {
+      if (this.currentTrack === 'none' || this.settings.muted || !this.ctx || this.ctx.state !== 'running') {
+        return;
       }
+      const vol = this.settings.masterVolume * this.settings.bgmVolume;
+      if (vol <= 0.005) return;
+      const pat = TRACKS[this.currentTrack];
+      const i = this.stepIdx % pat.lead.length;
+      this.stepIdx++;
+
+      const leadNote = pat.lead[i];
+      if (leadNote && NOTE_HZ[leadNote]) {
+        const hz = NOTE_HZ[leadNote];
+        const leadGain =
+          pat.wave === 'square' || pat.wave === 'sawtooth' ? vol * 0.062 : vol * 0.14;
+        this.tone(hz, pat.shimmer ? 0.32 : 0.24, pat.wave, leadGain, 0.012);
+        if (pat.shimmer && i % 2 === 0 && hz < 950) {
+          this.tone(hz * 2, 0.2, 'sine', vol * 0.036, 0.008);
+        }
+      }
+      const bassNote = pat.bass[i];
+      if (bassNote && NOTE_HZ[bassNote]) {
+        this.tone(NOTE_HZ[bassNote], 0.36, 'triangle', vol * 0.14, 0.015);
+      }
+
+      // Layered dynamic percussion during Boss phase / Boss fanfare / Forge / Tet tracks
+      if (pat.percussion === 'boss' || (this.currentTrack === 'battle' && this.bossPhase)) {
+        if (i % 4 === 0) {
+          this.tone(110, 0.09, 'sine', vol * 0.22, 0.002, 42);
+        } else if (i % 4 === 2) {
+          this.noise(0.055, 2400, vol * 0.11, 1.2);
+        } else if (i % 2 === 1) {
+          this.noise(0.025, 6200, vol * 0.04, 2.0);
+        }
+      } else if (pat.percussion === 'forge') {
+        if (i % 4 === 0) {
+          this.tone(96, 0.12, 'sine', vol * 0.19, 0.002, 38);
+        } else if (i % 8 === 4) {
+          // Soft blacksmith anvil chime
+          this.tone(1174.66, 0.08, 'triangle', vol * 0.065, 0.002, 987.77);
+        } else if (i % 4 === 2) {
+          this.noise(0.045, 1900, vol * 0.075, 1.6);
+        }
+      } else if (pat.percussion === 'tet') {
+        if (i % 4 === 0) {
+          this.tone(140, 0.08, 'triangle', vol * 0.11, 0.003, 78);
+        } else if (i % 4 === 2) {
+          // Cozy wooden clapper pulse
+          this.noise(0.03, 3100, vol * 0.05, 2.4);
+        }
+      }
+    } catch {
+      // Safe no-op in headless/restricted contexts
     }
   }
 
@@ -224,47 +476,55 @@ export class SoundEngine {
     delay = 0,
   ): void {
     if (!this.ctx || volume <= 0.001) return;
-    const now = this.ctx.currentTime + delay;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    if (endFreq !== undefined) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), now + duration);
+    try {
+      const now = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== undefined) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(30, endFreq), now + duration);
+      }
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + attack);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    } catch {
+      // Safe no-op in headless/restricted contexts
     }
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(volume, now + attack);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-    osc.connect(gain);
-    gain.connect(this.ctx.destination);
-    osc.start(now);
-    osc.stop(now + duration + 0.02);
   }
 
   private noise(duration: number, filterHz: number, volume: number, q = 1.2, delaySec = 0): void {
     if (!this.ctx || volume <= 0.001) return;
-    const sampleRate = this.ctx.sampleRate;
-    const length = Math.max(1, Math.floor(sampleRate * duration));
-    const buffer = this.ctx.createBuffer(1, length, sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+    try {
+      const sampleRate = this.ctx.sampleRate;
+      const length = Math.max(1, Math.floor(sampleRate * duration));
+      const buffer = this.ctx.createBuffer(1, length, sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
 
-    const src = this.ctx.createBufferSource();
-    src.buffer = buffer;
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = filterHz;
-    filter.Q.value = q;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = filterHz;
+      filter.Q.value = q;
 
-    const gain = this.ctx.createGain();
-    const now = this.ctx.currentTime + delaySec;
-    gain.gain.setValueAtTime(volume, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      const gain = this.ctx.createGain();
+      const now = this.ctx.currentTime + delaySec;
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.ctx.destination);
-    src.start(now);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      src.start(now);
+    } catch {
+      // Safe no-op in headless/restricted contexts
+    }
   }
 
   uiClick(): void {

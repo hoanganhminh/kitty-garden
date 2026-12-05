@@ -177,12 +177,19 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "11_daily_quests.png"))
             print("Saved 11_daily_quests.png")
 
-            # Seasonal showcase (Vietnamese Tết w/ Nón Lá + Lì Xì Fan & Snowy Winter) then restore Summer + Knight gear!
+            # Open Settings modal (verify 2-col grid, Jukebox selector, 5-pill Ambient Foley mixer, 2x5 Story Replay & Save strip!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.openModal('settings')")
+            page.wait_for_timeout(300)
+            page.screenshot(path=str(OUT_DIR / "38_settings_jukebox.png"))
+            print("Saved 38_settings_jukebox.png")
+
+            # Seasonal showcase (Vietnamese Tết w/ Mochi on open sunny path in Nón Lá + Lì Xì Fan & Snowy Winter) then restore Summer + Knight gear!
             page.evaluate(
                 "window.__kittyDebug && ("
                 "window.__kittyDebug.closeModal && window.__kittyDebug.closeModal(),"
                 "window.__kittyDebug.setSeason && window.__kittyDebug.setSeason('tet'),"
-                "window.__kittyDebug.previewTetOutfit && window.__kittyDebug.previewTetOutfit('non_la', 'li_xi_fan')"
+                "window.__kittyDebug.previewTetOutfit && window.__kittyDebug.previewTetOutfit('non_la', 'li_xi_fan'),"
+                "window.__kittyDebug.moveHero && window.__kittyDebug.moveHero(196, 152, true)"
                 ")"
             )
             page.wait_for_timeout(420)
@@ -484,7 +491,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 45 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 46 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

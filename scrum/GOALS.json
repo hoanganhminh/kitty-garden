@@ -2,8 +2,8 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.17.0",
-  "currentSprint": 18,
+  "version": "0.18.0",
+  "currentSprint": 19,
   "totalSprintsPlanned": 24,
   "autoEvolveThreshold": 25,
   "goals": [
@@ -236,7 +236,7 @@
       "id": "GOAL-18",
       "sprint": 18,
       "name": "Audio Jukebox, Ambient Foley Mixer, 60 FPS Object Pooling & Full HD Showcase Trailer GIF (v1.5.0)",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "Garden Music-Box Jukebox & independent ambient foley mixer (waves, campfire, seagulls, crickets, rain, wind chimes)",
         "Object pooling sustaining smooth 60 FPS with 120+ active entities on the 2x sanctuary map & Chapter 10 battles",

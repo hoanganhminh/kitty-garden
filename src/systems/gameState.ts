@@ -5,6 +5,7 @@ import type { Lang } from '../data/i18n.ts';
 import type { DailyQuestBoard } from './dailyQuests.ts';
 import type { SizeCrown } from './fishingSim.ts';
 import type { ActiveBentoBuff } from './grillSim.ts';
+import { defaultAmbientMix, type AmbientMixState, type JukeboxTrackId } from './jukebox.ts';
 import type { SeasonId } from './seasons.ts';
 import type { TouchMode } from './touchInput.ts';
 
@@ -42,6 +43,8 @@ export interface SettingsState {
   autoBattle: boolean;
   touchControls: TouchMode;
   season: SeasonId;
+  jukeboxTrack: JukeboxTrackId;
+  ambientMix: AmbientMixState;
 }
 
 export const MAX_SQUAD_DECK = 6;
@@ -165,6 +168,8 @@ export function createInitialGameState(): GameStateData {
       autoBattle: false,
       touchControls: 'auto',
       season: 'summer',
+      jukeboxTrack: 'auto',
+      ambientMix: defaultAmbientMix(),
     },
     stats: {
       totalPets: 0,

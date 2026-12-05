@@ -10,6 +10,15 @@ import { spawnFloatingText, spawnParticleBurst } from '../fx/FloatingText.ts';
 import { transitionToScene } from '../fx/PixelTransition.ts';
 import { countClaimableQuests, getQuestProgress, type QuestMetric } from '../systems/dailyQuests.ts';
 import { getCatCombatStats, getEffectiveBattleDeck, totalBagFishCount, xpNeededForLevel, type SkyMood } from '../systems/gameState.ts';
+import {
+  AMBIENT_CHANNELS,
+  getJukeboxTrack,
+  isValidJukeboxTrack,
+  nextJukeboxTrack,
+  sanitizeAmbientMix,
+  type AmbientChannelId,
+  type JukeboxTrackId,
+} from '../systems/jukebox.ts';
 import { getActivePairBonds, getBondsForBreed, PAIR_BONDS } from '../systems/pairBonds.ts';
 import { serializeState } from '../systems/saveSystem.ts';
 import { SEASON_MAP, isValidSeason, nextSeason, type SeasonId } from '../systems/seasons.ts';
@@ -1746,98 +1755,147 @@ export class ModalController {
     const cfg = store.state.settings;
     const lang = cfg.lang;
 
-    const addRow = (rowIdx: number, label: string, valueText: string, onMinus?: () => void, onPlus?: () => void, onToggle?: () => void) => {
-      const ry = y + 3 + rowIdx * 14;
+    // 2-column compact top grid (rows 0..4, step 16px, h=14) leaving generous room for Jukebox, Foley & 2×5 Story Replay!
+    const colLabelX = [x + 8, x + 210] as const;
+    const colCtrlCx = [x + 153, x + 357] as const;
+    const rowY = (r: number) => y + 4 + r * 16;
+
+    const addSliderCell = (
+      col: 0 | 1,
+      rowIdx: number,
+      label: string,
+      valueText: string,
+      onMinus: () => void,
+      onPlus: () => void,
+    ) => {
+      const ry = rowY(rowIdx);
+      const cx = colCtrlCx[col];
       root.add(
-        fitPixelText(
-          makePixelText(s, x + 22, ry, label, {
-            color: '#fff4dc',
-            originX: 0,
-            originY: 0.5,
-          }),
-          184,
-        ),
+        makePixelText(s, colLabelX[col], ry, label, {
+          font: 'pixel_sm_outline',
+          size: 13,
+          color: '#fff4dc',
+          originX: 0,
+          originY: 0.5,
+          letterSpacing: 0,
+        }),
       );
-      if (onToggle) {
-        root.add(
-          makeWoodButton(s, {
-            x: x + 280,
-            y: ry,
-            w: 122,
-            h: 13,
-            label: valueText,
-            fontSize: 6,
-            fillHex: 0x456b58,
-            onClick: () => {
-              onToggle();
-              this.onMutate?.();
-              this.render();
-            },
-          }),
-        );
-      } else {
-        root.add(
-          makeWoodButton(s, {
-            x: x + 234,
-            y: ry,
-            w: 24,
-            h: 13,
-            label: '-',
-            fontSize: 8,
-            onClick: () => {
-              onMinus?.();
-              this.render();
-            },
-          }),
-        );
-        root.add(
-          fitPixelText(
-            makePixelText(s, x + 280, ry, valueText, {
-              color: '#ffd54a',
-              originX: 0.5,
-              originY: 0.5,
-            }),
-            62,
-          ),
-        );
-        root.add(
-          makeWoodButton(s, {
-            x: x + 326,
-            y: ry,
-            w: 24,
-            h: 13,
-            label: '+',
-            fontSize: 8,
-            onClick: () => {
-              onPlus?.();
-              this.render();
-            },
-          }),
-        );
-      }
+      root.add(
+        makeWoodButton(s, {
+          x: cx - 31,
+          y: ry,
+          w: 20,
+          h: 14,
+          label: '-',
+          fontSize: 8,
+          onClick: () => {
+            onMinus();
+            this.render();
+          },
+        }),
+      );
+      root.add(
+        makePixelText(s, cx, ry, valueText, {
+          font: 'pixel_sm_outline',
+          size: 13,
+          color: '#ffd54a',
+          originX: 0.5,
+          originY: 0.5,
+          letterSpacing: 0,
+        }),
+      );
+      root.add(
+        makeWoodButton(s, {
+          x: cx + 31,
+          y: ry,
+          w: 20,
+          h: 14,
+          label: '+',
+          fontSize: 8,
+          onClick: () => {
+            onPlus();
+            this.render();
+          },
+        }),
+      );
     };
 
-    addRow(
+    const addToggleCell = (
+      col: 0 | 1,
+      rowIdx: number,
+      label: string,
+      valueText: string,
+      onToggle: () => void,
+      style?: { fillHex?: number; borderHex?: number; textColor?: string },
+    ) => {
+      const ry = rowY(rowIdx);
+      root.add(
+        makePixelText(s, colLabelX[col], ry, label, {
+          font: 'pixel_sm_outline',
+          size: 13,
+          color: '#fff4dc',
+          originX: 0,
+          originY: 0.5,
+          letterSpacing: 0,
+        }),
+      );
+      root.add(
+        makeWoodButton(s, {
+          x: colCtrlCx[col],
+          y: ry,
+          w: 82,
+          h: 14,
+          label: valueText,
+          fontSize: 6,
+          fillHex: style?.fillHex ?? 0x456b58,
+          borderHex: style?.borderHex ?? 0xb57c49,
+          textColor: style?.textColor ?? '#fff5db',
+          onClick: () => {
+            onToggle();
+            this.onMutate?.();
+            this.render();
+          },
+        }),
+      );
+    };
+
+    // Row 0: BGM volume | SFX volume
+    addSliderCell(
+      0,
       0,
       t(lang, 'music'),
       cfg.muted ? t(lang, 'muted') : `${Math.round(cfg.bgmVolume * 100)}%`,
       () => store.updateSettings({ muted: false, bgmVolume: Math.max(0, Math.round((cfg.bgmVolume - 0.15) * 100) / 100) }),
       () => store.updateSettings({ muted: false, bgmVolume: Math.min(1, Math.round((cfg.bgmVolume + 0.15) * 100) / 100) }),
     );
-    addRow(
+    addSliderCell(
       1,
+      0,
       t(lang, 'sfx'),
       cfg.muted ? t(lang, 'muted') : `${Math.round(cfg.sfxVolume * 100)}%`,
       () => store.updateSettings({ muted: false, sfxVolume: Math.max(0, Math.round((cfg.sfxVolume - 0.15) * 100) / 100) }),
       () => store.updateSettings({ muted: false, sfxVolume: Math.min(1, Math.round((cfg.sfxVolume + 0.15) * 100) / 100) }),
     );
-    addRow(2, t(lang, 'audio'), cfg.muted ? t(lang, 'offMuted') : t(lang, 'on'), undefined, undefined, () =>
-      store.updateSettings({ muted: !cfg.muted }),
+
+    // Row 1: Audio mute | Screen shake
+    addToggleCell(
+      0,
+      1,
+      t(lang, 'audio'),
+      cfg.muted ? t(lang, 'offMuted') : t(lang, 'on'),
+      () => store.updateSettings({ muted: !cfg.muted }),
+      { fillHex: cfg.muted ? 0x6b353b : 0x3b6e4c },
     );
-    addRow(3, t(lang, 'shake'), cfg.screenShake ? t(lang, 'on') : t(lang, 'off'), undefined, undefined, () =>
-      store.updateSettings({ screenShake: !cfg.screenShake }),
+    addToggleCell(
+      1,
+      1,
+      t(lang, 'shake'),
+      cfg.screenShake ? t(lang, 'on') : t(lang, 'off'),
+      () => store.updateSettings({ screenShake: !cfg.screenShake }),
+      { fillHex: cfg.screenShake ? 0x456b58 : 0x423a42 },
     );
 
+    // Row 2: Sky mood | Weather
     const moods: SkyMood[] = ['sunset', 'day', 'night', 'auto'];
     const moodText =
       cfg.skyMood === 'day'
@@ -1847,17 +1905,15 @@ export class ModalController {
           : cfg.skyMood === 'auto'
             ? t(lang, 'moodAuto')
             : t(lang, 'moodSunset');
-    addRow(4, t(lang, 'time'), moodText, undefined, undefined, () => {
+    addToggleCell(0, 2, t(lang, 'time'), moodText, () => {
       const next = moods[(moods.indexOf(cfg.skyMood) + 1) % moods.length];
       store.updateSettings({ skyMood: next });
     });
-
-    addRow(5, t(lang, 'weather'), getWeatherLabel(cfg.weather, lang).toUpperCase(), undefined, undefined, () => {
+    addToggleCell(1, 2, t(lang, 'weather'), getWeatherLabel(cfg.weather, lang).toUpperCase(), () => {
       store.updateSettings({ weather: nextWeather(cfg.weather) });
     });
 
-    // Row 6: split side-by-side Touch Pad mode and Sanctuary Season toggle (summer/spring/autumn/winter/tet)
-    const row6Y = y + 3 + 6 * 14;
+    // Row 3: Touch pad | Sanctuary season
     const touchLabel =
       cfg.touchControls === 'on'
         ? t(lang, 'touchOn')
@@ -1865,7 +1921,6 @@ export class ModalController {
           ? t(lang, 'touchOff')
           : t(lang, 'touchAuto');
     const curSeason: SeasonId = isValidSeason(cfg.season) ? cfg.season : 'summer';
-    const seasonLabel = t(lang, SEASON_MAP[curSeason].i18nKey);
     const seasonFill: Record<SeasonId, number> = {
       summer: 0x3b6e4c,
       spring: 0x7a4460,
@@ -1880,8 +1935,28 @@ export class ModalController {
       winter: 0x9ed8ff,
       tet: 0xf5c242,
     };
+    addToggleCell(0, 3, t(lang, 'touchPad'), touchLabel, () => {
+      store.setTouchControls(nextTouchMode(cfg.touchControls));
+    });
+    addToggleCell(
+      1,
+      3,
+      t(lang, 'seasonLabel'),
+      t(lang, SEASON_MAP[curSeason].i18nKey),
+      () => store.setSeason(nextSeason(curSeason)),
+      {
+        fillHex: seasonFill[curSeason],
+        borderHex: seasonBorder[curSeason],
+        textColor: curSeason === 'tet' ? '#ffe88a' : '#fff5db',
+      },
+    );
+
+    // Row 4: Language (EN/VI) | GLSL Shader FX
+    addToggleCell(0, 4, t(lang, 'lang'), lang === 'vi' ? 'VI' : 'EN', () => {
+      store.updateSettings({ lang: lang === 'en' ? 'vi' : 'en' });
+    });
     root.add(
-      makePixelText(s, x + 22, row6Y, `${t(lang, 'touchPad')} / ${t(lang, 'seasonLabel')}`, {
+      makePixelText(s, colLabelX[1], rowY(4), 'GLSL FX', {
         font: 'pixel_sm_outline',
         size: 13,
         color: '#fff4dc',
@@ -1892,75 +1967,12 @@ export class ModalController {
     );
     root.add(
       makeWoodButton(s, {
-        x: x + 247,
-        y: row6Y,
-        w: 58,
-        h: 13,
-        label: touchLabel,
-        fontSize: 6,
-        fillHex: 0x456b58,
-        onClick: () => {
-          store.setTouchControls(nextTouchMode(cfg.touchControls));
-          this.onMutate?.();
-          this.render();
-        },
-      }),
-    );
-    root.add(
-      makeWoodButton(s, {
-        x: x + 311,
-        y: row6Y,
-        w: 62,
-        h: 13,
-        label: seasonLabel,
-        fontSize: 6,
-        fillHex: seasonFill[curSeason],
-        borderHex: seasonBorder[curSeason],
-        textColor: curSeason === 'tet' ? '#ffe88a' : '#fff5db',
-        onClick: () => {
-          store.setSeason(nextSeason(curSeason));
-          this.onMutate?.();
-          this.render();
-        },
-      }),
-    );
-
-    // Row 7: split side-by-side Language (EN/VI) and GLSL Shader toggle
-    const row7Y = y + 3 + 7 * 14;
-    root.add(
-      fitPixelText(
-        makePixelText(s, x + 22, row7Y, `${t(lang, 'lang')} / FX`, {
-          color: '#fff4dc',
-          originX: 0,
-          originY: 0.5,
-        }),
-        184,
-      ),
-    );
-    root.add(
-      makeWoodButton(s, {
-        x: x + 247,
-        y: row7Y,
-        w: 58,
-        h: 13,
-        label: lang === 'vi' ? 'VI' : 'EN',
-        fontSize: 6,
-        fillHex: 0x456b58,
-        onClick: () => {
-          store.updateSettings({ lang: lang === 'en' ? 'vi' : 'en' });
-          this.onMutate?.();
-          this.render();
-        },
-      }),
-    );
-    root.add(
-      makeWoodButton(s, {
-        x: x + 311,
-        y: row7Y,
-        w: 62,
-        h: 13,
+        x: colCtrlCx[1],
+        y: rowY(4),
+        w: 82,
+        h: 14,
         label: `GLSL: ${cfg.shadersEnabled ? 'ON' : 'OFF'}`,
-        fontSize: 5.5,
+        fontSize: 6,
         fillHex: cfg.shadersEnabled ? 0x524b82 : 0x423a42,
         onClick: () => {
           store.updateSettings({ shadersEnabled: !cfg.shadersEnabled });
@@ -1970,15 +1982,130 @@ export class ModalController {
       }),
     );
 
-    // Subtle divider between settings toggles and 10-card Story Replay / Save tools
+    // Hairline center column divider + horizontal section rules
     const divG = s.add.graphics();
-    divG.fillStyle(0x6e4a35, 0.7);
-    divG.fillRect(x + 6, y + 111, 392, 1);
+    divG.fillStyle(0x6e4a35, 0.45);
+    divG.fillRect(x + 202, y - 1, 1, 74);
+    divG.fillStyle(0x6e4a35, 0.72);
+    divG.fillRect(x + 6, y + 78, 392, 1);
+    divG.fillRect(x + 6, y + 116, 392, 1);
     root.add(divG);
 
+    // Row 5: Cozy Jukebox Track Selector (♫ MUSIC: [◀] Track Name • BPM [▶], flush [x+52..x+398]!)
+    const jy = y + 88;
+    const curTrackId: JukeboxTrackId = isValidJukeboxTrack(cfg.jukeboxTrack) ? cfg.jukeboxTrack : 'auto';
+    const curTrack = getJukeboxTrack(curTrackId);
+    const trackTitle = lang === 'vi' ? curTrack.nameVi : curTrack.name;
+    const trackDisplay = curTrack.bpm > 0 ? `${trackTitle} • ${curTrack.bpm} BPM` : trackTitle;
+    root.add(
+      makePixelText(s, x + 6, jy, `♫ ${t(lang, 'jukeboxLabel')}:`, {
+        font: 'pixel_sm_outline',
+        size: 13,
+        color: '#ffd57a',
+        originX: 0,
+        originY: 0.5,
+        letterSpacing: 0,
+      }),
+    );
+    root.add(
+      makeWoodButton(s, {
+        x: x + 63,
+        y: jy,
+        w: 22,
+        h: 14,
+        label: '◀',
+        fontSize: 6,
+        fillHex: 0x5c3a28,
+        hoverHex: 0x7d5034,
+        borderHex: 0xb57c49,
+        onClick: () => {
+          store.setJukeboxTrack(nextJukeboxTrack(curTrackId, -1));
+          this.onMutate?.();
+          this.render();
+        },
+      }),
+    );
+    const jbG = s.add.graphics();
+    jbG.fillStyle(0x18101c, 0.92);
+    jbG.fillRect(x + 78, jy - 7, 294, 14);
+    jbG.lineStyle(1, curTrackId === 'auto' ? 0x8c5f3c : 0xf5c242, 0.9);
+    jbG.strokeRect(x + 78.5, jy - 6.5, 293, 13);
+    root.add(jbG);
+    root.add(
+      makePixelText(s, x + 225, jy, trackDisplay, {
+        font: 'pixel_sm_outline',
+        size: 13,
+        color: curTrackId === 'auto' ? '#fff0cf' : '#ffe47a',
+        originX: 0.5,
+        originY: 0.5,
+        letterSpacing: 0,
+      }),
+    );
+    root.add(
+      makeWoodButton(s, {
+        x: x + 387,
+        y: jy,
+        w: 22,
+        h: 14,
+        label: '▶',
+        fontSize: 6,
+        fillHex: 0x5c3a28,
+        hoverHex: 0x7d5034,
+        borderHex: 0xb57c49,
+        onClick: () => {
+          store.setJukeboxTrack(nextJukeboxTrack(curTrackId, 1));
+          this.onMutate?.();
+          this.render();
+        },
+      }),
+    );
+
+    // Row 6: 5-Pill Ambient Foley Mixer (FOLEY: WAVES | FIRE | RAIN | CRICKET | WIND, flush [x+52..x+398]!)
+    const fy = y + 106;
+    const ambMix = sanitizeAmbientMix(cfg.ambientMix);
+    const ambKeyMap: Record<AmbientChannelId, 'ambWaves' | 'ambFire' | 'ambRain' | 'ambCrickets' | 'ambBreeze'> = {
+      waves: 'ambWaves',
+      campfire: 'ambFire',
+      rain: 'ambRain',
+      crickets: 'ambCrickets',
+      breeze: 'ambBreeze',
+    };
+    root.add(
+      makePixelText(s, x + 6, fy, `${t(lang, 'ambientLabel')}:`, {
+        font: 'pixel_sm_outline',
+        size: 13,
+        color: '#9ce8d6',
+        originX: 0,
+        originY: 0.5,
+        letterSpacing: 0,
+      }),
+    );
+    AMBIENT_CHANNELS.forEach((ch, idx) => {
+      const on = ambMix[ch];
+      root.add(
+        makeWoodButton(s, {
+          x: x + 85 + idx * 70,
+          y: fy,
+          w: 66,
+          h: 14,
+          label: t(lang, ambKeyMap[ch]),
+          fontSize: 6,
+          fillHex: on ? 0x346e52 : 0x3b2d34,
+          hoverHex: on ? 0x438a68 : 0x523f48,
+          borderHex: on ? 0xf5c242 : 0x7d5d4a,
+          textColor: on ? '#ffe88a' : '#d4c6b8',
+          onClick: () => {
+            store.toggleAmbientChannel(ch);
+            this.onMutate?.();
+            this.render();
+          },
+        }),
+      );
+    });
+
     // 10-Card Story Replay (2 clean grid-aligned rows of 5 across x+52..x+398, native 13px, letterSpacing: 0!)
-    const sy1 = y + 122;
-    const sy2 = y + 140;
+    const sy1 = y + 127;
+    const sy2 = y + 144;
     root.add(
       makePixelText(s, x + 6, Math.round((sy1 + sy2) / 2), `${t(lang, 'story')}:`, {
         font: 'pixel_sm_outline',
@@ -2022,7 +2149,7 @@ export class ModalController {
             x: sb.cx,
             y: row.ry,
             w: sb.w,
-            h: 15,
+            h: 14,
             label: sb.label,
             fontSize: 6,
             fillHex: sb.fill,
@@ -2037,7 +2164,7 @@ export class ModalController {
     }
 
     // Bottom Save / Data action strip (4 spacious buttons across x+6..x+398, native 13px, letterSpacing: 0)
-    const by = y + 162;
+    const by = y + 163;
     root.add(
       makeWoodButton(s, {
         x: x + 48,

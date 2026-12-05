@@ -217,6 +217,14 @@ const EN = {
   seasonAutumn: 'AUTUMN',
   seasonWinter: 'WINTER',
   seasonTet: 'TET ★',
+  // Cozy Jukebox & 5-channel Ambient Foley mixer
+  jukeboxLabel: 'MUSIC',
+  ambientLabel: 'FOLEY',
+  ambWaves: 'WAVES',
+  ambFire: 'FIRE',
+  ambRain: 'RAIN',
+  ambCrickets: 'CRICKET',
+  ambBreeze: 'WIND',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -438,6 +446,14 @@ const VI: Record<I18nKey, string> = {
   seasonAutumn: 'THU',
   seasonWinter: 'ĐÔNG',
   seasonTet: 'TẾT ★',
+  // Cozy Jukebox & 5-channel Ambient Foley mixer
+  jukeboxLabel: 'NHẠC',
+  ambientLabel: 'ÂM NỀN',
+  ambWaves: 'SÓNG',
+  ambFire: 'LỬA',
+  ambRain: 'MƯA',
+  ambCrickets: 'DẾ',
+  ambBreeze: 'GIÓ',
 };
 
 export function t(lang: Lang, key: I18nKey): string {

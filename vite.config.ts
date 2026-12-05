@@ -8,8 +8,15 @@ export default defineConfig({
     assetsInlineLimit: 0,
     rollupOptions: {
       output: {
-        manualChunks: {
-          phaser: ['phaser'],
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, '/');
+          if (normalized.includes('/node_modules/phaser/')) {
+            return 'phaser';
+          }
+          if (normalized.includes('/src/data/')) {
+            return 'game-data';
+          }
+          return undefined;
         },
       },
     },

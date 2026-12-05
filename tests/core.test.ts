@@ -28,6 +28,18 @@ import {
 } from '../src/data/story.ts';
 import { evaluateAchievements } from '../src/systems/achievements.ts';
 import { SEASON_MAP, SEASON_ORDER, isValidSeason, nextSeason, type SeasonId } from '../src/systems/seasons.ts';
+import {
+  AMBIENT_CHANNELS,
+  JUKEBOX_TRACKS,
+  countActiveAmbient,
+  defaultAmbientMix,
+  getJukeboxTrack,
+  isValidJukeboxTrack,
+  nextJukeboxTrack,
+  sanitizeAmbientMix,
+  type JukeboxTrackId,
+} from '../src/systems/jukebox.ts';
+import { ObjectPool } from '../src/systems/objectPool.ts';
 import { stepBoids, type Boid } from '../src/systems/boids.ts';
 import {
   BOSS_RUSH_ORDER,
@@ -2892,5 +2904,255 @@ describe('Sprint 17 Mega-Pack — 8 Biomes/40 Fish, 32 Hats (Tết Pack), 16 Wea
       }
     }
     expect(missing, 'missing EN/VI BMFont glyphs in Sprint 17 mega-pack').toEqual([]);
+  });
+});
+
+describe('Sprint 18 Grand Polish — Jukebox, 5-Channel Ambient Mixer & ObjectPool', () => {
+  const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+  it('validates JUKEBOX_TRACKS (9 entries), AMBIENT_CHANNELS (5), cycling, lookup, ambient coercion & 0 missing BMFont glyphs', () => {
+    expect(JUKEBOX_TRACKS).toHaveLength(9);
+    expect(JUKEBOX_TRACKS[0].id).toBe('auto');
+    expect(new Set(JUKEBOX_TRACKS.map((tr) => tr.id)).size).toBe(9);
+    expect(AMBIENT_CHANNELS).toEqual(['waves', 'campfire', 'rain', 'crickets', 'breeze']);
+    expect(AMBIENT_CHANNELS).toHaveLength(5);
+
+    for (const tr of JUKEBOX_TRACKS) {
+      expect(isValidJukeboxTrack(tr.id), `valid track ${tr.id}`).toBe(true);
+      expect(tr.name.trim().length, `${tr.id} name`).toBeGreaterThan(0);
+      expect(tr.nameVi.trim().length, `${tr.id} nameVi`).toBeGreaterThan(0);
+      expect(tr.bpm).toBeGreaterThanOrEqual(0);
+      expect(getJukeboxTrack(tr.id)).toBe(tr);
+    }
+    expect(isValidJukeboxTrack('dubstep')).toBe(false);
+    expect(isValidJukeboxTrack('')).toBe(false);
+    expect(isValidJukeboxTrack(null)).toBe(false);
+    expect(isValidJukeboxTrack(99)).toBe(false);
+    expect(getJukeboxTrack('nonexistent' as JukeboxTrackId)).toBe(JUKEBOX_TRACKS[0]);
+
+    // Forward (+1) full wrap cycle across all 9 tracks
+    let cur: JukeboxTrackId = 'auto';
+    const fwd: JukeboxTrackId[] = [];
+    for (let i = 0; i < JUKEBOX_TRACKS.length; i++) {
+      cur = nextJukeboxTrack(cur, 1);
+      fwd.push(cur);
+    }
+    expect(fwd).toEqual([
+      'garden',
+      'fishing',
+      'battle',
+      'boss',
+      'sakura',
+      'glacier',
+      'volcano',
+      'tet',
+      'auto',
+    ]);
+
+    // Backward (-1) full wrap cycle across all 9 tracks
+    cur = 'auto';
+    const bwd: JukeboxTrackId[] = [];
+    for (let i = 0; i < JUKEBOX_TRACKS.length; i++) {
+      cur = nextJukeboxTrack(cur, -1);
+      bwd.push(cur);
+    }
+    expect(bwd).toEqual([
+      'tet',
+      'volcano',
+      'glacier',
+      'sakura',
+      'boss',
+      'battle',
+      'fishing',
+      'garden',
+      'auto',
+    ]);
+    expect(nextJukeboxTrack('unknown' as JukeboxTrackId, 1)).toBe('auto');
+
+    // Default ambient mix & countActiveAmbient
+    const def = defaultAmbientMix();
+    expect(def).toEqual({
+      waves: false,
+      campfire: false,
+      rain: false,
+      crickets: false,
+      breeze: false,
+    });
+    expect(countActiveAmbient(def)).toBe(0);
+    // Returns distinct object instances
+    def.waves = true;
+    expect(defaultAmbientMix().waves).toBe(false);
+
+    // sanitizeAmbientMix handles null, primitives, arrays, partial & truthy non-booleans strictly
+    expect(sanitizeAmbientMix(null)).toEqual(defaultAmbientMix());
+    expect(sanitizeAmbientMix(undefined)).toEqual(defaultAmbientMix());
+    expect(sanitizeAmbientMix('rain')).toEqual(defaultAmbientMix());
+    expect(sanitizeAmbientMix(['waves', 'rain'])).toEqual(defaultAmbientMix());
+    const coerced = sanitizeAmbientMix({
+      waves: true,
+      campfire: 1, // strict === true => false
+      rain: 'true', // strict === true => false
+      crickets: true,
+      extraNoise: true,
+    });
+    expect(coerced).toEqual({
+      waves: true,
+      campfire: false,
+      rain: false,
+      crickets: true,
+      breeze: false,
+    });
+    expect(countActiveAmbient(coerced)).toBe(2);
+
+    // Verify 0 missing EN/VI BMFont glyphs across all 3 XMLs for Jukebox tracks + i18n music/ambient strings
+    const fontFiles = ['pixel_sm_outline.xml', 'pixel_sm_plain.xml', 'pixel_lg_outline.xml'] as const;
+    const fontSets = fontFiles.map((fileName) => {
+      const xml = readFileSync(join(rootDir, 'public', 'assets', 'fonts', fileName), 'utf8');
+      const ids = new Set<number>();
+      for (const m of xml.matchAll(/<char\s+id="(\d+)"/g)) ids.add(Number(m[1]));
+      return { fileName, ids };
+    });
+
+    const texts: string[] = [];
+    for (const tr of JUKEBOX_TRACKS) texts.push(tr.name, tr.nameVi);
+    const missing: string[] = [];
+    for (const str of texts) {
+      for (const ch of str.normalize('NFC')) {
+        const cp = ch.codePointAt(0)!;
+        if (cp === 10 || cp === 13 || cp === 9 || cp > 0xffff) continue;
+        for (const font of fontSets) {
+          if (!font.ids.has(cp)) {
+            missing.push(`${font.fileName}:${ch}(U+${cp.toString(16).toUpperCase().padStart(4, '0')})`);
+          }
+        }
+      }
+    }
+    expect(missing, 'missing EN/VI BMFont glyphs in JUKEBOX_TRACKS').toEqual([]);
+  });
+
+  it('exercises ObjectPool acquire, release, double-release guard, prewarm, maxIdle cap, releaseAll, getStats & clear', () => {
+    let seq = 0;
+    const resets: number[] = [];
+    const pool = new ObjectPool<{ id: number; dirty: boolean }>(
+      () => ({ id: ++seq, dirty: false }),
+      (item) => {
+        item.dirty = false;
+        resets.push(item.id);
+      },
+      3, // maxIdle = 3
+    );
+
+    // prewarm bounded by maxIdle (asking for 5 creates only 3)
+    pool.prewarm(5);
+    expect(pool.getStats()).toEqual({
+      active: 0,
+      idle: 3,
+      peakActive: 0,
+      created: 3,
+      reused: 0,
+    });
+    pool.prewarm(-2);
+    pool.prewarm(Number.NaN);
+    expect(pool.getStats().idle).toBe(3);
+
+    // acquire reuses all 3 prewarmed items, then creates a 4th & 5th
+    const a = pool.acquire();
+    const b = pool.acquire();
+    const c = pool.acquire();
+    const d = pool.acquire();
+    const e = pool.acquire();
+    a.dirty = true;
+    b.dirty = true;
+    expect(pool.getStats()).toEqual({
+      active: 5,
+      idle: 0,
+      peakActive: 5,
+      created: 5,
+      reused: 3,
+    });
+
+    // release runs reset & O(1) double-release guard ignores duplicate release
+    const resetsBefore = resets.length;
+    pool.release(a);
+    expect(a.dirty).toBe(false);
+    expect(resets.length).toBe(resetsBefore + 1);
+    expect(pool.getStats().active).toBe(4);
+    expect(pool.getStats().idle).toBe(1);
+
+    pool.release(a); // duplicate! must be a complete no-op
+    expect(resets.length).toBe(resetsBefore + 1);
+    expect(pool.getStats().active).toBe(4);
+    expect(pool.getStats().idle).toBe(1);
+
+    // releaseAll drains passed array and respects maxIdle = 3 cap (evicts overflow items)
+    const activeBatch = [b, c, d, e];
+    pool.releaseAll(activeBatch);
+    expect(activeBatch).toHaveLength(0);
+    expect(pool.getStats()).toEqual({
+      active: 0,
+      idle: 3,
+      peakActive: 5,
+      created: 5,
+      reused: 3,
+    });
+
+    // clear drops idle references & resets all counters
+    pool.clear();
+    expect(pool.getStats()).toEqual({
+      active: 0,
+      idle: 0,
+      peakActive: 0,
+      created: 0,
+      reused: 0,
+    });
+    const fresh = pool.acquire();
+    expect(fresh.id).toBe(6);
+    expect(pool.getStats()).toEqual({
+      active: 1,
+      idle: 0,
+      peakActive: 1,
+      created: 1,
+      reused: 0,
+    });
+  });
+
+  it('migrates legacy & dirty settings.jukeboxTrack and settings.ambientMix safely on deserializeState', () => {
+    const legacy = deserializeState(JSON.stringify({ coins: 50, settings: { muted: false } }));
+    expect(legacy.settings.jukeboxTrack).toBe('auto');
+    expect(legacy.settings.ambientMix).toEqual(defaultAmbientMix());
+
+    const invalid = deserializeState(
+      JSON.stringify({
+        settings: {
+          jukeboxTrack: 'heavy_metal',
+          ambientMix: { waves: 'yes', campfire: true, rain: 1, crickets: null, breeze: true, alien: true },
+        },
+      }),
+    );
+    expect(invalid.settings.jukeboxTrack).toBe('auto');
+    expect(invalid.settings.ambientMix).toEqual({
+      waves: false,
+      campfire: true,
+      rain: false,
+      crickets: false,
+      breeze: true,
+    });
+
+    const validTet = deserializeState(
+      JSON.stringify({
+        settings: {
+          jukeboxTrack: 'tet',
+          ambientMix: { waves: true, campfire: false, rain: true, crickets: false, breeze: false },
+        },
+      }),
+    );
+    expect(validTet.settings.jukeboxTrack).toBe('tet');
+    expect(validTet.settings.ambientMix).toEqual({
+      waves: true,
+      campfire: false,
+      rain: true,
+      crickets: false,
+      breeze: false,
+    });
   });
 });

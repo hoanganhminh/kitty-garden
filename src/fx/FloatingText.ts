@@ -1,6 +1,24 @@
 import Phaser from 'phaser';
 import { makePixelText, sanitizePixelText } from '../ui/PixelUi.ts';
 
+/** Maximum simultaneous floating text popups per Phaser scene to prevent GC/WebGL bloat on huge AoE bursts. */
+export const MAX_ACTIVE_FLOATING = 28;
+
+type FloatingTextNode = Phaser.GameObjects.BitmapText | Phaser.GameObjects.Text;
+const activeFloatingByScene = new WeakMap<Phaser.Scene, FloatingTextNode[]>();
+
+function getSceneFloatingBucket(scene: Phaser.Scene): FloatingTextNode[] {
+  let list = activeFloatingByScene.get(scene);
+  if (!list) {
+    list = [];
+    activeFloatingByScene.set(scene, list);
+    scene.events?.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      activeFloatingByScene.delete(scene);
+    });
+  }
+  return list;
+}
+
 export function spawnFloatingText(
   scene: Phaser.Scene,
   x: number,
@@ -11,11 +29,24 @@ export function spawnFloatingText(
   risePx = 22,
   durationMs = 760,
 ): void {
+  const bucket = getSceneFloatingBucket(scene);
+  // Prune any already-destroyed popups and recycle the oldest when at cap
+  for (let i = bucket.length - 1; i >= 0; i--) {
+    if (!bucket[i].active) bucket.splice(i, 1);
+  }
+  while (bucket.length >= MAX_ACTIVE_FLOATING) {
+    const oldest = bucket.shift();
+    if (oldest) {
+      scene.tweens.killTweensOf(oldest);
+      if (oldest.active) oldest.destroy();
+    }
+  }
+
   const rx = Math.round(x);
   const ry = Math.round(y);
   const clean = sanitizePixelText(label);
 
-  let txt: Phaser.GameObjects.BitmapText | Phaser.GameObjects.Text;
+  let txt: FloatingTextNode;
   if (scene.cache.bitmapFont.exists('pixel_sm_outline')) {
     const useLarge = fontSize >= 11 && scene.cache.bitmapFont.exists('pixel_lg_outline');
     txt = makePixelText(scene, rx, ry, clean, {
@@ -42,13 +73,23 @@ export function spawnFloatingText(
       .setDepth(500);
   }
 
+  bucket.push(txt);
+  const detach = () => {
+    const idx = bucket.indexOf(txt);
+    if (idx >= 0) bucket.splice(idx, 1);
+  };
+  txt.once(Phaser.GameObjects.Events.DESTROY, detach);
+
   scene.tweens.add({
     targets: txt,
     y: Math.round(y - risePx),
     alpha: { from: 1, to: 0 },
     duration: durationMs,
     ease: 'Cubic.Out',
-    onComplete: () => txt.destroy(),
+    onComplete: () => {
+      detach();
+      if (txt.active) txt.destroy();
+    },
   });
 }
 

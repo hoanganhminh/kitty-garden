@@ -3,6 +3,13 @@ import type { CatBreedId } from '../data/cats.ts';
 import type { BaitId, FishingSpotId, RodId } from '../data/fish.ts';
 import type { SizeCrown } from './fishingSim.ts';
 import type { ActiveBentoBuff } from './grillSim.ts';
+import {
+  AMBIENT_CHANNELS,
+  isValidJukeboxTrack,
+  sanitizeAmbientMix,
+  type AmbientChannelId,
+  type JukeboxTrackId,
+} from './jukebox.ts';
 import { isValidSeason, type SeasonId } from './seasons.ts';
 import type { TouchMode } from './touchInput.ts';
 import { sound } from '../audio/SoundEngine.ts';
@@ -299,9 +306,34 @@ class GameStore {
   }
 
   updateSettings(patch: Partial<SettingsState>): void {
-    this.state.settings = { ...this.state.settings, ...patch };
-    sound.syncSettings(this.state.settings);
+    const next: SettingsState = { ...this.state.settings, ...patch };
+    if (patch.jukeboxTrack !== undefined && !isValidJukeboxTrack(patch.jukeboxTrack)) {
+      next.jukeboxTrack = this.state.settings.jukeboxTrack;
+    }
+    if (patch.ambientMix !== undefined) {
+      next.ambientMix = sanitizeAmbientMix(patch.ambientMix);
+    }
+    this.state.settings = next;
+    sound.applySettings(this.state.settings);
     this.emit(true);
+  }
+
+  setJukeboxTrack(id: JukeboxTrackId): void {
+    if (!isValidJukeboxTrack(id)) return;
+    this.state.settings.jukeboxTrack = id;
+    sound.applySettings(this.state.settings);
+    this.emit(true);
+  }
+
+  toggleAmbientChannel(ch: AmbientChannelId): boolean {
+    if (!AMBIENT_CHANNELS.includes(ch)) return false;
+    const mix = sanitizeAmbientMix(this.state.settings.ambientMix);
+    const next = !mix[ch];
+    mix[ch] = next;
+    this.state.settings.ambientMix = mix;
+    sound.applySettings(this.state.settings);
+    this.emit(true);
+    return next;
   }
 
   setTouchControls(mode: TouchMode): void {
