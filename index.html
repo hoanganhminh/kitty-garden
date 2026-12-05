@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%232c1d24'/%3E%3Cpath d='M3 4l2 3h6l2-3v7a3 3 0 01-3 3H6a3 3 0 01-3-3z' fill='%23f8a64d' stroke='%231c1420'/%3E%3Ccircle cx='6' cy='9' r='1' fill='%231c1420'/%3E%3Ccircle cx='10' cy='9' r='1' fill='%231c1420'/%3E%3C/svg%3E" />
     <title>Kitty Garden: Whiskers &amp; Waves</title>
     <style>
@@ -12,14 +12,17 @@
         padding: 0;
         user-select: none;
         -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
       }
       html,
       body {
         width: 100%;
         height: 100%;
         overflow: hidden;
-        background: #14111b;
+        overscroll-behavior: none;
+        background: #140e18;
         display: flex;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
         font-family: 'Courier New', monospace;
@@ -27,20 +30,52 @@
       #game-container {
         width: 100%;
         height: 100%;
+        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+        background: #140e18;
         display: flex;
         align-items: center;
         justify-content: center;
+        touch-action: none;
       }
       #game-container canvas {
+        display: block;
+        margin: 0 !important;
         image-rendering: pixelated;
         image-rendering: crisp-edges;
         touch-action: none;
+        -webkit-tap-highlight-color: transparent;
         box-shadow: 0 18px 60px rgba(0, 0, 0, 0.72), 0 0 0 2px #2c2137;
+      }
+      .portrait-tip {
+        display: none;
+        pointer-events: none;
+      }
+      @media (max-width: 600px) and (orientation: portrait) {
+        .portrait-tip {
+          display: block;
+          position: fixed;
+          left: 0;
+          right: 0;
+          bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+          text-align: center;
+          font-family: 'Courier New', monospace;
+          font-size: 11px;
+          font-weight: bold;
+          letter-spacing: 0.4px;
+          color: #f5dfb0;
+          text-shadow: 0 1px 0 #1c1420;
+          opacity: 0.86;
+          padding: 4px 12px;
+        }
+        .portrait-tip span {
+          color: #ffd54a;
+        }
       }
     </style>
   </head>
   <body>
     <div id="game-container"></div>
+    <div class="portrait-tip" aria-hidden="true"><span>★</span> KITTY GARDEN &bull; Rotate phone for larger view</div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

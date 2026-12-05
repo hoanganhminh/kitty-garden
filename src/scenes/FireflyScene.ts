@@ -21,6 +21,7 @@ import {
   type FireflyTarget,
 } from '../systems/fireflySim.ts';
 import { store } from '../systems/store.ts';
+import { detectCoarsePointer, shouldShowTouchControls, type TouchMode } from '../systems/touchInput.ts';
 import {
   bindAchievementToast,
   createCatRig,
@@ -32,6 +33,7 @@ import {
   sanitizePixelText,
   type CatAvatarRig,
 } from '../ui/PixelUi.ts';
+import { TouchControls } from '../ui/TouchControls.ts';
 
 interface NetSwingFx {
   x: number;
@@ -122,6 +124,9 @@ export class FireflyScene extends Phaser.Scene {
   private bgMotes: BgMote[] = [];
   private swings: NetSwingFx[] = [];
   private fgBlades: { x: number; h: number; lean: number; phase: number; dark: boolean }[] = [];
+  private touchControls!: TouchControls;
+  private isTouchDevice = false;
+  private lastInputWasKeyboard = false;
 
   constructor() {
     super('FireflyScene');
@@ -152,11 +157,34 @@ export class FireflyScene extends Phaser.Scene {
     this.netX = 240;
     this.netY = 128;
     this.pointerActive = false;
+    this.isTouchDevice = detectCoarsePointer();
+    this.lastInputWasKeyboard = false;
 
     this.seedInitialTargets();
     this.buildBackdrop();
     this.buildPlayerCat();
     this.buildHud(lang);
+
+    this.touchControls = new TouchControls(this, {
+      x: 34,
+      y: 214,
+      radius: 16,
+      depth: 90,
+      actionLabel: t(lang, 'catchAction'),
+      actionX: 444,
+      actionY: 214,
+      actionFill: 0x3b6944,
+      onAction: () => {
+        if (this.sim.finished || this.resultsShown) return;
+        this.attemptCatch(this.netX, this.netY);
+      },
+    });
+    this.touchControls.container.setScrollFactor(0);
+    this.syncTouchControlsVisibility();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.touchControls?.destroy();
+    });
+
     this.setupInput();
 
     // Subtle twilight WebGL grading + vignette (gracefully no-ops in Canvas mode)
@@ -174,6 +202,11 @@ export class FireflyScene extends Phaser.Scene {
     (window as unknown as { __kittyDebug?: unknown }).__kittyDebug = {
       go: (sceneKey: string, payload?: object) => this.scene.start(sceneKey, payload),
       finishDemo: () => this.finishDemo(),
+      setTouchMode: (mode: TouchMode) => {
+        store.state.settings.touchControls = mode;
+        if (mode === 'on') this.lastInputWasKeyboard = false;
+        this.syncTouchControlsVisibility();
+      },
     };
 
     // Draw initial crisp frame immediately so first render / screenshots glow cleanly
@@ -483,12 +516,35 @@ export class FireflyScene extends Phaser.Scene {
       .setAlpha(0.92);
   }
 
+  private notePointerType(ptr: Phaser.Input.Pointer): void {
+    const evt = ptr.event as PointerEvent | undefined;
+    if (evt?.pointerType === 'touch' || ptr.wasTouch) {
+      this.isTouchDevice = true;
+      this.lastInputWasKeyboard = false;
+    }
+  }
+
+  private syncTouchControlsVisibility(): void {
+    if (!this.touchControls) return;
+    const visible =
+      !this.sim.finished &&
+      !this.resultsShown &&
+      shouldShowTouchControls(
+        store.state.settings.touchControls,
+        this.isTouchDevice,
+        this.lastInputWasKeyboard,
+      );
+    this.touchControls.setVisible(visible);
+  }
+
   private setupInput(): void {
     this.cursors = this.input.keyboard!.createCursorKeys();
     this.keys = this.input.keyboard!.addKeys('A,D,W,S,SPACE,ESC') as FireflyScene['keys'];
 
     this.input.on('pointermove', (ptr: Phaser.Input.Pointer) => {
+      this.notePointerType(ptr);
       if (this.sim.finished || this.resultsShown) return;
+      if (this.touchControls.isPointerCaptured(ptr.id)) return;
       this.pointerActive = true;
       this.netX = Phaser.Math.Clamp(ptr.x, 22, GAME_W - 22);
       this.netY = Phaser.Math.Clamp(ptr.y, 34, GAME_H - 20);
@@ -498,7 +554,9 @@ export class FireflyScene extends Phaser.Scene {
     this.input.on(
       'pointerdown',
       (ptr: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[]) => {
+        this.notePointerType(ptr);
         if (this.sim.finished || this.resultsShown) return;
+        if (this.touchControls.isPointerCaptured(ptr.id)) return;
         if (currentlyOver.length > 0 || ptr.y < 29) return;
         this.pointerActive = true;
         this.netX = Phaser.Math.Clamp(ptr.x, 22, GAME_W - 22);
@@ -509,6 +567,7 @@ export class FireflyScene extends Phaser.Scene {
     );
 
     this.keys.SPACE.on('down', () => {
+      this.lastInputWasKeyboard = true;
       if (this.sim.finished || this.resultsShown) return;
       this.attemptCatch(this.netX, this.netY);
     });
@@ -636,6 +695,7 @@ export class FireflyScene extends Phaser.Scene {
       this.refreshHud();
     }
 
+    this.syncTouchControlsVisibility();
     this.updateCatRig(dt);
     this.stepSwings(dt);
     this.renderSceneFx(timeSec);
@@ -648,12 +708,31 @@ export class FireflyScene extends Phaser.Scene {
     const moveY =
       (this.cursors.down.isDown || this.keys.S.isDown ? 1 : 0) -
       (this.cursors.up.isDown || this.keys.W.isDown ? 1 : 0);
+    const joy = this.touchControls.isVisible()
+      ? this.touchControls.getVector()
+      : { dx: 0, dy: 0, magnitude: 0, active: false };
 
+    const netSpeed = 215;
     if (moveX !== 0 || moveY !== 0) {
+      this.lastInputWasKeyboard = true;
       this.pointerActive = false;
-      const netSpeed = 215;
       this.netX = Phaser.Math.Clamp(this.netX + moveX * netSpeed * dt, FIREFLY_MIN_X - 8, FIREFLY_MAX_X + 8);
       this.netY = Phaser.Math.Clamp(this.netY + moveY * netSpeed * dt, FIREFLY_MIN_Y - 8, FIREFLY_MAX_Y + 8);
+      this.catTargetX = Phaser.Math.Clamp(this.netX, 54, GAME_W - 54);
+    } else if (joy.active) {
+      this.pointerActive = false;
+      const jLen = Math.hypot(joy.dx, joy.dy);
+      const scale = jLen > 1 ? 1 / jLen : 1;
+      this.netX = Phaser.Math.Clamp(
+        this.netX + joy.dx * scale * netSpeed * dt,
+        FIREFLY_MIN_X - 8,
+        FIREFLY_MAX_X + 8,
+      );
+      this.netY = Phaser.Math.Clamp(
+        this.netY + joy.dy * scale * netSpeed * dt,
+        FIREFLY_MIN_Y - 8,
+        FIREFLY_MAX_Y + 8,
+      );
       this.catTargetX = Phaser.Math.Clamp(this.netX, 54, GAME_W - 54);
     } else if (!this.pointerActive) {
       this.catTargetX = Phaser.Math.Clamp(this.netX, 54, GAME_W - 54);
@@ -880,9 +959,11 @@ export class FireflyScene extends Phaser.Scene {
     tgt: FireflyTarget,
     alpha: number,
   ): void {
-    // Soft warm amber shimmer so autumn leaves pop against dark twilight trees
-    g.fillStyle(0xffa73b, 0.18 * alpha);
-    g.fillRect(px - 6, py - 6, 12, 12);
+    // Soft circular warm amber glow so autumn leaves pop cleanly without boxy halos
+    g.fillStyle(0xffa73b, 0.12 * alpha);
+    g.fillCircle(px, py, 8);
+    g.fillStyle(0xffcf5e, 0.2 * alpha);
+    g.fillCircle(px, py, 5);
 
     const tilt = Math.sin(tgt.phase);
     // Crisp dark outline
@@ -922,10 +1003,11 @@ export class FireflyScene extends Phaser.Scene {
     alpha: number,
   ): void {
     const warn = 0.55 + 0.45 * Math.sin(timeSec * 6.5 + tgt.phase);
-    // Faint crimson danger telegraph ring
-    g.fillStyle(0xff3d5a, 0.18 * warn * alpha);
-    g.fillRect(px - 7, py - 6, 14, 12);
-    g.fillRect(px - 6, py - 7, 12, 14);
+    // Soft circular crimson danger telegraph halo (zero square borders!)
+    g.fillStyle(0xff3d5a, 0.14 * warn * alpha);
+    g.fillCircle(px, py, 9);
+    g.fillStyle(0xff526a, 0.22 * warn * alpha);
+    g.fillCircle(px, py, 6);
 
     // Dark spiky outline + radial thorns
     g.fillStyle(0x140b18, alpha);

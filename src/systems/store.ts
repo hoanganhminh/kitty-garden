@@ -3,6 +3,7 @@ import type { CatBreedId } from '../data/cats.ts';
 import type { BaitId, FishingSpotId, RodId } from '../data/fish.ts';
 import type { SizeCrown } from './fishingSim.ts';
 import type { ActiveBentoBuff } from './grillSim.ts';
+import type { TouchMode } from './touchInput.ts';
 import { sound } from '../audio/SoundEngine.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
 import { evaluateAchievements } from './achievements.ts';
@@ -270,6 +271,17 @@ class GameStore {
     this.state.settings = { ...this.state.settings, ...patch };
     sound.syncSettings(this.state.settings);
     this.emit(true);
+  }
+
+  setTouchControls(mode: TouchMode): void {
+    this.updateSettings({ touchControls: mode });
+    try {
+      if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('kitty:touch-mode', { detail: mode }));
+      }
+    } catch {
+      // Safe no-op in headless/Node contexts
+    }
   }
 
   buyOrToggleDecor(decorId: string, cost: number, defaultX: number, defaultY: number) {

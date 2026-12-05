@@ -2,8 +2,8 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.10.0",
-  "currentSprint": 11,
+  "version": "0.11.0",
+  "currentSprint": 12,
   "totalSprintsPlanned": 18,
   "autoEvolveThreshold": 25,
   "goals": [
@@ -148,7 +148,7 @@
       "id": "GOAL-11",
       "sprint": 11,
       "name": "Mobile-First Touch UI (Virtual Joystick, Responsive Portrait/Landscape Scaling, Pinch Zoom, Larger Hitboxes)",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "Safe-area-aware responsive HUD layout supporting desktop 16:9, mobile landscape, mobile portrait & Discord Activities without stretching pixel art",
         "Translucent cozy virtual thumb joystick / D-pad for touch devices (plus Settings toggle override)",

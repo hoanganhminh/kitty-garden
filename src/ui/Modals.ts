@@ -12,6 +12,7 @@ import { countClaimableQuests, getQuestProgress, type QuestMetric } from '../sys
 import { getCatCombatStats, totalBagFishCount, xpNeededForLevel, type SkyMood } from '../systems/gameState.ts';
 import { serializeState } from '../systems/saveSystem.ts';
 import { store } from '../systems/store.ts';
+import { nextTouchMode } from '../systems/touchInput.ts';
 import { getWeatherLabel, nextWeather } from '../systems/weather.ts';
 import {
   createCatRig,
@@ -410,20 +411,20 @@ export class ModalController {
       );
     }
 
-    // Right slot sub-tabs
+    // Right slot sub-tabs (generous +6px width on HATS & ARMOR so right 'R' has crisp breathing room!)
     const rx = x + 122;
-    const slotTabs: { id: 'hat' | 'weapon' | 'trail'; label: string }[] = [
-      { id: 'hat', label: t(lang, 'hatsArmor') },
-      { id: 'weapon', label: t(lang, 'weapons') },
-      { id: 'trail', label: t(lang, 'auraTrails') },
+    const slotTabs: { id: 'hat' | 'weapon' | 'trail'; label: string; cx: number; w: number }[] = [
+      { id: 'hat', label: t(lang, 'hatsArmor'), cx: rx + 39, w: 77 },
+      { id: 'weapon', label: t(lang, 'weapons'), cx: rx + 111, w: 62 },
+      { id: 'trail', label: t(lang, 'auraTrails'), cx: rx + 182, w: 74 },
     ];
-    slotTabs.forEach((st, i) => {
+    slotTabs.forEach((st) => {
       const act = this.wardrobeTab === st.id;
       root.add(
         makeWoodButton(s, {
-          x: rx + 36 + i * 74,
+          x: st.cx,
           y: y + 10,
-          w: 71,
+          w: st.w,
           h: 17,
           label: st.label,
           fontSize: 5,
@@ -1318,7 +1319,7 @@ export class ModalController {
     const lang = cfg.lang;
 
     const addRow = (rowIdx: number, label: string, valueText: string, onMinus?: () => void, onPlus?: () => void, onToggle?: () => void) => {
-      const ry = y + 11 + rowIdx * 20;
+      const ry = y + 10 + rowIdx * 18;
       root.add(
         fitPixelText(
           makePixelText(s, x + 22, ry, label, {
@@ -1327,7 +1328,6 @@ export class ModalController {
             originY: 0.5,
           }),
           184,
-          9,
         ),
       );
       if (onToggle) {
@@ -1336,7 +1336,7 @@ export class ModalController {
             x: x + 280,
             y: ry,
             w: 122,
-            h: 17,
+            h: 15,
             label: valueText,
             fontSize: 6,
             fillHex: 0x456b58,
@@ -1353,7 +1353,7 @@ export class ModalController {
             x: x + 234,
             y: ry,
             w: 24,
-            h: 16,
+            h: 15,
             label: '-',
             fontSize: 8,
             onClick: () => {
@@ -1370,7 +1370,6 @@ export class ModalController {
               originY: 0.5,
             }),
             62,
-            9,
           ),
         );
         root.add(
@@ -1378,7 +1377,7 @@ export class ModalController {
             x: x + 326,
             y: ry,
             w: 24,
-            h: 16,
+            h: 15,
             label: '+',
             fontSize: 8,
             onClick: () => {
@@ -1429,25 +1428,34 @@ export class ModalController {
       store.updateSettings({ weather: nextWeather(cfg.weather) });
     });
 
-    // Row 6: split side-by-side Language (EN/VI) and GLSL Shader toggle
-    const row6Y = y + 11 + 6 * 20;
+    const touchLabel =
+      cfg.touchControls === 'on'
+        ? t(lang, 'touchOn')
+        : cfg.touchControls === 'off'
+          ? t(lang, 'touchOff')
+          : t(lang, 'touchAuto');
+    addRow(6, t(lang, 'touchPad'), touchLabel, undefined, undefined, () => {
+      store.setTouchControls(nextTouchMode(cfg.touchControls));
+    });
+
+    // Row 7: split side-by-side Language (EN/VI) and GLSL Shader toggle
+    const row7Y = y + 10 + 7 * 18;
     root.add(
       fitPixelText(
-        makePixelText(s, x + 22, row6Y, `${t(lang, 'lang')} / FX`, {
+        makePixelText(s, x + 22, row7Y, `${t(lang, 'lang')} / FX`, {
           color: '#fff4dc',
           originX: 0,
           originY: 0.5,
         }),
         184,
-        9,
       ),
     );
     root.add(
       makeWoodButton(s, {
         x: x + 247,
-        y: row6Y,
+        y: row7Y,
         w: 58,
-        h: 17,
+        h: 15,
         label: lang === 'vi' ? 'VI' : 'EN',
         fontSize: 6,
         fillHex: 0x456b58,
@@ -1461,9 +1469,9 @@ export class ModalController {
     root.add(
       makeWoodButton(s, {
         x: x + 311,
-        y: row6Y,
+        y: row7Y,
         w: 62,
-        h: 17,
+        h: 15,
         label: `GLSL: ${cfg.shadersEnabled ? 'ON' : 'OFF'}`,
         fontSize: 5.5,
         fillHex: cfg.shadersEnabled ? 0x524b82 : 0x423a42,
@@ -1476,7 +1484,7 @@ export class ModalController {
     );
 
     // Bottom action strip (6 evenly fitted buttons across 404px usable width: Prologue, Ending, Save, Export, Import, Reset)
-    const by = y + 158;
+    const by = y + 161;
     root.add(
       makeWoodButton(s, {
         x: x + 30,

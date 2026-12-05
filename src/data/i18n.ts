@@ -145,6 +145,13 @@ const EN = {
   bentoActive: 'BENTO BUFF',
   practiceSardine: 'Practice Sardine (Free)',
   cookAnother: 'COOK ANOTHER',
+  // Mobile touch controls
+  touchPad: 'TOUCH PAD',
+  touchAuto: 'AUTO',
+  touchOn: 'ON',
+  touchOff: 'OFF',
+  petAction: 'PET ♥',
+  catchAction: 'NET ★',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -294,6 +301,13 @@ const VI: Record<I18nKey, string> = {
   bentoActive: 'BUFF BENTO',
   practiceSardine: 'Cá Mòi Tập Nướng (Miễn phí)',
   cookAnother: 'NƯỚNG TIẾP',
+  // Mobile touch controls
+  touchPad: 'CẢM ỨNG',
+  touchAuto: 'TỰ ĐỘNG',
+  touchOn: 'BẬT',
+  touchOff: 'TẮT',
+  petAction: 'NỰNG ♥',
+  catchAction: 'VỢT ★',
 };
 
 export function t(lang: Lang, key: I18nKey): string {

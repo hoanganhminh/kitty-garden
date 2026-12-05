@@ -1,20 +1,14 @@
-# Current Sprint — Sprint 11 (In Progress • `GOAL-11`)
+# Current Sprint — Sprint 12 (In Progress • `GOAL-12`)
 
-> **Completed Prior Sprint**: **Sprint 10 (`v0.10.0`, `GOAL-10`) COMPLETE** — `43/43` Vitest tests (0 missing EN/VI glyphs), `19/19` Playwright screenshots, **`9.8 / 10` visual audit** (`10_photo_mode` & `09_grill`: `10.0/10`!), pushed to `origin main`.
+> **Completed Prior Sprint**: **Sprint 11 (`v0.11.0`, `GOAL-11`) COMPLETE** — `48/48` Vitest tests, `21/21` Playwright screenshots (incl. mobile `844×390` & `390×844` exact 50/50 centering!), **`9.8 / 10` visual audit**, pushed to `origin main`.
 
-- **Sprint Goal**: Make **Kitty Garden** feel native and effortless on phones, tablets & Discord Activities via a **Mobile-First Touch UI**: translucent virtual thumb joystick, two-finger pinch-to-zoom + single-finger damped pan (yielding cleanly to decor drag & cat pet taps), safe-area viewport handling, enlarged touch hitboxes (`>= 44` CSS-px equiv), and automated mobile portrait (`390×844`) & landscape (`844×390`) Playwright visual verification!
-- **Version Target**: `v0.11.0` (Visual Taste Bar: **`>= 9.6 / 10`**)
-- **Goal Reference**: `GOAL-11` in [GOALS.json](./GOALS.json)
+- **Sprint Goal**: Replace tint-only reused backgrounds across Chapters 2–5 with **100% bespoke, hand-pixelled 4-layer seamless `mod 480` parallax worlds** (*Mossy Aqueduct*, *Sunset Harbor*, *Sakura Bridge*, *Golden Belfry*), process & wire **3 brand-new custom 16-bit AI Story Cards** (Ch.2, Ch.3, Ch.4) into `StoryScene` & Settings Story Journal, and add witty bilingual `EN`/`VI` pre-boss portrait banter for every single chapter boss!
+- **Version Target**: `v0.12.0` (Visual Taste Bar: **`>= 9.7 / 10`**)
+- **Goal Reference**: `GOAL-12` in [GOALS.json](./GOALS.json)
 
 ## Target Stories & Owners
-
-| Story | Priority | Summary | Primary Owners |
-| :--- | :---: | :--- | :--- |
-| `KG-110` | `P0` | **Safe-Area Responsive Viewport & Touch-Mode Detection (`touchLayout.ts`)** | `dev-agent` |
-| `KG-111` | `P0` | **Translucent Cozy Virtual Thumb Joystick (`TouchControls.ts` + Settings toggle)** | `dev-agent` + `art-agent` |
-| `KG-112` | `P1` | **Two-Finger Pinch-to-Zoom & Single-Finger Clamped Camera Pan (`GardenScene`)** | `dev-agent` |
-| `KG-113` | `P1` | **Enlarged Touch Hitboxes & Contextual `PET/USE` Action Pad** | `dev-agent` |
-| `KG-114` | `P2` | **Mobile Portrait (`390×844`) & Landscape (`844×390`) Playwright Verification Matrix** | `qa-agent` |
-
-## Quality Gate
-- `npm run typecheck` (0 errors), `npm test` (100% pass incl. pure `touchLayout` / joystick math tests), `npm run build` (0 asset warnings), `npm run verify:visual` (**21+ scenes** incl. mobile landscape & portrait views, 0 errors), `read_file` visual critique, atomic commit & `git push origin main`.
+- `KG-120` (P0) Ch.2 *Mossy Aqueduct* bespoke 4-layer seamless `mod 480` pixel parallax (`art-agent`)
+- `KG-121` (P0) Ch.3 *Sunset Harbor* bespoke 4-layer seamless `mod 480` pixel parallax (`art-agent`)
+- `KG-122` (P0) Ch.4 *Sakura Bridge* bespoke 4-layer seamless `mod 480` pixel parallax (`art-agent`)
+- `KG-123` (P0) Ch.5 *Golden Belfry* bespoke 4-layer seamless `mod 480` pixel parallax (`art-agent`)
+- `KG-124` (P1) Ch.2, Ch.3 & Ch.4 custom 16-bit AI key art story cards (`story_ch2_aqueduct.png`, `story_ch3_harbor.png`, `story_ch4_sakura.png` + `_hd.png`) + bilingual `EN`/`VI` Ch.2–5 pre-boss banter (`po-agent` + `dev-agent`)

@@ -231,6 +231,24 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "08_ending.png"))
             print("Saved 08_ending.png")
 
+            # Return to GardenScene via SKIP button (852, 494 in 960x540) for mobile viewport matrix!
+            page.mouse.click(852, 494)
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.setTouchMode)", timeout=10000)
+            page.wait_for_timeout(450)
+
+            # Mobile Landscape (844x390) with virtual thumbstick + PET pill enabled
+            page.set_viewport_size({"width": 844, "height": 390})
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.setTouchMode('on')")
+            page.wait_for_timeout(320)
+            page.screenshot(path=str(OUT_DIR / "14_mobile_landscape.png"))
+            print("Saved 14_mobile_landscape.png")
+
+            # Mobile Portrait (390x844) safe-area framing + rotate hint + virtual touch controls
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(320)
+            page.screenshot(path=str(OUT_DIR / "15_mobile_portrait.png"))
+            print("Saved 15_mobile_portrait.png")
+
             browser.close()
     finally:
         server.terminate()
@@ -245,7 +263,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 19 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 21 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

@@ -1,6 +1,6 @@
 # 🐱 Kitty Garden: Whiskers & Waves
 
-> A cozy, charming, subtly hilarious **2D pixel-art single-player game** blending **woodland cat sanctuary raising**, **sunset cross-section fishing**, **cozy mini-games**, and **Battle-Cats-style tactical lane combat** — built end-to-end by an autonomous Agile Scrum multi-agent studio (`v0.10.0`).
+> A cozy, charming, subtly hilarious **2D pixel-art single-player game** blending **woodland cat sanctuary raising**, **sunset cross-section fishing**, **cozy mini-games**, and **Battle-Cats-style tactical lane combat** — built end-to-end by an autonomous Agile Scrum multi-agent studio (`v0.11.0`).
 
 ![Kitty Garden Gameplay Showcase](./docs/showcase/gameplay_preview.gif)
 
@@ -18,7 +18,7 @@
 
 ---
 
-## ✨ Feature Highlights (`v0.10.0` — Sprints 0–10 Complete • `9.8/10` Visual Audit)
+## ✨ Feature Highlights (`v0.11.0` — Sprints 0–11 Complete • `9.8/10` Visual Audit)
 
 - **🌿 Cozy Woodland Garden (Top-Down 2.5D)**
   - **Interactive Y-Sorted Tall Grass** (`Hooke's law` spring physics, dynamic weather wind scaling, trample recovery, leaf puffs, rustle SFX) hiding **twinkling tall-grass secrets** (Fish Coins, Shiny Beetles, mood-filling Catnip).
@@ -50,6 +50,7 @@
   - **Custom 16-bit Key Art Story Cards** (Prologue, Ch.1 Epilogue, Grand Sardine Feast Finale — replayable anytime) + **9 expressive `32×32` dialogue portraits** (incl. triumphant **Crowned Mochi**!) + **25 Achievements** + **Daily Cozy Quests** board (3 rotating quests/day!) + full **English / Vietnamese (`EN` / `VI`)** localization + **JSON Save Export & Import**.
   - **Procedural Web Audio Synth** (`SoundEngine.ts`): 4 pentatonic BGM loops with dynamic **Boss Phase percussion**, looping rain ambience & custom SFX.
   - **🔤 Custom Crisp Pixel Bitmap Fonts (`EN` + Full Vietnamese) & 9-Slice Walnut/Brass UI**: Hand-pixelled proportional binary-alpha BMFont atlases (`254` glyphs incl. all `134` canonical Vietnamese accented letters, integer `1:1` locked) framed in walnut-brass, cream parchment & twilight-gold 9-slice RPG panels across every scene.
+  - **📱 Mobile-First Touch UI & Responsive Safe-Area Scaling**: Translucent virtual thumb joystick + contextual `PET ♥` / `NET ★` action pills, 2-finger pinch-to-zoom (`1×/1.5×/2×`) with hysteresis, 1-finger clamped camera pan when zoomed, enlarged thumb hitboxes, exact 50/50 centering inside `env(safe-area-inset-*)`, auto-hide on desktop keyboards & `TOUCH PAD: AUTO/ON/OFF` toggle in Settings.
   - **Multi-Platform Ready**: `480×270` integer pixel scaling (`pixelArt: true`), GitHub Pages CI (`.github/workflows/deploy.yml`), itch.io HTML5 packager (`npm run package:itch`), and `PlatformAdapter.ts` for Web, **Discord Activities**, **Steam**, and **Mobile** (see [docs/PUBLISHING.md](./docs/PUBLISHING.md)).
 
 ---
@@ -69,9 +70,9 @@ Open `http://localhost:5173` in your browser!
 | `npm run dev` | Start Vite dev server with HMR |
 | `npm run build` | TypeScript strict check + production bundle to `dist/` |
 | `npm run typecheck` | Strict TypeScript validation (`tsc --noEmit`) |
-| `npm test` | Run Vitest pure-simulation unit test suite (`43` tests incl. EN/VI BMFont glyph audit) |
+| `npm test` | Run Vitest pure-simulation unit test suite (`48` tests incl. BMFont glyph & touch physics) |
 | `npm run assets:generate` | Regenerate all 39 pixel sheets + 3 BMFont atlases (`generate_sprites.py` & `generate_font.py`) |
-| `npm run verify:visual` | Run Playwright headless 19-scene smoke test (incl. `2×` zoom & live `VI` locale!) |
+| `npm run verify:visual` | Run Playwright headless 21-scene matrix (incl. `2×` zoom, live `VI` & mobile viewports!) |
 | `npm run package:itch` | Build upload-ready itch.io HTML5 `.zip` archive in `artifacts/releases/` |
 | `npm run record:showcase` | Record animated `ffmpeg` gameplay GIF & export `docs/showcase/` stills |
 

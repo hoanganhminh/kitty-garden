@@ -22,6 +22,7 @@ import {
 } from '../systems/combatMath.ts';
 import { getCatCombatStats } from '../systems/gameState.ts';
 import { store } from '../systems/store.ts';
+import { detectCoarsePointer, shouldShowTouchControls, type TouchMode } from '../systems/touchInput.ts';
 import { bindAchievementToast, createCatRig, cssColorToHex, drawWoodPanel, makeNineSlicePanel, makePixelText, makeWoodButton, sanitizePixelText, type CatAvatarRig } from '../ui/PixelUi.ts';
 
 const WORLD_W = 700;
@@ -115,6 +116,9 @@ export class BattleScene extends Phaser.Scene {
   private specialTxt!: Phaser.GameObjects.BitmapText;
   private touchMoveLeft = false;
   private touchMoveRight = false;
+  private touchHoldBtns: Phaser.GameObjects.Container[] = [];
+  private isTouchDevice = false;
+  private lastInputWasKeyboard = false;
   private cannonTxt!: Phaser.GameObjects.BitmapText;
   private waveBannerTxt!: Phaser.GameObjects.BitmapText;
   private bossBarBox!: Phaser.GameObjects.Container;
@@ -159,6 +163,9 @@ export class BattleScene extends Phaser.Scene {
     this.allies = [];
     this.enemies = [];
     this.cardOverlays = [];
+    this.touchHoldBtns = [];
+    this.isTouchDevice = detectCoarsePointer();
+    this.lastInputWasKeyboard = false;
     this.embers = [];
 
     this.allyBaseMaxHp = 320 + store.state.ownedCats.length * 45;
@@ -203,6 +210,17 @@ export class BattleScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-C', () => this.tryFireCannon());
     this.input.keyboard?.on('keydown-ESC', () => transitionToScene(this, 'GardenScene', {}, 'bayer'));
 
+    const noteTouch = (ptr: Phaser.Input.Pointer) => {
+      const evt = ptr.event as PointerEvent | undefined;
+      if (evt?.pointerType === 'touch' || ptr.wasTouch) {
+        this.isTouchDevice = true;
+        this.lastInputWasKeyboard = false;
+        this.syncTouchPadsVisibility();
+      }
+    };
+    this.input.on('pointerdown', noteTouch);
+    this.input.on('pointermove', noteTouch);
+
     (window as unknown as { __kittyDebug?: unknown }).__kittyDebug = {
       go: (sceneKey: string, payload?: object) => this.scene.start(sceneKey, payload),
       spawnBoss: (id?: EnemyId) => this.spawnEnemy(id ?? this.stage.bossId ?? 'baron_crow', 320),
@@ -210,7 +228,29 @@ export class BattleScene extends Phaser.Scene {
         this.cannonCd = 0;
         this.tryFireCannon();
       },
+      setTouchMode: (mode: TouchMode) => {
+        store.state.settings.touchControls = mode;
+        if (mode === 'on') this.lastInputWasKeyboard = false;
+        this.syncTouchPadsVisibility();
+      },
     };
+  }
+
+  private syncTouchPadsVisibility(): void {
+    const show =
+      this.running &&
+      shouldShowTouchControls(
+        store.state.settings.touchControls,
+        this.isTouchDevice,
+        this.lastInputWasKeyboard,
+      );
+    for (const btn of this.touchHoldBtns) {
+      if (btn.active) btn.setVisible(show);
+    }
+    if (!show) {
+      this.touchMoveLeft = false;
+      this.touchMoveRight = false;
+    }
   }
 
   private queueEndlessWave(waveNum: number, startOffsetSec: number): void {
@@ -658,7 +698,8 @@ export class BattleScene extends Phaser.Scene {
           originY: 0.5,
         }),
       );
-      const hit = this.add.rectangle(0, 0, w, h, 0x000000, 0).setInteractive({ useHandCursor: true });
+      // Enlarged invisible thumb hitbox (28x30 — meets zero-overlap spacing between x=24 and x=52!)
+      const hit = this.add.rectangle(0, 0, 28, 30, 0x000000, 0).setInteractive({ useHandCursor: true });
       const release = () => {
         onHold(false);
         box.setAlpha(0.72);
@@ -675,6 +716,7 @@ export class BattleScene extends Phaser.Scene {
       hit.on('pointerout', release);
       hit.on('pointercancel', release);
       box.add(hit);
+      this.touchHoldBtns.push(box);
     };
     makeHoldBtn(24, 190, '◀', (held) => {
       this.touchMoveLeft = held;
@@ -682,6 +724,7 @@ export class BattleScene extends Phaser.Scene {
     makeHoldBtn(52, 190, '▶', (held) => {
       this.touchMoveRight = held;
     });
+    this.syncTouchPadsVisibility();
   }
 
   private upgradeWorker(): void {
@@ -1044,6 +1087,7 @@ export class BattleScene extends Phaser.Scene {
   private finishBattle(won: boolean): void {
     if (!this.running) return;
     this.running = false;
+    this.syncTouchPadsVisibility();
     sound.setBossPhase(false);
 
     const lang = store.state.settings.lang;
@@ -1283,6 +1327,16 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
+    const anyKbMove =
+      this.cursors.left.isDown ||
+      this.keys.A.isDown ||
+      this.cursors.right.isDown ||
+      this.keys.D.isDown;
+    if (anyKbMove) {
+      this.lastInputWasKeyboard = true;
+      this.syncTouchPadsVisibility();
+    }
+
     // Update allies
     for (const a of this.allies) {
       a.atkCd = Math.max(0, a.atkCd - dt);
@@ -1295,8 +1349,14 @@ export class BattleScene extends Phaser.Scene {
       const distToTower = ENEMY_BASE_X - a.x;
 
       if (a.isHero && !autoOn) {
-        const left = this.cursors.left.isDown || this.keys.A.isDown || this.touchMoveLeft;
-        const right = this.cursors.right.isDown || this.keys.D.isDown || this.touchMoveRight;
+        const kbLeft = this.cursors.left.isDown || this.keys.A.isDown;
+        const kbRight = this.cursors.right.isDown || this.keys.D.isDown;
+        if (kbLeft || kbRight) {
+          this.lastInputWasKeyboard = true;
+          this.syncTouchPadsVisibility();
+        }
+        const left = kbLeft || this.touchMoveLeft;
+        const right = kbRight || this.touchMoveRight;
         if (left) {
           a.x -= a.speed * dt;
           a.facingRight = false;

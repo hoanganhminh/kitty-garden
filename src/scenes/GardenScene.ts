@@ -20,8 +20,16 @@ import { totalBagFishCount } from '../systems/gameState.ts';
 import { createGrassTuft, stepGrassTufts, type GrassPusher, type GrassTuftState } from '../systems/grassPhysics.ts';
 import { spawnGrassSecret, stepGrassSecrets, tryCollectGrassSecret, type GrassSecret } from '../systems/grassSecrets.ts';
 import { store } from '../systems/store.ts';
+import {
+  computePanFocus,
+  computePinchZoomTarget,
+  detectCoarsePointer,
+  shouldShowTouchControls,
+  type TouchMode,
+} from '../systems/touchInput.ts';
 import { getWeatherLabel, getWeatherMist, getWeatherWindMultiplier, nextWeather, type WeatherKind } from '../systems/weather.ts';
 import { ModalController, type ModalKind } from '../ui/Modals.ts';
+import { TouchControls } from '../ui/TouchControls.ts';
 import {
   bindAchievementToast,
   createCatRig,
@@ -160,8 +168,23 @@ export class GardenScene extends Phaser.Scene {
   private targetZoom = 1;
   private camFocusX = 240;
   private camFocusY = 135;
+  private panGoalX = 240;
+  private panGoalY = 135;
+  private panOverride = false;
+  private panPointerId: number | null = null;
+  private panStartScreenX = 0;
+  private panStartScreenY = 0;
+  private panStartFocusX = 240;
+  private panStartFocusY = 135;
+  private panDidDrag = false;
+  private draggingDecor = false;
   private pinchStartDist: number | null = null;
   private pinchStartZoom = 1;
+  private touchControls!: TouchControls;
+  private capturedTouchPointers = new Set<number>();
+  private isTouchDevice = false;
+  private lastInputWasKeyboard = false;
+  private interactiveProps: { x: number; y: number; trigger: () => void }[] = [];
   private propCooldowns = new Map<string, number>();
   private mailboxIdx = 0;
   private critters: WildlifeCritter[] = [];
@@ -197,13 +220,23 @@ export class GardenScene extends Phaser.Scene {
     this.decorNodes = [];
     this.grassSecrets = [];
     this.critters = [];
+    this.interactiveProps = [];
     this.propCooldowns.clear();
     this.zoomLevel = 1;
     this.targetZoom = 1;
     this.camFocusX = 240;
     this.camFocusY = 135;
+    this.panGoalX = 240;
+    this.panGoalY = 135;
+    this.panOverride = false;
+    this.panPointerId = null;
+    this.panDidDrag = false;
+    this.draggingDecor = false;
     this.pinchStartDist = null;
     this.pinchStartZoom = 1;
+    this.isTouchDevice = detectCoarsePointer();
+    this.lastInputWasKeyboard = false;
+    this.capturedTouchPointers.clear();
     this.hudLayer = [];
     this.photoModeActive = false;
     this.photoOverlay = null;
@@ -225,6 +258,20 @@ export class GardenScene extends Phaser.Scene {
     this.buildAtmosphere();
     this.buildHud();
 
+    // Virtual mobile joystick & contextual PET ♥ action (depth 940 -> rendered on un-zoomed uiCam!)
+    this.touchControls = new TouchControls(this, {
+      x: 34,
+      y: 204,
+      radius: 17,
+      depth: 940,
+      actionLabel: t(store.state.settings.lang, 'petAction'),
+      actionX: 444,
+      actionY: 204,
+      actionFill: 0x8f3f5e,
+      onAction: () => this.triggerNearestInteraction(),
+    });
+    this.syncTouchControlsVisibility();
+
     // Dedicated 1:1 un-zoomed UI camera so HUD, modals, Polaroid & toasts stay razor crisp!
     this.cameras.main.setBounds(0, 0, 480, 270).setRoundPixels(true);
     this.uiCam = this.cameras.add(0, 0, 480, 270, false, 'garden_ui').setRoundPixels(true);
@@ -237,12 +284,14 @@ export class GardenScene extends Phaser.Scene {
       this.syncCatActors();
       this.refreshHud();
       this.updateSkyTint(this.time.now / 1000);
+      this.syncTouchControlsVisibility();
       this.syncCameraLayers();
     });
 
     this.unsubStore = store.subscribe(() => this.refreshHud());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubStore?.();
+      this.touchControls?.destroy();
       this.events.off(Phaser.Scenes.Events.POST_UPDATE, this.syncCameraLayers, this);
       sound.setRainAmbience(false);
     });
@@ -281,11 +330,87 @@ export class GardenScene extends Phaser.Scene {
       },
     );
 
+    // Single-finger damped pan when zoomed in (> 1x), plus touch-pointer detection
+    this.input.on('pointerdown', (ptr: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[]) => {
+      this.notePointerType(ptr);
+      if (this.touchControls.isPointerCaptured(ptr.id)) {
+        this.capturedTouchPointers.add(ptr.id);
+        return;
+      }
+      if (this.input.pointer1?.isDown && this.input.pointer2?.isDown) {
+        this.panPointerId = null;
+        this.panDidDrag = false;
+        return;
+      }
+      if (this.photoModeActive || this.modals.isOpen() || this.draggingDecor) return;
+      if (this.pinchStartDist !== null) return;
+      if (currentlyOver.length > 0 || ptr.y < 24 || ptr.y > 236) return;
+      if (this.targetZoom > 1 || this.zoomLevel > 1.01) {
+        this.panPointerId = ptr.id;
+        this.panStartScreenX = ptr.x;
+        this.panStartScreenY = ptr.y;
+        this.panStartFocusX = this.camFocusX;
+        this.panStartFocusY = this.camFocusY;
+        this.panDidDrag = false;
+      }
+    });
+
+    this.input.on('pointermove', (ptr: Phaser.Input.Pointer) => {
+      this.notePointerType(ptr);
+      if (
+        this.pinchStartDist !== null ||
+        this.draggingDecor ||
+        this.photoModeActive ||
+        this.modals.isOpen() ||
+        this.touchControls.isPointerCaptured(ptr.id)
+      ) {
+        if (this.panPointerId === ptr.id) {
+          this.panPointerId = null;
+          this.panDidDrag = false;
+        }
+        return;
+      }
+      if (this.panPointerId !== ptr.id || !ptr.isDown || this.zoomLevel <= 1.01) return;
+      const dx = ptr.x - this.panStartScreenX;
+      const dy = ptr.y - this.panStartScreenY;
+      if (!this.panDidDrag && Math.hypot(dx, dy) > 7) {
+        this.panDidDrag = true;
+        this.panOverride = true;
+        const hero = this.actors.find((a) => a.isHero);
+        if (hero) {
+          hero.targetX = null;
+          hero.targetY = null;
+        }
+      }
+      if (this.panDidDrag) {
+        const next = computePanFocus(
+          this.panStartFocusX,
+          this.panStartFocusY,
+          dx,
+          dy,
+          this.zoomLevel,
+          480,
+          270,
+        );
+        this.panGoalX = next.x;
+        this.panGoalY = next.y;
+      }
+    });
+
     // Click ground to steer Hero cat, or click pond to go fishing (zoom-aware world coordinates!)
     this.input.on('pointerup', (ptr: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[]) => {
+      const wasStickOrAction =
+        this.capturedTouchPointers.delete(ptr.id) || this.touchControls.isPointerCaptured(ptr.id);
+      const wasPanDrag = this.panPointerId === ptr.id && this.panDidDrag;
+      if (this.panPointerId === ptr.id) {
+        this.panPointerId = null;
+        this.panDidDrag = false;
+      }
+      if (wasStickOrAction || wasPanDrag) return;
       if (this.photoModeActive) return;
       if (this.modals.isOpen()) return;
       if (this.pinchStartDist !== null) return;
+      if (this.draggingDecor) return;
       if (currentlyOver.length > 0) return;
       if (ptr.y < 24 || ptr.y > 236) return;
 
@@ -302,6 +427,7 @@ export class GardenScene extends Phaser.Scene {
         hero.targetX = Phaser.Math.Clamp(wp.x, 22, 458);
         hero.targetY = Phaser.Math.Clamp(wp.y, 44, 228);
         hero.sleeping = false;
+        this.panOverride = false;
         spawnParticleBurst(this, wp.x, wp.y, 6, 3, 0xe8e0a8, 10, 40);
       }
     });
@@ -352,7 +478,88 @@ export class GardenScene extends Phaser.Scene {
         this.syncCameraLayers();
       },
       setZoom: (z: number) => this.applyZoom(z, true),
+      setTouchMode: (mode: TouchMode) => {
+        store.state.settings.touchControls = mode;
+        if (mode === 'on') this.lastInputWasKeyboard = false;
+        this.syncTouchControlsVisibility();
+      },
     };
+  }
+
+  private notePointerType(ptr: Phaser.Input.Pointer): void {
+    const evt = ptr.event as PointerEvent | undefined;
+    if (evt?.pointerType === 'touch' || ptr.wasTouch) {
+      this.isTouchDevice = true;
+      this.lastInputWasKeyboard = false;
+    }
+  }
+
+  private syncTouchControlsVisibility(): void {
+    if (!this.touchControls) return;
+    const visible =
+      !this.photoModeActive &&
+      !(this.modals?.isOpen() ?? false) &&
+      shouldShowTouchControls(
+        store.state.settings.touchControls,
+        this.isTouchDevice,
+        this.lastInputWasKeyboard,
+      );
+    this.touchControls.setVisible(visible);
+  }
+
+  private expandButtonHitbox(
+    btn: Phaser.GameObjects.Container,
+    hitW: number,
+    hitH: number,
+    offsetY = 0,
+  ): void {
+    const last = btn.list[btn.list.length - 1];
+    if (last instanceof Phaser.GameObjects.Rectangle && last.input) {
+      last.setSize(hitW, hitH).setPosition(0, offsetY);
+      if (last.input.hitArea instanceof Phaser.Geom.Rectangle) {
+        last.input.hitArea.setSize(hitW, hitH);
+      }
+    }
+  }
+
+  private triggerNearestInteraction(): void {
+    if (this.photoModeActive || this.modals.isOpen()) return;
+    const hero = this.actors.find((a) => a.isHero);
+    if (!hero) return;
+
+    // 1. Pet closest companion cat within 64px of Mochi
+    let bestCat: GardenCatActor | null = null;
+    let bestCatDist = 64;
+    for (const a of this.actors) {
+      if (a.isHero) continue;
+      const d = Math.hypot(a.x - hero.x, a.y - hero.y);
+      if (d <= bestCatDist) {
+        bestCatDist = d;
+        bestCat = a;
+      }
+    }
+    if (bestCat) {
+      this.handlePetCat(bestCat);
+      return;
+    }
+
+    // 2. Otherwise interact with nearest cozy world prop within 56px (tree, bush, well, mailbox, etc.)
+    let bestProp: { x: number; y: number; trigger: () => void } | null = null;
+    let bestPropDist = 56;
+    for (const prop of this.interactiveProps) {
+      const d = Math.hypot(prop.x - hero.x, prop.y - hero.y);
+      if (d <= bestPropDist) {
+        bestPropDist = d;
+        bestProp = prop;
+      }
+    }
+    if (bestProp) {
+      bestProp.trigger();
+      return;
+    }
+
+    // 3. Fallback: cheerful purr hop & heart burst petting Mochi directly!
+    this.handlePetCat(hero);
   }
 
   private isInsidePond(x: number, y: number, pad = 0): boolean {
@@ -581,7 +788,7 @@ export class GardenScene extends Phaser.Scene {
     );
     const gateHit = this.add.rectangle(0, -14, 82, 30, 0, 0).setInteractive({ useHandCursor: true });
     gateHit.on('pointerup', () => {
-      if (this.photoModeActive || this.modals.isOpen()) return;
+      if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
       sound.uiClick();
       transitionToScene(this, 'BattleScene', {}, 'bayer');
     });
@@ -749,12 +956,20 @@ export class GardenScene extends Phaser.Scene {
     }
     this.targetZoom = clamped;
     this.zoomBtnTxt?.setText(`${clamped}×`);
+    if (clamped <= 1) {
+      this.panOverride = false;
+      this.panPointerId = null;
+      this.panDidDrag = false;
+    }
 
     if (instant && this.cameras?.main) {
       this.zoomLevel = clamped;
+      this.panOverride = false;
       const hero = this.actors.find((a) => a.isHero);
       this.camFocusX = clamped > 1 ? (hero?.x ?? 240) : 240;
       this.camFocusY = clamped > 1 ? (hero?.y ?? 135) - 10 : 135;
+      this.panGoalX = this.camFocusX;
+      this.panGoalY = this.camFocusY;
       this.cameras.main.setZoom(this.zoomLevel);
       const { scrollX, scrollY } = computeZoomScroll(this.camFocusX, this.camFocusY, this.zoomLevel);
       this.cameras.main.setScroll(scrollX, scrollY);
@@ -802,7 +1017,7 @@ export class GardenScene extends Phaser.Scene {
         .setScale(sc)
         .setDepth(ty)
         .setInteractive({ useHandCursor: true });
-      tree.on('pointerup', () => {
+      const interactTree = () => {
         if (this.photoModeActive || this.modals.isOpen()) return;
         this.shakeProp(tree, sc);
         sound.grassRustle();
@@ -814,7 +1029,9 @@ export class GardenScene extends Phaser.Scene {
           const lbl = store.state.settings.lang === 'vi' ? `Hạt dẻ +${bonus}g!` : `Acorn +${bonus}g!`;
           spawnFloatingText(this, tx, ty - 34 * sc, lbl, '#ffe070', 7);
         }
-      });
+      };
+      tree.on('pointerup', interactTree);
+      this.interactiveProps.push({ x: tx, y: ty, trigger: interactTree });
     });
 
     // Interactive Woodland bushes (rustle -> flushes fluttering butterfly + 2g!)
@@ -830,7 +1047,7 @@ export class GardenScene extends Phaser.Scene {
         .setOrigin(0.5, 0.88)
         .setDepth(by)
         .setInteractive({ useHandCursor: true });
-      bush.on('pointerup', () => {
+      const interactBush = () => {
         if (this.photoModeActive || this.modals.isOpen()) return;
         this.shakeProp(bush, 1);
         sound.grassRustle();
@@ -842,7 +1059,9 @@ export class GardenScene extends Phaser.Scene {
           const lbl = store.state.settings.lang === 'vi' ? 'Bướm bay +2g!' : 'Flutter +2g!';
           spawnFloatingText(this, bx, by - 18, lbl, '#ffd4e5', 7);
         }
-      });
+      };
+      bush.on('pointerup', interactBush);
+      this.interactiveProps.push({ x: bx, y: by, trigger: interactBush });
     });
 
     // Mossy granite boulders (Ref #2 & #4)
@@ -865,7 +1084,7 @@ export class GardenScene extends Phaser.Scene {
       .setOrigin(0.5, 0.85)
       .setDepth(212)
       .setInteractive({ useHandCursor: true });
-    log.on('pointerup', () => {
+    const interactLog = () => {
       if (this.photoModeActive || this.modals.isOpen()) return;
       this.shakeProp(log, 1);
       sound.grassRustle();
@@ -876,7 +1095,9 @@ export class GardenScene extends Phaser.Scene {
         const lbl = store.state.settings.lang === 'vi' ? 'Bọ cánh cứng +4g!' : 'Beetle +4g!';
         spawnFloatingText(this, 158, 194, lbl, '#9cf0ff', 7);
       }
-    });
+    };
+    log.on('pointerup', interactLog);
+    this.interactiveProps.push({ x: 158, y: 212, trigger: interactLog });
 
     // Extra rich interactive woodland props (`props_extra.png`: 0 well, 1 mailbox, 2 mushrooms, 3 fence, 4 pine, 5 fish sign)
     if (hasExtra) {
@@ -920,7 +1141,7 @@ export class GardenScene extends Phaser.Scene {
         .setOrigin(0.5, 0.86)
         .setDepth(58)
         .setInteractive({ useHandCursor: true });
-      well.on('pointerup', () => {
+      const interactWell = () => {
         if (this.photoModeActive || this.modals.isOpen()) return;
         this.shakeProp(well, 1);
         sound.waterPlop();
@@ -938,7 +1159,9 @@ export class GardenScene extends Phaser.Scene {
             spawnFloatingText(this, 152, 34, lang === 'vi' ? '♥ Chúc phúc +4♥!' : '♥ Wish bond +4♥!', '#ffb8d0', 7);
           }
         }
-      });
+      };
+      well.on('pointerup', interactWell);
+      this.interactiveProps.push({ x: 152, y: 58, trigger: interactWell });
 
       // Cat-Ear Mailbox (bounces flag + rotating cute EN/VI postcard snippets!)
       this.add.ellipse(224, 94, 18, 6, 0x141a12, 0.34).setDepth(2);
@@ -947,7 +1170,7 @@ export class GardenScene extends Phaser.Scene {
         .setOrigin(0.5, 0.88)
         .setDepth(92)
         .setInteractive({ useHandCursor: true });
-      mailbox.on('pointerup', () => {
+      const interactMailbox = () => {
         if (this.photoModeActive || this.modals.isOpen()) return;
         this.shakeProp(mailbox, 1);
         sound.uiClick();
@@ -958,7 +1181,9 @@ export class GardenScene extends Phaser.Scene {
           spawnParticleBurst(this, 224, 76, 2, 4, 0xfff0b2, 16, 98);
           spawnFloatingText(this, 224, 68, msg, card.color, 6, 18, 1650);
         }
-      });
+      };
+      mailbox.on('pointerup', interactMailbox);
+      this.interactiveProps.push({ x: 224, y: 92, trigger: interactMailbox });
 
       // Fairy Mushroom Ring (forage sparkle -> +4g!)
       const mush = this.add
@@ -966,7 +1191,7 @@ export class GardenScene extends Phaser.Scene {
         .setOrigin(0.5, 0.8)
         .setDepth(204)
         .setInteractive({ useHandCursor: true });
-      mush.on('pointerup', () => {
+      const interactMush = () => {
         if (this.photoModeActive || this.modals.isOpen()) return;
         this.shakeProp(mush, 1);
         sound.grassRustle();
@@ -977,7 +1202,9 @@ export class GardenScene extends Phaser.Scene {
           const lbl = store.state.settings.lang === 'vi' ? 'Nấm rừng +4g!' : 'Mushroom +4g!';
           spawnFloatingText(this, 74, 186, lbl, '#ffe082', 7);
         }
-      });
+      };
+      mush.on('pointerup', interactMush);
+      this.interactiveProps.push({ x: 74, y: 204, trigger: interactMush });
 
       // Pond Fishing Signpost (click -> leap right into FishingScene!)
       this.add.ellipse(254, 180, 18, 6, 0x141a12, 0.34).setDepth(2);
@@ -987,7 +1214,7 @@ export class GardenScene extends Phaser.Scene {
         .setDepth(178)
         .setInteractive({ useHandCursor: true });
       fishSign.on('pointerup', () => {
-        if (this.photoModeActive || this.modals.isOpen()) return;
+        if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
         this.shakeProp(fishSign, 1);
         sound.waterPlop();
         this.time.delayedCall(150, () => transitionToScene(this, 'FishingScene', {}, 'bayer'));
@@ -1295,6 +1522,9 @@ export class GardenScene extends Phaser.Scene {
       hit.on('dragstart', () => {
         if (this.photoModeActive || this.modals.isOpen()) return;
         moved = false;
+        this.draggingDecor = true;
+        this.panPointerId = null;
+        this.panDidDrag = false;
         container.setScale(1.08);
       });
       hit.on('drag', (_ptr: Phaser.Input.Pointer, dragX: number, dragY: number) => {
@@ -1310,6 +1540,7 @@ export class GardenScene extends Phaser.Scene {
         }
       });
       hit.on('dragend', () => {
+        this.draggingDecor = false;
         container.setScale(1);
         if (moved) {
           store.moveDecor(def.id, Math.round(node.x), Math.round(node.y));
@@ -1432,7 +1663,7 @@ export class GardenScene extends Phaser.Scene {
         };
         const captured = actor;
         hit.on('pointerup', () => {
-          if (this.photoModeActive || this.modals.isOpen()) return;
+          if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
           this.handlePetCat(captured);
         });
         this.actors.push(actor);
@@ -1659,8 +1890,8 @@ export class GardenScene extends Phaser.Scene {
       }),
     );
 
-    // Compact Cozy Photo Mode [P] toggle button (277..303 — clean gap before BREEZE 305..363!)
-    track(
+    // Compact Cozy Photo Mode [P] toggle button (277..303 — enlarged >= 26x26 touch hitbox, 0 overlap!)
+    const camBtn = track(
       makeWoodButton(this, {
         x: 290,
         y: 14,
@@ -1676,6 +1907,7 @@ export class GardenScene extends Phaser.Scene {
         onClick: () => this.setPhotoMode(true),
       }),
     );
+    this.expandButtonHitbox(camBtn, 26, 26, 2);
 
     // Quick top-right buttons: Weather + Sky mood + Config Gear + Menu (zero icon overlap!)
     track(
@@ -1735,7 +1967,7 @@ export class GardenScene extends Phaser.Scene {
       }),
     );
 
-    track(
+    const gearBtn = track(
       makeWoodButton(this, {
         x: 430,
         y: 14,
@@ -1748,6 +1980,8 @@ export class GardenScene extends Phaser.Scene {
         onClick: () => this.modals.open('settings'),
       }),
     );
+    // Exact 24x26 touch zone fitting neatly between SUNSET (..418) and MENU (442..) with zero overlap
+    this.expandButtonHitbox(gearBtn, 24, 26, 2);
     track(
       makeWoodButton(this, {
         x: 458,
@@ -1773,8 +2007,8 @@ export class GardenScene extends Phaser.Scene {
       }).setAlpha(0.95),
     );
 
-    // Compact bottom-right zoom toggle badge (1× / 1.5× / 2× — keeps top bar airy!)
-    track(
+    // Compact bottom-right zoom toggle badge (1× / 1.5× / 2× — enlarged 34x24 touch zone, clear of dock!)
+    const zoomBtn = track(
       makeWoodButton(this, {
         x: 456,
         y: 229,
@@ -1788,6 +2022,7 @@ export class GardenScene extends Phaser.Scene {
         onClick: () => this.applyZoom(nextZoomLevel(this.targetZoom)),
       }),
     );
+    this.expandButtonHitbox(zoomBtn, 34, 24, 2);
     this.zoomBtnTxt = track(
       makePixelText(this, 456, 228, `${this.targetZoom}×`, {
         color: '#ffe794',
@@ -1911,6 +2146,7 @@ export class GardenScene extends Phaser.Scene {
       this.petMeTag.setVisible(!active);
     }
     setAchievementToastsVisible(this, !active);
+    this.syncTouchControlsVisibility();
 
     if (this.photoOverlay) {
       this.photoOverlay.destroy(true);
@@ -2095,6 +2331,8 @@ export class GardenScene extends Phaser.Scene {
       this.moodBtnTxt.setText(this.getMoodLabel(lang));
       fitPixelText(this.moodBtnTxt, 46);
     }
+    this.touchControls?.setActionLabel(t(lang, 'petAction'));
+    this.syncTouchControlsVisibility();
   }
 
   private drawAnimatedPond(tSec: number, dt: number): void {
@@ -2246,23 +2484,41 @@ export class GardenScene extends Phaser.Scene {
     const pushers: GrassPusher[] = [];
     const modalOpen = this.modals.isOpen();
 
+    // Detect keyboard movement early so virtual joystick auto-hides cleanly in 'auto' mode
+    const kbX =
+      (this.cursors.right.isDown || this.wasd.D.isDown ? 1 : 0) -
+      (this.cursors.left.isDown || this.wasd.A.isDown ? 1 : 0);
+    const kbY =
+      (this.cursors.down.isDown || this.wasd.S.isDown ? 1 : 0) -
+      (this.cursors.up.isDown || this.wasd.W.isDown ? 1 : 0);
+    if (!modalOpen && (kbX !== 0 || kbY !== 0)) {
+      this.lastInputWasKeyboard = true;
+    }
+    this.syncTouchControlsVisibility();
+    const joy =
+      !modalOpen && !this.photoModeActive && this.touchControls.isVisible()
+        ? this.touchControls.getVector()
+        : { dx: 0, dy: 0, magnitude: 0, active: false };
+
     for (const a of this.actors) {
-      let mx = 0;
-      let my = 0;
-
       if (a.isHero && !modalOpen) {
-        if (this.cursors.left.isDown || this.wasd.A.isDown) mx -= 1;
-        if (this.cursors.right.isDown || this.wasd.D.isDown) mx += 1;
-        if (this.cursors.up.isDown || this.wasd.W.isDown) my -= 1;
-        if (this.cursors.down.isDown || this.wasd.S.isDown) my += 1;
-
-        if (mx !== 0 || my !== 0) {
+        if (kbX !== 0 || kbY !== 0) {
           a.targetX = null;
           a.targetY = null;
           a.sleeping = false;
-          const len = Math.hypot(mx, my);
-          a.vx = (mx / len) * 68;
-          a.vy = (my / len) * 58;
+          this.panOverride = false;
+          const len = Math.hypot(kbX, kbY);
+          a.vx = (kbX / len) * 68;
+          a.vy = (kbY / len) * 58;
+        } else if (joy.active) {
+          a.targetX = null;
+          a.targetY = null;
+          a.sleeping = false;
+          this.panOverride = false;
+          const jLen = Math.hypot(joy.dx, joy.dy);
+          const scale = jLen > 1 ? 1 / jLen : 1;
+          a.vx = joy.dx * scale * 68;
+          a.vy = joy.dy * scale * 58;
         } else if (a.targetX !== null && a.targetY !== null) {
           const dx = a.targetX - a.x;
           const dy = a.targetY - a.y;
@@ -2549,23 +2805,30 @@ export class GardenScene extends Phaser.Scene {
       }
     }
 
-    // 2-finger mobile pinch zoom handling
+    // Upgraded 2-finger mobile pinch zoom with smooth hysteresis (cancels active pan & walk click!)
     const p1 = this.input.pointer1;
     const p2 = this.input.pointer2;
-    if (p1?.isDown && p2?.isDown && !this.modals.isOpen()) {
+    const twoFingers =
+      Boolean(p1?.isDown && p2?.isDown) &&
+      !this.modals.isOpen() &&
+      !this.photoModeActive &&
+      !this.touchControls.isPointerCaptured(p1.id) &&
+      !this.touchControls.isPointerCaptured(p2.id);
+    if (twoFingers) {
+      this.panPointerId = null;
+      this.panDidDrag = false;
+      const heroPinch = this.actors.find((a) => a.isHero);
+      if (heroPinch) {
+        heroPinch.targetX = null;
+        heroPinch.targetY = null;
+      }
       const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
       if (this.pinchStartDist === null) {
         this.pinchStartDist = Math.max(12, dist);
         this.pinchStartZoom = this.targetZoom;
       } else {
-        const ratio = dist / this.pinchStartDist;
-        if (ratio > 1.24) {
-          const next = stepZoomByWheel(this.pinchStartZoom, -1);
-          this.applyZoom(next);
-          this.pinchStartDist = Math.max(12, dist);
-          this.pinchStartZoom = next;
-        } else if (ratio < 0.8) {
-          const next = stepZoomByWheel(this.pinchStartZoom, 1);
+        const next = computePinchZoomTarget(this.pinchStartDist, dist, this.pinchStartZoom);
+        if (next !== this.targetZoom) {
           this.applyZoom(next);
           this.pinchStartDist = Math.max(12, dist);
           this.pinchStartZoom = next;
@@ -2574,19 +2837,29 @@ export class GardenScene extends Phaser.Scene {
     } else if (this.pinchStartDist !== null && !p1?.isDown && !p2?.isDown) {
       this.pinchStartDist = null;
     }
+    if (this.panPointerId !== null && !p1?.isDown && !p2?.isDown) {
+      this.panPointerId = null;
+      this.panDidDrag = false;
+    }
 
-    // Frame-rate-independent smooth camera zoom & hero focus tracking (clamped strictly inside 480x270!)
+    // Frame-rate-independent smooth camera zoom, damped single-finger pan & hero focus tracking
     const camSmooth = 1 - Math.exp(-8 * dt);
     if (Math.abs(this.targetZoom - this.zoomLevel) > 0.002) {
       this.zoomLevel += (this.targetZoom - this.zoomLevel) * camSmooth;
     } else {
       this.zoomLevel = this.targetZoom;
     }
+    if (this.targetZoom <= 1) {
+      this.panOverride = false;
+    }
     const heroActor = this.actors.find((a) => a.isHero);
-    const goalX = this.targetZoom > 1 ? (heroActor?.x ?? 240) : 240;
-    const goalY = this.targetZoom > 1 ? (heroActor?.y ?? 135) - 10 : 135;
-    this.camFocusX += (goalX - this.camFocusX) * camSmooth;
-    this.camFocusY += (goalY - this.camFocusY) * camSmooth;
+    const goalX =
+      this.targetZoom > 1 ? (this.panOverride ? this.panGoalX : (heroActor?.x ?? 240)) : 240;
+    const goalY =
+      this.targetZoom > 1 ? (this.panOverride ? this.panGoalY : (heroActor?.y ?? 135) - 10) : 135;
+    const focusSmooth = this.panOverride ? 1 - Math.exp(-16 * dt) : camSmooth;
+    this.camFocusX += (goalX - this.camFocusX) * focusSmooth;
+    this.camFocusY += (goalY - this.camFocusY) * focusSmooth;
 
     this.cameras.main.setZoom(this.zoomLevel);
     const { scrollX, scrollY } = computeZoomScroll(this.camFocusX, this.camFocusY, this.zoomLevel);

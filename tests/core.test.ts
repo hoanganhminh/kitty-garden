@@ -93,6 +93,13 @@ import {
 import { deserializeState, serializeState } from '../src/systems/saveSystem.ts';
 import { store } from '../src/systems/store.ts';
 import {
+  computeJoystickVector,
+  computePanFocus,
+  computePinchZoomTarget,
+  nextTouchMode,
+  shouldShowTouchControls,
+} from '../src/systems/touchInput.ts';
+import {
   WEATHER_ORDER,
   createWeatherDrops,
   getWeatherLabel,
@@ -1403,5 +1410,133 @@ describe('BMFont Glyph Coverage & Vietnamese Typography Integrity', () => {
     }
 
     expect(Array.from(missing.values()), 'missing BMP glyphs in pixel_sm_outline.xml').toEqual([]);
+  });
+});
+
+describe('Mobile Touch Input, Pinch Zoom, Pan Focus & Settings Migration', () => {
+  it('cycles nextTouchMode auto -> on -> off -> auto and evaluates shouldShowTouchControls', () => {
+    expect(nextTouchMode('auto')).toBe('on');
+    expect(nextTouchMode('on')).toBe('off');
+    expect(nextTouchMode('off')).toBe('auto');
+
+    // 'on' always true regardless of pointer/keyboard state
+    expect(shouldShowTouchControls('on', false, true)).toBe(true);
+    expect(shouldShowTouchControls('on', true, false)).toBe(true);
+
+    // 'off' always false
+    expect(shouldShowTouchControls('off', true, false)).toBe(false);
+    expect(shouldShowTouchControls('off', false, false)).toBe(false);
+
+    // 'auto' true iff touch device AND last input was not keyboard
+    expect(shouldShowTouchControls('auto', true, false)).toBe(true);
+    expect(shouldShowTouchControls('auto', true, true)).toBe(false);
+    expect(shouldShowTouchControls('auto', false, false)).toBe(false);
+    expect(shouldShowTouchControls('auto', false, true)).toBe(false);
+  });
+
+  it('computes joystick deadzone, smooth rescale, normalized vector, and circular clamping', () => {
+    // At origin & inside deadzone -> inactive & zero vector
+    const center = computeJoystickVector(50, 50, 50, 50, 18, 3.5);
+    expect(center).toEqual({ dx: 0, dy: 0, magnitude: 0, knobX: 0, knobY: 0, active: false });
+
+    const inside = computeJoystickVector(50, 50, 52, 52, 18, 3.5); // dist ~2.83 <= 3.5
+    expect(inside.active).toBe(false);
+    expect(inside.dx).toBe(0);
+    expect(inside.dy).toBe(0);
+    expect(inside.magnitude).toBe(0);
+
+    // Mid-way past deadzone -> smoothly rescaled magnitude in (0, 1)
+    const mid = computeJoystickVector(50, 50, 60.75, 50, 18, 3.5); // (10.75 - 3.5) / (18 - 3.5) = 0.5
+    expect(mid.active).toBe(true);
+    expect(mid.magnitude).toBeCloseTo(0.5, 5);
+    expect(mid.dx).toBeCloseTo(0.5, 5);
+    expect(mid.dy).toBe(0);
+    expect(mid.knobX).toBeCloseTo(10.75, 5);
+    expect(mid.knobY).toBe(0);
+
+    // Extreme diagonal -> knob clamped to circular maxRadius, magnitude === 1, normalized dx/dy
+    const diag = computeJoystickVector(50, 50, 500, -400, 18, 3.5);
+    expect(diag.active).toBe(true);
+    expect(diag.magnitude).toBe(1);
+    expect(Math.hypot(diag.knobX, diag.knobY)).toBeLessThanOrEqual(18 + 1e-9);
+    expect(Math.hypot(diag.knobX, diag.knobY)).toBeCloseTo(18, 5);
+    expect(Math.hypot(diag.dx, diag.dy)).toBeCloseTo(1, 5);
+    expect(diag.dx).toBeCloseTo(Math.SQRT1_2, 5);
+    expect(diag.dy).toBeCloseTo(-Math.SQRT1_2, 5);
+
+    // Invalid inputs guard
+    expect(computeJoystickVector(Number.NaN, 0, 10, 10, 18, 3.5).active).toBe(false);
+    expect(computeJoystickVector(0, 0, 10, 10, 0, 3.5).active).toBe(false);
+  });
+
+  it('applies pinch-zoom hysteresis thresholds and guards invalid distances', () => {
+    // Inside deadband (0.80 < ratio < 1.24) stays at startZoom
+    expect(computePinchZoomTarget(100, 100, 1)).toBe(1);
+    expect(computePinchZoomTarget(100, 120, 1)).toBe(1);
+    expect(computePinchZoomTarget(100, 85, 1.5)).toBe(1.5);
+    expect(computePinchZoomTarget(100, 123, 1.5)).toBe(1.5);
+
+    // Step up at >= 1.24
+    expect(computePinchZoomTarget(100, 124, 1)).toBe(1.5);
+    expect(computePinchZoomTarget(100, 124, 1.5)).toBe(2);
+    expect(computePinchZoomTarget(100, 124, 2)).toBe(2);
+
+    // Jump straight to max (2) at >= 1.65
+    expect(computePinchZoomTarget(100, 165, 1)).toBe(2);
+    expect(computePinchZoomTarget(100, 220, 1)).toBe(2);
+
+    // Step down at <= 0.80
+    expect(computePinchZoomTarget(100, 80, 2)).toBe(1.5);
+    expect(computePinchZoomTarget(100, 80, 1.5)).toBe(1);
+    expect(computePinchZoomTarget(100, 80, 1)).toBe(1);
+
+    // Drop straight to min (1) at <= 0.60
+    expect(computePinchZoomTarget(100, 60, 2)).toBe(1);
+    expect(computePinchZoomTarget(100, 40, 2)).toBe(1);
+
+    // Guards startDist <= 0, currDist <= 0, NaN
+    expect(computePinchZoomTarget(0, 150, 1.5)).toBe(1.5);
+    expect(computePinchZoomTarget(-20, 150, 1.5)).toBe(1.5);
+    expect(computePinchZoomTarget(100, 0, 2)).toBe(2);
+    expect(computePinchZoomTarget(Number.NaN, 150, 1.5)).toBe(1.5);
+    expect(computePinchZoomTarget(100, Number.NaN, 1.5)).toBe(1.5);
+  });
+
+  it('computes clamped grab-and-drag pan focus scaled by 1/zoom with zero -0', () => {
+    // At zoom = 1 always returns exact world center {240, 135}
+    const z1 = computePanFocus(100, 80, 50, -30, 1);
+    expect(z1).toEqual({ x: 240, y: 135 });
+    expect(Object.is(z1.x, -0)).toBe(false);
+    expect(Object.is(z1.y, -0)).toBe(false);
+
+    // At zoom = 2, dragging right (+40px) shifts focus left (-20px)
+    expect(computePanFocus(240, 135, 40, -20, 2)).toEqual({ x: 220, y: 145 });
+
+    // Exact clamping at [halfViewW..worldW - halfViewW] (zoom=2 -> [120..360] x [67.5..202.5])
+    expect(computePanFocus(240, 135, 9999, 9999, 2)).toEqual({ x: 120, y: 67.5 });
+    expect(computePanFocus(240, 135, -9999, -9999, 2)).toEqual({ x: 360, y: 202.5 });
+
+    // Clamping at zoom=1.5 -> [160..320] x [90..180]
+    expect(computePanFocus(240, 135, 9999, -9999, 1.5)).toEqual({ x: 160, y: 180 });
+    expect(computePanFocus(240, 135, -9999, 9999, 1.5)).toEqual({ x: 320, y: 90 });
+
+    // Zero -0 guard when subtracting negative zero
+    const zeroCheck = computePanFocus(0, 0, -0, -0, 2, 0, 0);
+    expect(Object.is(zeroCheck.x, -0)).toBe(false);
+    expect(Object.is(zeroCheck.y, -0)).toBe(false);
+  });
+
+  it('migrates missing or invalid settings.touchControls to auto and preserves valid on/off', () => {
+    const missing = deserializeState(JSON.stringify({ coins: 90, settings: { muted: true } }));
+    expect(missing.settings.touchControls).toBe('auto');
+
+    const invalid = deserializeState(JSON.stringify({ coins: 90, settings: { touchControls: 'turbo' } }));
+    expect(invalid.settings.touchControls).toBe('auto');
+
+    const onState = deserializeState(JSON.stringify({ coins: 90, settings: { touchControls: 'on' } }));
+    expect(onState.settings.touchControls).toBe('on');
+
+    const offState = deserializeState(JSON.stringify({ coins: 90, settings: { touchControls: 'off' } }));
+    expect(offState.settings.touchControls).toBe('off');
   });
 });

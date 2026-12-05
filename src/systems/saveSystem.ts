@@ -1,5 +1,6 @@
 import type { DailyQuestBoard, DailyQuestItem } from './dailyQuests.ts';
 import { createInitialGameState, type GameStateData } from './gameState.ts';
+import { isValidTouchMode } from './touchInput.ts';
 
 function isValidQuestBoard(value: unknown): value is DailyQuestBoard {
   if (!value || typeof value !== 'object') return false;
@@ -71,6 +72,9 @@ export function deserializeState(raw: string | null): GameStateData {
       settings: {
         ...fallback.settings,
         ...(parsed.settings ?? {}),
+        touchControls: isValidTouchMode(parsed.settings?.touchControls)
+          ? parsed.settings.touchControls
+          : 'auto',
       },
       stats: {
         ...fallback.stats,

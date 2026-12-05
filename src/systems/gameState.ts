@@ -5,6 +5,7 @@ import type { Lang } from '../data/i18n.ts';
 import type { DailyQuestBoard } from './dailyQuests.ts';
 import type { SizeCrown } from './fishingSim.ts';
 import type { ActiveBentoBuff } from './grillSim.ts';
+import type { TouchMode } from './touchInput.ts';
 
 export type SkyMood = 'auto' | 'day' | 'sunset' | 'night';
 export type WeatherSetting = 'clear' | 'breeze' | 'petals' | 'drizzle';
@@ -38,6 +39,7 @@ export interface SettingsState {
   shadersEnabled: boolean;
   lang: Lang;
   autoBattle: boolean;
+  touchControls: TouchMode;
 }
 
 export interface PlacedDecor {
@@ -143,6 +145,7 @@ export function createInitialGameState(): GameStateData {
       shadersEnabled: true,
       lang: 'en',
       autoBattle: false,
+      touchControls: 'auto',
     },
     stats: {
       totalPets: 0,

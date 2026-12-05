@@ -68,6 +68,7 @@ export class SoundEngine {
     shadersEnabled: true,
     lang: 'en',
     autoBattle: false,
+    touchControls: 'auto',
   };
 
   syncSettings(s: SettingsState): void {
