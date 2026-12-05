@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5173 --host",
-    "build": "tsc --noEmit && vite build",
+    "build": "node tools/bundle_ytm_api.mjs && tsc --noEmit && vite build",
     "preview": "vite preview --port 4173 --host",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

@@ -9,6 +9,7 @@ import {
   sanitizeMusicPick,
   upsertMusicLibrary,
 } from '../src/systems/jukebox.ts';
+import { GET } from '../src/server/vercelSearch.ts';
 import {
   coerceYtTrack,
   parseYoutubeMusicUrl,
@@ -168,6 +169,12 @@ describe('YouTube Music search metadata', () => {
 
     const failing = vi.fn(async () => new Response('nope', { status: 403 }));
     await expect(searchYoutubeMusic('pond', failing as unknown as typeof fetch)).rejects.toThrow('ytm_403');
+  });
+
+  it('answers an empty Vercel search with no tracks', async () => {
+    const res = await GET(new Request('https://kitty-garden.vercel.app/api/ytm/search?q='));
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toEqual({ tracks: [] });
   });
 });
 
