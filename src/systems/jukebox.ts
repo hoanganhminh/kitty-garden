@@ -1,3 +1,5 @@
+import { isYtVideoId } from './ytMusic.ts';
+
 export type JukeboxTrackId =
   | 'auto'
   | 'garden'
@@ -103,4 +105,113 @@ export function countActiveAmbient(mix: AmbientMixState): number {
     if (mix[ch] === true) count += 1;
   }
   return count;
+}
+
+/** A song the player added from YouTube Music. `videoId` is the YouTube watch id. */
+export interface MusicLibraryTrack {
+  videoId: string;
+  title: string;
+  artist: string;
+}
+
+export type MusicPickId = JukeboxTrackId | `yt:${string}`;
+
+const MAX_MUSIC_LIBRARY = 24;
+
+export function musicLibraryPickId(videoId: string): `yt:${string}` {
+  return `yt:${videoId}`;
+}
+
+/** Returns the watch id when `pick` points at a library song. */
+export function libraryVideoId(pick: string): string | null {
+  if (!pick.startsWith('yt:')) return null;
+  const videoId = pick.slice(3);
+  return isYtVideoId(videoId) ? videoId : null;
+}
+
+export function sanitizeMusicLibrary(raw: unknown): MusicLibraryTrack[] {
+  if (!Array.isArray(raw)) return [];
+  const out: MusicLibraryTrack[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const videoId = typeof rec.videoId === 'string' ? rec.videoId : '';
+    if (!isYtVideoId(videoId) || seen.has(videoId)) continue;
+    seen.add(videoId);
+    out.push({
+      videoId,
+      title: clipLibraryText(rec.title, 'Untitled'),
+      artist: clipLibraryText(rec.artist, ''),
+    });
+    if (out.length >= MAX_MUSIC_LIBRARY) break;
+  }
+  return out;
+}
+
+/** Keeps a built-in jukebox id, or a library pick that is still in the collection. */
+export function sanitizeMusicPick(pick: unknown, library: readonly MusicLibraryTrack[]): MusicPickId {
+  if (isValidJukeboxTrack(pick)) return pick;
+  const videoId = typeof pick === 'string' ? libraryVideoId(pick) : null;
+  if (videoId && library.some((track) => track.videoId === videoId)) {
+    return musicLibraryPickId(videoId);
+  }
+  return 'auto';
+}
+
+function musicPickOrder(library: readonly MusicLibraryTrack[]): MusicPickId[] {
+  return [...JUKEBOX_TRACKS.map((track) => track.id), ...library.map((track) => musicLibraryPickId(track.videoId))];
+}
+
+export function nextMusicPick(cur: string, library: readonly MusicLibraryTrack[], dir: 1 | -1 = 1): MusicPickId {
+  const order = musicPickOrder(library);
+  const idx = order.indexOf(sanitizeMusicPick(cur, library));
+  const start = idx < 0 ? 0 : idx;
+  const step = dir < 0 ? -1 : 1;
+  return order[(start + step + order.length) % order.length];
+}
+
+export function upsertMusicLibrary(
+  library: readonly MusicLibraryTrack[],
+  track: MusicLibraryTrack,
+): MusicLibraryTrack[] {
+  if (!isYtVideoId(track.videoId)) return sanitizeMusicLibrary(library);
+  const without = library.filter((item) => item.videoId !== track.videoId);
+  const next = [
+    ...without,
+    {
+      videoId: track.videoId,
+      title: clipLibraryText(track.title, 'Untitled'),
+      artist: clipLibraryText(track.artist, ''),
+    },
+  ];
+  if (next.length > MAX_MUSIC_LIBRARY) {
+    next.splice(0, next.length - MAX_MUSIC_LIBRARY);
+  }
+  return next;
+}
+
+export function removeMusicLibraryTrack(
+  library: readonly MusicLibraryTrack[],
+  videoId: string,
+): MusicLibraryTrack[] {
+  return library.filter((item) => item.videoId !== videoId);
+}
+
+export function musicPickLabel(pick: string, library: readonly MusicLibraryTrack[], lang: 'en' | 'vi'): string {
+  if (isValidJukeboxTrack(pick)) {
+    const track = getJukeboxTrack(pick);
+    const name = lang === 'vi' ? track.nameVi : track.name;
+    return track.bpm > 0 ? `${name} • ${track.bpm} BPM` : name;
+  }
+  const videoId = libraryVideoId(pick);
+  const found = library.find((track) => track.videoId === videoId);
+  if (!found) return lang === 'vi' ? 'Tự Động' : 'Auto (Scene)';
+  return found.artist ? `${found.title} - ${found.artist}` : found.title;
+}
+
+function clipLibraryText(value: unknown, fallback: string): string {
+  if (typeof value !== 'string') return fallback;
+  const trimmed = value.replace(/\s+/g, ' ').trim().slice(0, 80);
+  return trimmed || fallback;
 }

@@ -17,7 +17,7 @@ import {
   type GameStateData,
   type PlacedDecor,
 } from './gameState.ts';
-import { isValidJukeboxTrack, sanitizeAmbientMix } from './jukebox.ts';
+import { sanitizeAmbientMix, sanitizeMusicLibrary, sanitizeMusicPick } from './jukebox.ts';
 import { isValidSeason } from './seasons.ts';
 import { isValidTouchMode } from './touchInput.ts';
 
@@ -117,6 +117,7 @@ export function deserializeState(raw: string | null): GameStateData {
       Array.isArray(parsed.ownedCats) && parsed.ownedCats.length > 0
         ? parsed.ownedCats
         : fallback.ownedCats;
+    const musicLibrary = sanitizeMusicLibrary(parsed.settings?.musicLibrary);
     return {
       ...fallback,
       ...parsed,
@@ -159,9 +160,8 @@ export function deserializeState(raw: string | null): GameStateData {
         season: isValidSeason(parsed.settings?.season)
           ? parsed.settings.season
           : 'summer',
-        jukeboxTrack: isValidJukeboxTrack(parsed.settings?.jukeboxTrack)
-          ? parsed.settings.jukeboxTrack
-          : 'auto',
+        musicLibrary,
+        jukeboxTrack: sanitizeMusicPick(parsed.settings?.jukeboxTrack, musicLibrary),
         ambientMix: sanitizeAmbientMix(parsed.settings?.ambientMix),
         captainTitle: typeof parsed.settings?.captainTitle === 'string' ? parsed.settings.captainTitle.slice(0, 28) : 'meadow_squire',
         reducedMotion: Boolean(parsed.settings?.reducedMotion),

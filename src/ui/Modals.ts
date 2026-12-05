@@ -12,12 +12,11 @@ import { countClaimableQuests, getQuestProgress, type QuestMetric } from '../sys
 import { getCatCombatStats, getEffectiveBattleDeck, totalBagFishCount, xpNeededForLevel, type SkyMood } from '../systems/gameState.ts';
 import {
   AMBIENT_CHANNELS,
-  getJukeboxTrack,
-  isValidJukeboxTrack,
-  nextJukeboxTrack,
+  musicPickLabel,
+  nextMusicPick,
   sanitizeAmbientMix,
+  sanitizeMusicPick,
   type AmbientChannelId,
-  type JukeboxTrackId,
 } from '../systems/jukebox.ts';
 import { getActivePairBonds, getBondsForBreed, PAIR_BONDS } from '../systems/pairBonds.ts';
 import { serializeState } from '../systems/saveSystem.ts';
@@ -25,6 +24,7 @@ import { SEASON_MAP, isValidSeason, nextSeason, type SeasonId } from '../systems
 import { store } from '../systems/store.ts';
 import { nextTouchMode } from '../systems/touchInput.ts';
 import { getWeatherLabel, nextWeather } from '../systems/weather.ts';
+import { openMusicSearch } from './MusicLibrary.ts';
 import {
   createCatRig,
   drawWoodPanel,
@@ -1993,10 +1993,9 @@ export class ModalController {
 
     // Row 5: Cozy Jukebox Track Selector (♫ MUSIC: [◀] Track Name • BPM [▶], flush [x+52..x+398]!)
     const jy = y + 88;
-    const curTrackId: JukeboxTrackId = isValidJukeboxTrack(cfg.jukeboxTrack) ? cfg.jukeboxTrack : 'auto';
-    const curTrack = getJukeboxTrack(curTrackId);
-    const trackTitle = lang === 'vi' ? curTrack.nameVi : curTrack.name;
-    const trackDisplay = curTrack.bpm > 0 ? `${trackTitle} • ${curTrack.bpm} BPM` : trackTitle;
+    const library = cfg.musicLibrary ?? [];
+    const curTrackId = sanitizeMusicPick(cfg.jukeboxTrack, library);
+    const trackDisplay = musicPickLabel(curTrackId, library, lang);
     root.add(
       makePixelText(s, x + 6, jy, `♫ ${t(lang, 'jukeboxLabel')}:`, {
         font: 'pixel_sm_outline',
@@ -2019,7 +2018,7 @@ export class ModalController {
         hoverHex: 0x7d5034,
         borderHex: 0xb57c49,
         onClick: () => {
-          store.setJukeboxTrack(nextJukeboxTrack(curTrackId, -1));
+          store.setJukeboxTrack(nextMusicPick(curTrackId, library, -1));
           this.onMutate?.();
           this.render();
         },
@@ -2027,23 +2026,26 @@ export class ModalController {
     );
     const jbG = s.add.graphics();
     jbG.fillStyle(0x18101c, 0.92);
-    jbG.fillRect(x + 78, jy - 7, 294, 14);
+    jbG.fillRect(x + 78, jy - 7, 228, 14);
     jbG.lineStyle(1, curTrackId === 'auto' ? 0x8c5f3c : 0xf5c242, 0.9);
-    jbG.strokeRect(x + 78.5, jy - 6.5, 293, 13);
+    jbG.strokeRect(x + 78.5, jy - 6.5, 227, 13);
     root.add(jbG);
     root.add(
-      makePixelText(s, x + 225, jy, trackDisplay, {
-        font: 'pixel_sm_outline',
-        size: 13,
-        color: curTrackId === 'auto' ? '#fff0cf' : '#ffe47a',
-        originX: 0.5,
-        originY: 0.5,
-        letterSpacing: 0,
-      }),
+      fitPixelText(
+        makePixelText(s, x + 192, jy, sanitizePixelText(trackDisplay), {
+          font: 'pixel_sm_outline',
+          size: 13,
+          color: curTrackId === 'auto' ? '#fff0cf' : '#ffe47a',
+          originX: 0.5,
+          originY: 0.5,
+          letterSpacing: 0,
+        }),
+        210,
+      ),
     );
     root.add(
       makeWoodButton(s, {
-        x: x + 387,
+        x: x + 321,
         y: jy,
         w: 22,
         h: 14,
@@ -2053,9 +2055,27 @@ export class ModalController {
         hoverHex: 0x7d5034,
         borderHex: 0xb57c49,
         onClick: () => {
-          store.setJukeboxTrack(nextJukeboxTrack(curTrackId, 1));
+          store.setJukeboxTrack(nextMusicPick(curTrackId, library, 1));
           this.onMutate?.();
           this.render();
+        },
+      }),
+    );
+    root.add(
+      makeWoodButton(s, {
+        x: x + 371,
+        y: jy,
+        w: 54,
+        h: 14,
+        label: t(lang, 'addSong'),
+        fontSize: 6,
+        fillHex: 0x6b2d3a,
+        hoverHex: 0x8a3a4a,
+        borderHex: 0xf5c242,
+        textColor: '#ffe88a',
+        onClick: () => {
+          this.close();
+          openMusicSearch();
         },
       }),
     );

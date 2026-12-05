@@ -323,6 +323,20 @@ const EN = {
   accContrast: 'HI-CONTRAST',
   accMotion: 'CALM MOTION',
   accColorblind: 'PATTERN BAR',
+  // Add a YouTube Music song into the jukebox list
+  addSong: 'ADD',
+  addTitle: 'ADD SONG',
+  addSearch: 'SEARCH',
+  addAction: 'ADD',
+  addAdded: 'ADDED',
+  addRemove: 'REMOVE',
+  addClose: 'CLOSE',
+  addHint: 'Search YouTube Music. ADD puts the song on the music list.',
+  addEmpty: 'No songs found.',
+  addOffline: 'Search unavailable. Paste a YouTube Music link to add one song.',
+  addSaved: 'YOUR SONGS',
+  addNone: 'No added songs yet.',
+  addLink: 'LINKED SONG',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -650,6 +664,19 @@ const VI: Record<I18nKey, string> = {
   accContrast: 'TƯƠNG PHẢN',
   accMotion: 'GIẢM RUNG',
   accColorblind: 'THANH SỌC',
+  addSong: 'ADD',
+  addTitle: 'THÊM BÀI',
+  addSearch: 'TÌM',
+  addAction: 'THÊM',
+  addAdded: 'ĐÃ CÓ',
+  addRemove: 'BỎ',
+  addClose: 'ĐÓNG',
+  addHint: 'Tìm trên YouTube Music. THÊM đưa bài vào danh sách nhạc.',
+  addEmpty: 'Không có bài hát.',
+  addOffline: 'Chưa tìm được. Hãy dán link YouTube Music để thêm một bài.',
+  addSaved: 'BÀI CỦA BẠN',
+  addNone: 'Chưa có bài nào.',
+  addLink: 'BÀI LIÊN KẾT',
 };
 
 export function t(lang: Lang, key: I18nKey): string {
