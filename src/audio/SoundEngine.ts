@@ -752,6 +752,19 @@ export class SoundEngine {
       this.tone(hz, 0.34, 'sine', g * 0.13, 0.012, undefined, i * 0.075);
     });
   }
+
+  shutterClick(): void {
+    const g = this.sfxGain();
+    this.noise(0.03, 3800, g * 0.18, 2.2);
+    this.tone(1100, 0.025, 'square', g * 0.06, 0.001, 480);
+    this.noise(0.045, 2200, g * 0.12, 1.8, 0.035);
+    this.tone(1318.5, 0.12, 'sine', g * 0.09, 0.005, undefined, 0.06);
+  }
+
+  stickerPop(): void {
+    const g = this.sfxGain();
+    this.tone(540, 0.06, 'sine', g * 0.14, 0.003, 980);
+  }
 }
 
 export const sound = new SoundEngine();

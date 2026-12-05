@@ -54,6 +54,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'zen_pruner', title: 'Zen Bonsai Master', titleVi: 'Nghệ Nhân Bonsai', desc: 'Trim a bonsai to 85%+ harmony.', descVi: 'Cắt tỉa một chậu bonsai đạt 85%+ hài hòa.', rewardCoins: 75, iconFrame: 9 },
   { id: 'kitten_keeper', title: 'Kitten Nurturer', titleVi: 'Bảo Mẫu Mèo Con', desc: 'Adopt your first tiny sanctuary kitten!', descVi: 'Nhận nuôi bé mèo con đầu tiên trong vườn!', rewardCoins: 70, iconFrame: 2 },
   { id: 'festival_host', title: 'Evening Festival Host', titleVi: 'Chủ Tiệc Đêm Rằm', desc: 'Host any rotating Sanctuary Festival.', descVi: 'Tổ chức một Lễ Hội Đêm tại khu vườn.', rewardCoins: 85, iconFrame: 6 },
+  { id: 'memory_keeper', title: 'Memory Keeper', titleVi: 'Lưu Giữ Kỷ Niệm', desc: 'Save a Polaroid snapshot to your Scrapbook.', descVi: 'Lưu một tấm ảnh Polaroid vào Sổ Kỷ Niệm.', rewardCoins: 60, iconFrame: 5 },
 ];
 
 export const ACHIEVEMENT_MAP = Object.fromEntries(

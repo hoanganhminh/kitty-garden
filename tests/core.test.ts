@@ -113,6 +113,20 @@ import {
   petAdoptedKitten,
   sanitizeNurseryState,
 } from '../src/systems/kittenTraits.ts';
+import {
+  MAX_SCRAPBOOK_PHOTOS,
+  MAX_THUMB_CHARS,
+  PHOTO_FILTERS,
+  PHOTO_FRAMES,
+  PHOTO_STICKERS,
+  PRESET_CAPTIONS,
+  addScrapbookEntry,
+  clampStickerPos,
+  createDefaultScrapbookState,
+  deleteScrapbookEntry,
+  sanitizeScrapbookState,
+  toggleScrapbookPin,
+} from '../src/systems/scrapbook.ts';
 import { BENTO_CATALOG } from '../src/data/bento.ts';
 import { CAT_BREEDS, pickCatBark, type CatBarkContext } from '../src/data/cats.ts';
 import { HATS, HAT_MAP, SEASONAL_HAT_IDS, TRAILS, WEAPONS, WEAPON_MAP } from '../src/data/cosmetics.ts';
@@ -1272,8 +1286,8 @@ describe('Wardrobe Expansion, Cat Roster, Bentos & Hibachi Fish Grill', () => {
     expect(practiceFeast.bonusCoins).toBeLessThan(legendFeast.bonusCoins);
   });
 
-  it('has 45 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
-    expect(ACHIEVEMENTS).toHaveLength(45);
+  it('has 46 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
+    expect(ACHIEVEMENTS).toHaveLength(46);
 
     const s = createInitialGameState();
     // Initial non-'none' cosmetics = 2 (knight_helm, knight_sword). Add 5 more -> 7 (still locked)
@@ -4043,6 +4057,132 @@ describe('Sprint 23 (GOAL-22) — Kitten Nursery, Coat Genetics & Evening Sanctu
       ...KITTEN_TRAITS.flatMap((tr) => [tr.name, tr.nameVi, tr.perkEn, tr.perkVi]),
       ...PRESET_KITTEN_NAMES.flatMap((n) => [n.en, n.vi]),
       ...FESTIVALS.flatMap((f) => [f.name, f.nameVi, f.desc, f.descVi, f.keepsakeEn, f.keepsakeVi]),
+      ...keys.flatMap((k) => [t('en', k), t('vi', k)]),
+    ];
+    const missing: string[] = [];
+    for (const s of texts) {
+      for (const ch of s.normalize('NFC')) {
+        const cp = ch.codePointAt(0)!;
+        if (cp <= 0xffff) {
+          for (const font of fontSets) {
+            if (!font.ids.has(cp)) {
+              missing.push(`${font.fileName}:${ch}(U+${cp.toString(16).toUpperCase().padStart(4, '0')})`);
+            }
+          }
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+});
+
+describe('Sprint 24 (GOAL-23) — Photo Studio 2.0 (16 Stickers, 5 Frames, 4 Filters & Scrapbook Album)', () => {
+  const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+  it('covers all 16 sticker frames (0..15), 5 frames, 4 filters, 12-photo quota w/ pin protection & save migration', () => {
+    expect(PHOTO_STICKERS).toHaveLength(16);
+    expect(PHOTO_STICKERS.map((s) => s.frame)).toEqual(Array.from({ length: 16 }, (_, i) => i));
+    expect(PHOTO_FRAMES).toHaveLength(5);
+    expect(PHOTO_FILTERS).toHaveLength(4);
+    expect(clampStickerPos(-10, 999)).toEqual({ x: 24, y: 220 });
+
+    const sb = createDefaultScrapbookState();
+    const first = addScrapbookEntry(sb, {
+      createdAt: '2026-12-05',
+      scene: 'garden',
+      zoneLabel: 'MEADOW',
+      caption: 'SUNNY MEADOW NAP',
+      frameId: 'pressed_sakura',
+      filterId: 'pastel',
+      stickerCount: 4,
+      thumbDataUrl: 'data:image/png;base64,AA==',
+    });
+    expect(toggleScrapbookPin(sb, first.id)).toBe(true);
+
+    // Fill past MAX_SCRAPBOOK_PHOTOS (12) — pinned `first` MUST survive eviction!
+    for (let i = 0; i < 15; i++) {
+      addScrapbookEntry(sb, {
+        createdAt: '2026-12-05',
+        scene: i % 2 === 0 ? 'garden' : 'cottage',
+        zoneLabel: 'COTTAGE',
+        caption: `SHOT ${i}`,
+        frameId: 'walnut_brass',
+        filterId: 'sepia',
+        stickerCount: i,
+        thumbDataUrl: '',
+      });
+    }
+    expect(sb.entries).toHaveLength(MAX_SCRAPBOOK_PHOTOS);
+    expect(sb.entries.some((e) => e.id === first.id)).toBe(true);
+    expect(sb.totalSnapshots).toBe(16);
+
+    expect(deleteScrapbookEntry(sb, first.id)).toBe(true);
+    expect(deleteScrapbookEntry(sb, 'missing')).toBe(false);
+
+    // Oversized or non-data URL thumbnails are stripped cleanly
+    const clean = sanitizeScrapbookState({
+      lastFrame: 'bogus',
+      lastFilter: 'noir',
+      entries: [
+        { id: 'x', thumbDataUrl: 'http://evil.example/x.png', frameId: 'walnut_brass', stickerCount: 99 },
+        { id: 'y', thumbDataUrl: `data:image/png;base64,${'A'.repeat(MAX_THUMB_CHARS)}`, scene: 'cottage' },
+      ],
+    });
+    expect(clean.lastFrame).toBe('classic_cream');
+    expect(clean.lastFilter).toBe('natural');
+    expect(clean.entries[0].thumbDataUrl).toBe('');
+    expect(clean.entries[1].thumbDataUrl).toBe('');
+    expect(clean.entries[0].stickerCount).toBe(16);
+
+    const legacy = deserializeState(JSON.stringify({ coins: 10 }));
+    expect(legacy.scrapbook.entries).toEqual([]);
+
+    // Achievement memory_keeper
+    const gs = createInitialGameState();
+    expect(evaluateAchievements(gs).map((a) => a.id)).not.toContain('memory_keeper');
+    addScrapbookEntry(gs.scrapbook, {
+      createdAt: '2026-12-05',
+      scene: 'garden',
+      zoneLabel: 'MEADOW',
+      caption: 'HI',
+      frameId: 'classic_cream',
+      filterId: 'natural',
+      stickerCount: 1,
+      thumbDataUrl: '',
+    });
+    expect(evaluateAchievements(gs).map((a) => a.id)).toContain('memory_keeper');
+
+    // photo_stickers.png on disk
+    const path = join(rootDir, 'public', 'assets', 'sprites', 'photo_stickers.png');
+    expect(existsSync(path)).toBe(true);
+    expect(statSync(path).size).toBeGreaterThan(0);
+
+    // Zero missing EN/VI BMFont glyphs
+    const fontFiles = ['pixel_sm_outline.xml', 'pixel_sm_plain.xml', 'pixel_lg_outline.xml'] as const;
+    const fontSets = fontFiles.map((fileName) => {
+      const xml = readFileSync(join(rootDir, 'public', 'assets', 'fonts', fileName), 'utf8');
+      const ids = new Set<number>();
+      for (const m of xml.matchAll(/<char\s+id="(\d+)"/g)) ids.add(Number(m[1]));
+      return { fileName, ids };
+    });
+    const keys: I18nKey[] = [
+      'studioFrame',
+      'studioFilter',
+      'studioCaption',
+      'studioStickers',
+      'studioAlbum',
+      'studioSnap',
+      'studioExport',
+      'studioUndo',
+      'studioClear',
+      'studioEmpty',
+      'studioSaved',
+    ];
+    const texts: string[] = [
+      ...PHOTO_STICKERS.flatMap((s) => [s.name, s.nameVi]),
+      ...PHOTO_FRAMES.flatMap((f) => [f.name, f.nameVi]),
+      ...PHOTO_FILTERS.flatMap((f) => [f.name, f.nameVi]),
+      ...PRESET_CAPTIONS.flatMap((c) => [c.en, c.vi]),
       ...keys.flatMap((k) => [t('en', k), t('vi', k)]),
     ];
     const missing: string[] = [];

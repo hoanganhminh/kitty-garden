@@ -1,6 +1,6 @@
 {
   "name": "kitty-garden",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "private": true,
   "description": "Kitty Garden: Whiskers & Waves — Cozy 2D pixel-art cat raising, sunset fishing, and lane-defense RPG",
   "type": "module",
@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "assets:generate": "py tools/generate_sprites.py; py tools/generate_parallax.py; py tools/generate_garden_pack.py; py tools/generate_font.py; py tools/generate_ch6_7.py; py tools/generate_ch8_10.py; py tools/generate_mega_pack.py; py tools/generate_cottage_pack.py; py tools/generate_cavern_pack.py; py tools/generate_regatta_bonsai_pack.py; py tools/generate_kittens_pack.py",
+    "assets:generate": "py tools/generate_sprites.py; py tools/generate_parallax.py; py tools/generate_garden_pack.py; py tools/generate_font.py; py tools/generate_ch6_7.py; py tools/generate_ch8_10.py; py tools/generate_mega_pack.py; py tools/generate_cottage_pack.py; py tools/generate_cavern_pack.py; py tools/generate_regatta_bonsai_pack.py; py tools/generate_kittens_pack.py; py tools/generate_stickers_pack.py",
     "verify:visual": "py tools/verify_visual.py",
     "package:itch": "py tools/package_itch.py",
     "record:showcase": "py tools/record_showcase.py"

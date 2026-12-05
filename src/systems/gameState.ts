@@ -8,6 +8,7 @@ import { createDefaultCottageState, type CottageSaveState } from './cottageLayou
 import { createDefaultFestivalState, type FestivalSaveState } from './festivals.ts';
 import { createDefaultNurseryState, type NurserySaveState } from './kittenTraits.ts';
 import { createDefaultRegattaState, type RegattaSaveState } from './regattaSim.ts';
+import { createDefaultScrapbookState, type ScrapbookSaveState } from './scrapbook.ts';
 import type { DailyQuestBoard } from './dailyQuests.ts';
 import type { SizeCrown } from './fishingSim.ts';
 import type { ActiveBentoBuff } from './grillSim.ts';
@@ -115,6 +116,7 @@ export interface GameStateData {
   bonsai: BonsaiSaveState;
   nursery: NurserySaveState;
   festivals: FestivalSaveState;
+  scrapbook: ScrapbookSaveState;
   fishBag: Record<string, number>; // fishId -> count
   fishDex: Record<string, FishDexEntry>;
   activeBento: ActiveBentoBuff | null;
@@ -167,6 +169,7 @@ export function createInitialGameState(): GameStateData {
     bonsai: createDefaultBonsaiState(),
     nursery: createDefaultNurseryState(),
     festivals: createDefaultFestivalState(),
+    scrapbook: createDefaultScrapbookState(),
     fishBag: { sardine: 1 },
     fishDex: {},
     activeBento: null,

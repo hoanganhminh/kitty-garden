@@ -53,6 +53,7 @@ import { MapModalController, type MapTab } from '../ui/MapModal.ts';
 import { MenuDrawerController, type MenuModalKind } from '../ui/MenuDrawer.ts';
 import { ModalController, type ModalKind } from '../ui/Modals.ts';
 import { NurseryModalController, type NurseryTab } from '../ui/NurseryModal.ts';
+import { PhotoStudioController } from '../ui/PhotoStudio.ts';
 import { TouchControls } from '../ui/TouchControls.ts';
 import {
   bindAchievementToast,
@@ -283,7 +284,7 @@ export class GardenScene extends Phaser.Scene {
   private critters: WildlifeCritter[] = [];
   private hudLayer: (Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible)[] = [];
   private photoModeActive = false;
-  private photoOverlay: Phaser.GameObjects.Container | null = null;
+  private photoStudio!: PhotoStudioController;
   private petMeTag: Phaser.GameObjects.Container | null = null;
   private activeBark: {
     actor: GardenCatActor;
@@ -402,7 +403,6 @@ export class GardenScene extends Phaser.Scene {
     this.hudLayer = [];
     this.input.mouse?.disableContextMenu();
     this.photoModeActive = false;
-    this.photoOverlay = null;
     this.petMeTag = null;
     this.secretSpawnTimer = 1.8;
 
@@ -562,6 +562,24 @@ export class GardenScene extends Phaser.Scene {
     this.syncKittenActors();
     this.rebuildFestivalLayer();
 
+    this.photoStudio = new PhotoStudioController(this, {
+      sceneKind: 'garden',
+      getZoneLabel: () => {
+        const z = GARDEN_ZONES.find((gz) => gz.id === this.currentZone) ?? GARDEN_ZONES[0];
+        return t(store.state.settings.lang, z.i18nKey);
+      },
+      getMetaStamp: () => {
+        const lang = store.state.settings.lang;
+        const seasonId: SeasonId = isValidSeason(store.state.settings.season)
+          ? store.state.settings.season
+          : 'summer';
+        const sPart = seasonId !== 'summer' ? `${t(lang, SEASON_MAP[seasonId].i18nKey)} • ` : '';
+        return `${sPart}${this.getMoodLabel(lang)} • ${getWeatherLabel(store.state.settings.weather, lang).toUpperCase()}`;
+      },
+      onMount: () => this.syncCameraLayers(),
+      onExit: () => this.setPhotoMode(false),
+    });
+
     const unsubPortrait = mobileBridge.onPortraitChange(() => {
       this.syncHudPortraitVisibility();
       this.syncTouchControlsVisibility();
@@ -646,6 +664,7 @@ export class GardenScene extends Phaser.Scene {
       this.mapModal?.destroy();
       this.menuDrawer?.destroy();
       this.nurseryModal?.destroy();
+      this.photoStudio?.destroy();
       this.clearActiveBark();
       this.pairHeartSprites = [];
       this.kittenActors = [];
@@ -903,6 +922,16 @@ export class GardenScene extends Phaser.Scene {
         if (h) this.handlePetCat(h);
       },
       photoMode: (active: boolean) => this.setPhotoMode(Boolean(active)),
+      demoPhotoStudio: () => {
+        this.setPhotoMode(true);
+        this.photoStudio.demoDecoratedShot();
+        this.syncCameraLayers();
+      },
+      openScrapbook: () => {
+        this.setPhotoMode(true);
+        this.photoStudio.openAlbum();
+        this.syncCameraLayers();
+      },
       openQuests: () => {
         this.closeAllOverlays();
         this.modals.setAchTab('quests');
@@ -4309,152 +4338,11 @@ export class GardenScene extends Phaser.Scene {
     setAchievementToastsVisible(this, !active);
     this.syncTouchControlsVisibility();
 
-    if (this.photoOverlay) {
-      this.photoOverlay.destroy(true);
-      this.photoOverlay = null;
-    }
-
-    if (!active) return;
-
-    const lang = store.state.settings.lang;
-    const overlay = this.add.container(0, 0).setDepth(960).setScrollFactor(0);
-    const frame = this.add.graphics();
-
-    // Cozy warm cream Polaroid snapshot mat framing the 480x270 canvas
-    frame.fillStyle(0xf6ecd6, 1);
-    frame.fillRect(0, 0, 480, 9); // top border
-    frame.fillRect(0, 0, 10, 270); // left border
-    frame.fillRect(470, 0, 10, 270); // right border
-    frame.fillRect(0, 241, 480, 29); // classic thick Polaroid bottom chin
-
-    // Subtle warm parchment shadow edge & walnut outer hairline
-    frame.lineStyle(1, 0x3b2620, 1);
-    frame.strokeRect(0.5, 0.5, 479, 269);
-    frame.lineStyle(1, 0xdac7a4, 1);
-    frame.strokeRect(9.5, 8.5, 461, 233);
-    frame.lineStyle(1, 0x2c1d24, 0.92);
-    frame.strokeRect(10.5, 9.5, 459, 231);
-
-    // Cute retro wooden/gold corner photo-mount tabs
-    frame.fillStyle(0x6b452e, 0.88);
-    frame.fillTriangle(10, 9, 20, 9, 10, 19);
-    frame.fillTriangle(470, 9, 460, 9, 470, 19);
-    frame.fillTriangle(10, 241, 20, 241, 10, 231);
-    frame.fillTriangle(470, 241, 460, 241, 470, 231);
-    frame.fillStyle(0xe5b853, 0.85);
-    frame.fillRect(11, 10, 2, 2);
-    frame.fillRect(467, 10, 2, 2);
-    frame.fillRect(11, 238, 2, 2);
-    frame.fillRect(467, 238, 2, 2);
-    overlay.add(frame);
-
-    // Nostalgic warm bottom-left Polaroid stamp (crisp pixel_sm_plain dark espresso ink on cream!)
-    const zoneDef = GARDEN_ZONES.find((z) => z.id === this.currentZone) ?? GARDEN_ZONES[0];
-    const zoneLbl = t(lang, zoneDef.i18nKey);
-    const moodLbl = this.getMoodLabel(lang);
-    const weatherLbl = getWeatherLabel(store.state.settings.weather, lang).toUpperCase();
-    overlay.add(
-      makePixelText(this, 16, 250, '★ KITTY GARDEN • WHISKERS & WAVES', {
-        font: 'pixel_sm_plain',
-        color: 0x3b2621,
-        originX: 0,
-        originY: 0.5,
-      }),
-    );
-    const seasonId: SeasonId = isValidSeason(store.state.settings.season) ? store.state.settings.season : 'summer';
-    const seasonPart = seasonId !== 'summer' ? ` • ${t(lang, SEASON_MAP[seasonId].i18nKey)}` : '';
-    overlay.add(
-      makePixelText(this, 16, 262, `${zoneLbl}${seasonPart} • ${moodLbl} • ${weatherLbl}`, {
-        font: 'pixel_sm_plain',
-        color: 0x6f513d,
-        originX: 0,
-        originY: 0.5,
-      }),
-    );
-
-    // Separate action pills group so PNG snapshots capture the pure Polaroid without buttons!
-    const btnGroup = this.add.container(0, 0);
-    btnGroup.add(
-      makeWoodButton(this, {
-        x: 374,
-        y: 255,
-        w: 64,
-        h: 17,
-        label: lang === 'vi' ? 'LƯU PNG' : 'SAVE PNG',
-        fontSize: 5,
-        fillHex: 0x3b6b48,
-        hoverHex: 0x4d875c,
-        borderHex: 0xd9a441,
-        depth: 965,
-        onClick: () => this.capturePhotoSnapshot(btnGroup),
-      }),
-    );
-    btnGroup.add(
-      makeWoodButton(this, {
-        x: 438,
-        y: 255,
-        w: 54,
-        h: 17,
-        label: lang === 'vi' ? 'THOÁT [P]' : 'EXIT [P]',
-        fontSize: 5,
-        fillHex: 0x693e2e,
-        hoverHex: 0x85503b,
-        borderHex: 0xb5865a,
-        depth: 965,
-        onClick: () => this.setPhotoMode(false),
-      }),
-    );
-    overlay.add(btnGroup);
-    this.photoOverlay = overlay;
-  }
-
-  private capturePhotoSnapshot(btnGroup: Phaser.GameObjects.Container): void {
-    const lang = store.state.settings.lang;
-    btnGroup.setVisible(false);
-
-    const restore = () => {
-      if (btnGroup.active) btnGroup.setVisible(true);
-    };
-    const triggerFlash = () => {
-      const flash = this.add.rectangle(240, 135, 480, 270, 0xfffdf2, 0.78).setDepth(990).setScrollFactor(0);
-      this.tweens.add({
-        targets: flash,
-        alpha: 0,
-        duration: 240,
-        ease: 'Quad.Out',
-        onComplete: () => flash.destroy(),
-      });
-      sound.coin();
-      spawnFloatingText(
-        this,
-        240,
-        220,
-        lang === 'vi' ? '★ ĐÃ LƯU ẢNH PNG!' : '★ SNAPSHOT SAVED!',
-        '#ffe88a',
-        9,
-      );
-    };
-
-    try {
-      this.game.renderer.snapshot((img) => {
-        try {
-          if (img instanceof HTMLImageElement && typeof document !== 'undefined') {
-            const link = document.createElement('a');
-            link.href = img.src;
-            link.download = 'kitty-garden-photo.png';
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-          }
-        } catch {
-          // Graceful no-op in restricted/headless contexts
-        }
-        restore();
-        triggerFlash();
-      });
-      this.time.delayedCall(350, restore);
-    } catch {
-      restore();
+    if (active) {
+      this.photoStudio?.open();
+      this.syncCameraLayers();
+    } else {
+      this.photoStudio?.close();
     }
   }
 

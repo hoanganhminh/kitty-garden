@@ -1,15 +1,13 @@
-# Current Sprint — Sprint 24 (`GOAL-23`: Photo Studio 2.0 — 16 Stickers, 5 Frames, 4 Filters & Scrapbook Album → `v0.24.0`)
+# Current Sprint — Sprint 25 (`GOAL-24` → `v0.25.0` / `v2.0.0` Milestone: Weekly Challenge Arena, Prestige Stars, Gamepad API, Accessibility & Store-Launch Kit)
 
 - **Status**: `IN PROGRESS`
-- **Previous Sprint**: Sprint 23 (`GOAL-22`, `v0.23.0`, **`10.0 / 10`**, `96/96` Vitest, `64/64` Playwright screenshots, `0` errors)
-- **Open Backlog Tasks**: `35` (`GOAL-23` → `GOAL-29`, auto-evolve threshold: `25`)
-- **Pre-baked & Verified Assets (`10/10`)**: `tools/generate_stickers_pack.py` → `public/assets/sprites/photo_stickers.png` (`96×96`, `4×4` of `24×24`, 16 glossy binary-alpha pixel stickers!), plus pure `src/systems/scrapbook.ts`!
+- **Previous Sprint**: Sprint 24 (`GOAL-23`, `v0.24.0`, **`10.0 / 10`**, `97/97` Vitest, `65/65` Playwright screenshots, `0` errors)
+- **Open Backlog Tasks**: `30` (`GOAL-24` → `GOAL-29`, auto-evolve threshold: `25`)
+- **Pre-written Pure Systems**: `src/systems/weeklyArena.ts`, `src/systems/prestige.ts`, `src/systems/gamepadInput.ts`!
 
-## Sprint 24 Goals (`KG-230` .. `KG-234`)
-1. **`KG-230` & `KG-231` & `KG-232`**: Build reusable **`src/ui/PhotoStudio.ts`** (`PhotoStudioController`, `depth = 955`) replacing static plain photo mode in both **`GardenScene`** & **`CottageScene`**!
-   - **16 draggable, right-click-flippable, undoable pixel stickers** (`photo_stickers.png`, `24×24`, crisp integer pixel snapping!).
-   - **5 switchable vintage pixel frames** (*Classic Cream*, *Sakura Press*, *Walnut Brass*, *Starlight Stamp*, *Sunset Card*) w/ cycleable bilingual `EN`/`VI` captions & zone/season stamp!
-   - **4 live color-grade filters** (*Natural*, *Warm Sepia*, *Twilight*, *Sakura Soft*)!
-   - One-click **SAVE TO ALBUM** (captures compressed thumbnail via `renderer.snapshot()` into `store.saveScrapbookPhoto(...)`!) + **PNG EXPORT** download + **ALBUM (X/12)** corkboard modal!
-2. **`KG-233`**: Persistent in-game **Scrapbook Album** (`2×3` paginated 2-page corkboard storing up to `12` snapshots, pin/favorite protection, delete, frame/caption/date badges, full-res thumbnail preview!).
-3. **`KG-234`**: Camera shutter `shutterClick()` & `stickerPop()` SFX in `SoundEngine.ts`, 1 new achievement (`memory_keeper` → **`46` total!**), suppress achievement toasts & HUD during capture, Vitest scrapbook quota/pin/migration tests & Playwright Photo Studio 2.0 verification (`57_photo_studio_v2.png`) @ 0 errors!
+## Sprint 25 Goals (`KG-240` .. `KG-244`)
+1. **`KG-240`**: Wire **`weeklyArena`** into `gameState.ts`, `saveSystem.ts`, `store.ts` & add crisp **`ArenaPrestigeModal.ts`** (`ARENA` tab displaying deterministic ISO-week `YYYY-Www` seeded Cup, 2–3 rotating modifiers w/ score multipliers, Bronze/Silver/Gold/Crown medals & 1-tap `LAUNCH CHALLENGE ▶` straight into `BattleScene` applying active modifier multipliers!).
+2. **`KG-241`**: Wire **`PRESTIGE`** tab inside `ArenaPrestigeModal.ts` showing total Mastery Prestige Stars (`★..★★★★★`), 5 golden **100% Codex Crowns** (*Fishdex*, *Wardrobe*, *Decor*, *Campaign*, *Relics*), and switchable bilingual **`EN`/`VI` Captain Vanity Titles** persisted in `settings.captainTitle`!
+3. **`KG-242`**: Wire **`gamepadPoller`** (`src/systems/gamepadInput.ts`) live inside `GardenScene` & `BattleScene` `update()` loops (analog stick/D-pad walk, `A` pet/slash, `B` dash/close, `X` cannon, `Start` menu)!
+4. **`KG-243`**: Add **Accessibility Settings** (`highContrast`, `reducedMotion`, `colorblindBar`) persisted in `settings` + save migration + applied safely to screen shake (`reducedMotion`), fishing tension bar pattern notches (`colorblindBar`), and crisp toggle pills in Settings!
+5. **`KG-244`**: Refresh `README.md` showcase gallery w/ all new Sprint 19–25 captures (`cottage`, `cavern`, `regatta`, `bonsai`, `nursery`, `festival_lantern`, `photo_studio`, `mobile_portrait`, `world_map`), update `docs/PUBLISHING.md` v2.0.0 launch checklist + 2 new achievements (`weekly_challenger`, `grand_prestige` → **`48` total!**), Vitest tests (**100+ tests!**), Playwright verification & `v2.0.0` itch.io web zip!

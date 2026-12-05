@@ -302,6 +302,18 @@ const EN = {
   hostBtn: 'HOST ★',
   activeTag: 'ACTIVE ✓',
   geneticsBtn: 'PAIR ADOPT',
+  // Photo Studio 2.0 & Scrapbook Album
+  studioFrame: 'FRAME',
+  studioFilter: 'FILTER',
+  studioCaption: 'TEXT',
+  studioStickers: 'STICKERS',
+  studioAlbum: 'ALBUM',
+  studioSnap: 'SNAP ★',
+  studioExport: 'PNG',
+  studioUndo: 'UNDO',
+  studioClear: 'CLEAR',
+  studioEmpty: 'No snapshots yet! Press SNAP ★ to save memories.',
+  studioSaved: 'SAVED TO ALBUM! ★',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -608,6 +620,18 @@ const VI: Record<I18nKey, string> = {
   hostBtn: 'MỞ TIỆC ★',
   activeTag: 'ĐANG MỞ ✓',
   geneticsBtn: 'LAI GIỐNG',
+  // Photo Studio 2.0 & Scrapbook Album
+  studioFrame: 'KHUNG',
+  studioFilter: 'MÀU',
+  studioCaption: 'CHỮ',
+  studioStickers: 'NHÃN',
+  studioAlbum: 'ALBUM',
+  studioSnap: 'CHỤP ★',
+  studioExport: 'PNG',
+  studioUndo: 'HOÀN',
+  studioClear: 'XÓA',
+  studioEmpty: 'Chưa có ảnh nào! Bấm CHỤP ★ để lưu kỷ niệm nhé.',
+  studioSaved: 'ĐÃ LƯU ALBUM! ★',
 };
 
 export function t(lang: Lang, key: I18nKey): string {

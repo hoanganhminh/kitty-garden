@@ -91,3 +91,7 @@
 1. **Clean unidirectional chunk graph kills bundler warnings permanently**: Grouping `src/data/`, `src/systems/`, `src/audio/`, and `src/platform/` into `game-data` while placing `src/ui/` + `src/fx/` into `game-ui` removed Rollup's circular dependency (`store -> sound`) completely with `index` staying ultra-lean at `219 kB` (`67 kB` gzip).
 2. **Audit `edit_file` replacement counts immediately**: Catching `Applied 11 edits (13 replacements)` before running builds caught two duplicate lines (`SHUTDOWN` cleanup & `mapModal` `onClose`) in 5 seconds instead of chasing runtime leaks later.
 3. **Symmetric 4×2 + 4×2 + 6 Menu Hub scales gracefully**: Expanding from 6 → 8 Play tiles and 6 → 8 Sanctuary tiles while maintaining `400px` outer width gave every single scene, mini-game, nursery & festival 1-tap access with zero visual clutter.
+
+## Sprint 24 Retrospective (`v0.24.0` • Photo Studio 2.0 & Scrapbook Album — `10.0 / 10`)
+1. **Extract reusable controllers instead of duplicating overlays across scenes**: Replacing legacy inline Polaroid code in both `GardenScene` (`-148` lines) and `CottageScene` (`-97` lines) with a single camera-agnostic `PhotoStudioController` gave both scenes full 16-sticker, 5-frame, 4-filter & 12-photo Scrapbook Album parity with zero regressions.
+2. **Screen-space pointer coords make `uiCam` drag accurate under zoom**: Reading `pointer.x`/`pointer.y` directly when dragging stickers guarantees `1:1` cursor lock even while `GardenScene`'s world camera is zoomed `1.5×` or `2×`.

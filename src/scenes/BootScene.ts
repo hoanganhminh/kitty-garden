@@ -83,6 +83,7 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('bonsai_sheet', './assets/sprites/bonsai_sheet.png', { frameWidth: 48, frameHeight: 48 });
     this.load.spritesheet('kittens_sheet', './assets/sprites/kittens_sheet.png', { frameWidth: 16, frameHeight: 16 });
     this.load.spritesheet('festival_props', './assets/sprites/festival_props.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('photo_stickers', './assets/sprites/photo_stickers.png', { frameWidth: 24, frameHeight: 24 });
     this.load.spritesheet('trees_sheet', './assets/sprites/trees_sheet.png', { frameWidth: 48, frameHeight: 64 });
     this.load.spritesheet('structures_sheet', './assets/sprites/structures_sheet.png', { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('emotes_sheet', './assets/sprites/emotes_sheet.png', { frameWidth: 16, frameHeight: 16 });

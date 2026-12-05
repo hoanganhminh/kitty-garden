@@ -40,6 +40,14 @@ import {
   type KittenCoatId,
 } from './kittenTraits.ts';
 import {
+  addScrapbookEntry,
+  deleteScrapbookEntry,
+  toggleScrapbookPin as toggleScrapbookPinPure,
+  type PhotoFilterId,
+  type PhotoFrameId,
+  type ScrapbookEntry,
+} from './scrapbook.ts';
+import {
   buyOrSelectSurface,
   buyOrToggleFurniture,
   movePlacedFurniture,
@@ -555,6 +563,30 @@ class GameStore {
     this.state.festivals.lanternsReleased += 1;
     this.state.coins += 2;
     this.emit();
+  }
+
+  saveScrapbookPhoto(entry: Omit<ScrapbookEntry, 'id' | 'pinned'>): ScrapbookEntry {
+    const saved = addScrapbookEntry(this.state.scrapbook, entry);
+    this.emit(true);
+    return saved;
+  }
+
+  toggleScrapbookPin(id: string): boolean | null {
+    const next = toggleScrapbookPinPure(this.state.scrapbook, id);
+    if (next !== null) this.emit(true);
+    return next;
+  }
+
+  deleteScrapbookPhoto(id: string): boolean {
+    const ok = deleteScrapbookEntry(this.state.scrapbook, id);
+    if (ok) this.emit(true);
+    return ok;
+  }
+
+  setPhotoPrefs(frameId: PhotoFrameId, filterId: PhotoFilterId): void {
+    this.state.scrapbook.lastFrame = frameId;
+    this.state.scrapbook.lastFilter = filterId;
+    this.emit(true);
   }
 
   collectGrassSecret(coins: number, bond = 1): void {

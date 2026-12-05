@@ -594,6 +594,13 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "55_nursery_modal.png"))
             print("Saved 55_nursery_modal.png")
 
+            # Sprint 24 (GOAL-23): Photo Studio 2.0 (16 Stickers, 5 Frames, 4 Filters & Scrapbook Album)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.closeOverlays()")
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.demoPhotoStudio()")
+            page.wait_for_timeout(360)
+            page.screenshot(path=str(OUT_DIR / "57_photo_studio_v2.png"))
+            print("Saved 57_photo_studio_v2.png")
+
             browser.close()
     finally:
         server.terminate()
@@ -608,7 +615,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 64 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 65 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

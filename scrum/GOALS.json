@@ -2,8 +2,8 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.23.0",
-  "currentSprint": 24,
+  "version": "0.24.0",
+  "currentSprint": 25,
   "totalSprintsPlanned": 30,
   "autoEvolveThreshold": 25,
   "goals": [
@@ -313,7 +313,7 @@
       "id": "GOAL-23",
       "sprint": 24,
       "name": "Photo Studio 2.0 (Stickers, Frames, Filters & Scrapbook Album)",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "Upgraded Polaroid Photo Studio with 16 draggable/flippable pixel cat, fish & sparkle stickers snapped crisply to virtual coordinates",
         "5 selectable vintage & cozy pixel borders (Classic Cream, Pressed Sakura, Walnut Brass, Starlight Stamp, Sunset Postcard) with bilingual EN/VI caption stamps",

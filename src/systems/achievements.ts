@@ -120,6 +120,8 @@ function isConditionMet(state: GameStateData, id: string): boolean {
       return (state.nursery?.kittens?.length ?? 0) >= 1;
     case 'festival_host':
       return (state.festivals?.hostedFestivals?.length ?? 0) >= 1;
+    case 'memory_keeper':
+      return (state.scrapbook?.totalSnapshots ?? 0) >= 1;
     default:
       return false;
   }

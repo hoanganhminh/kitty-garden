@@ -37,6 +37,7 @@ import { mobileBridge } from '../systems/mobileBridge.ts';
 import { SEASON_MAP, isValidSeason, type SeasonId } from '../systems/seasons.ts';
 import { store } from '../systems/store.ts';
 import { getWeatherLabel, type WeatherKind } from '../systems/weather.ts';
+import { PhotoStudioController } from '../ui/PhotoStudio.ts';
 import {
   bindAchievementToast,
   createCatRig,
@@ -270,9 +271,9 @@ export class CottageScene extends Phaser.Scene {
   private decorPageRow: Phaser.GameObjects.Container | null = null;
   private decorPageTxt: Phaser.GameObjects.BitmapText | null = null;
 
-  // Polaroid photo mode
+  // Polaroid photo studio 2.0
   private photoModeActive = false;
-  private photoOverlay: Phaser.GameObjects.Container | null = null;
+  private photoStudio: PhotoStudioController | null = null;
 
   // PostFX & input
   private atmosphereFx: CozyAtmospherePostFX | null = null;
@@ -310,7 +311,7 @@ export class CottageScene extends Phaser.Scene {
     this.decorRoot = null;
     this.decorBody = null;
     this.photoModeActive = false;
-    this.photoOverlay = null;
+    this.photoStudio = null;
     this.hudNodes = [];
     this.propNodes.clear();
     this.actors = [];
@@ -355,6 +356,18 @@ export class CottageScene extends Phaser.Scene {
     // HUD & hint strip
     this.buildHud();
     this.buildDragHint();
+    this.photoStudio = new PhotoStudioController(this, {
+      sceneKind: 'cottage',
+      getZoneLabel: () => t(store.state.settings.lang, 'cottageTitle'),
+      getMetaStamp: () => {
+        const lang = store.state.settings.lang;
+        const cozy = computeCottageCozyScore(store.state.cottage);
+        const seasonId = this.getSeason();
+        const sPart = seasonId !== 'summer' ? `${t(lang, SEASON_MAP[seasonId].i18nKey)} • ` : '';
+        return `★ ${cozy} ${t(lang, 'cottageCozy')} • ${sPart}${this.getMoodLabel(lang)}`;
+      },
+      onExit: () => this.setPhotoMode(false),
+    });
     bindAchievementToast(
       this,
       (fn) => store.onAchievement(fn),
@@ -3845,99 +3858,10 @@ export class CottageScene extends Phaser.Scene {
     this.syncHudPortraitVisibility();
     setAchievementToastsVisible(this, !active);
 
-    if (this.photoOverlay) {
-      this.photoOverlay.destroy(true);
-      this.photoOverlay = null;
-    }
-
     if (active) {
-      const lang = store.state.settings.lang;
-      const cozy = computeCottageCozyScore(store.state.cottage);
-      const count = store.state.cottage.placedFurniture.length;
-      const overlay = this.add.container(0, 0).setDepth(960);
-
-      const frame = this.add.graphics();
-      // Vintage cream Polaroid snapshot mat matching GardenScene
-      frame.fillStyle(0xf6ecd6, 1);
-      frame.fillRect(0, 0, VIEW_W, 9);
-      frame.fillRect(0, 0, 10, VIEW_H);
-      frame.fillRect(VIEW_W - 10, 0, 10, VIEW_H);
-      frame.fillRect(0, 241, VIEW_W, 29);
-
-      frame.lineStyle(1, 0x3b2620, 1);
-      frame.strokeRect(0.5, 0.5, VIEW_W - 1, VIEW_H - 1);
-      frame.lineStyle(1, 0xdac7a4, 1);
-      frame.strokeRect(9.5, 8.5, VIEW_W - 19, 233);
-      frame.lineStyle(1, 0x2c1d24, 0.92);
-      frame.strokeRect(10.5, 9.5, VIEW_W - 21, 231);
-
-      // Cute retro wooden/gold corner photo-mount tabs
-      frame.fillStyle(0x6b452e, 0.88);
-      frame.fillTriangle(10, 9, 20, 9, 10, 19);
-      frame.fillTriangle(470, 9, 460, 9, 470, 19);
-      frame.fillTriangle(10, 241, 20, 241, 10, 231);
-      frame.fillTriangle(470, 241, 460, 241, 470, 231);
-      frame.fillStyle(0xe5b853, 0.85);
-      frame.fillRect(11, 10, 2, 2);
-      frame.fillRect(467, 10, 2, 2);
-      frame.fillRect(11, 238, 2, 2);
-      frame.fillRect(467, 238, 2, 2);
-      overlay.add(frame);
-
-      const titleLine =
-        lang === 'vi'
-          ? `★ NHÀ MÈO ẤM • ★ ${cozy} ẤM CÚNG`
-          : `★ KITTY COTTAGE • ★ ${cozy} COZY`;
-      overlay.add(
-        makePixelText(this, 16, 250, titleLine, {
-          font: 'pixel_sm_plain',
-          color: 0x3b2621,
-          originX: 0,
-          originY: 0.5,
-        }),
-      );
-
-      const seasonId = this.getSeason();
-      const moodLbl = this.getMoodLabel(lang);
-      const weatherLbl = getWeatherLabel(this.getWeather(), lang).toUpperCase();
-      const seasonPart = seasonId !== 'summer' ? `${t(lang, SEASON_MAP[seasonId].i18nKey)} • ` : '';
-      const subLine = `${seasonPart}${moodLbl} • ${weatherLbl} • ${count} ${lang === 'vi' ? 'MÓN' : 'ITEMS'}`;
-      overlay.add(
-        makePixelText(this, 16, 261, subLine, {
-          font: 'pixel_sm_plain',
-          color: 0x6b4b3e,
-          originX: 0,
-          originY: 0.5,
-        }),
-      );
-
-      overlay.add(
-        makePixelText(
-          this,
-          VIEW_W - 16,
-          256,
-          lang === 'vi' ? '[P] / CHẠM ĐỂ THOÁT' : '[P] / CLICK TO EXIT',
-          {
-            font: 'pixel_sm_plain',
-            color: 0x7d5d4d,
-            originX: 1,
-            originY: 0.5,
-          },
-        ),
-      );
-
-      // Click anywhere exits Photo Mode
-      const exitHit = this.add
-        .rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, 0x000000, 0)
-        .setInteractive({ useHandCursor: true });
-      exitHit.on('pointerdown', () => {
-        this.pointerConsumed = true;
-        sound.uiClick();
-        this.setPhotoMode(false);
-      });
-      overlay.add(exitHit);
-
-      this.photoOverlay = overlay;
+      this.photoStudio?.open();
+    } else {
+      this.photoStudio?.close();
     }
 
     this.pushMobileSnapshot(true);
@@ -4362,7 +4286,8 @@ export class CottageScene extends Phaser.Scene {
     this.decorFlavorTxt = null;
     this.decorPageRow = null;
     this.decorPageTxt = null;
-    this.photoOverlay = null;
+    this.photoStudio?.destroy();
+    this.photoStudio = null;
     this.windowSkyImg = null;
     this.windowSkyMood = null;
     this.atmosphereFx = null;
