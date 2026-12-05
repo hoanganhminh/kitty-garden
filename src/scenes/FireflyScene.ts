@@ -184,8 +184,10 @@ export class FireflyScene extends Phaser.Scene {
     this.touchControls.container.setScrollFactor(0);
     this.syncTouchControlsVisibility();
     const unsubPortrait = mobileBridge.onPortraitChange(() => this.syncTouchControlsVisibility());
+    const unsubCluster = mobileBridge.onLandscapeClusterChange(() => this.syncTouchControlsVisibility());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       unsubPortrait();
+      unsubCluster();
       this.touchControls?.destroy();
     });
 
@@ -559,7 +561,7 @@ export class FireflyScene extends Phaser.Scene {
     const visible =
       !this.sim.finished &&
       !this.resultsShown &&
-      !mobileBridge.isPortraitActive() &&
+      !mobileBridge.hidesCanvasTouch() &&
       shouldShowTouchControls(
         store.state.settings.touchControls,
         this.isTouchDevice,

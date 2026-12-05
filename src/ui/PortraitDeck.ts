@@ -7,9 +7,10 @@ import {
   type MobileHudSnapshot,
   type ModalKindId,
 } from '../systems/mobileBridge.ts';
-import { computeJoystickVector } from '../systems/touchInput.ts';
+import { computeJoystickVector, detectCoarsePointer } from '../systems/touchInput.ts';
 import {
   computePortraitStageLayout,
+  isLandscapePhoneViewport,
   isPortraitViewport,
   togglePortraitFrameMode,
   type PortraitFrameMode,
@@ -23,6 +24,7 @@ export interface KittyPortraitDebugHandle {
   getLayout: () => PortraitStageLayout;
   isPortrait: () => boolean;
   refresh: () => PortraitStageLayout;
+  setCoarse: (coarse: boolean | null) => void;
 }
 
 declare global {
@@ -406,8 +408,14 @@ export class PortraitDeck {
   private readonly langEnEl: HTMLSpanElement;
   private readonly langViEl: HTMLSpanElement;
   private readonly bodyEl: HTMLDivElement;
+  private readonly clusterEl: HTMLElement;
+  private readonly landActionBtn: HTMLButtonElement;
+  private readonly landActionLabel: HTMLSpanElement;
 
   private preferredFrame: PortraitFrameMode = 'fill';
+  private isLandscapePhone = false;
+  private clusterShown = false;
+  private coarseOverride: boolean | null = null;
   private lastLayout: PortraitStageLayout;
   private isPortrait = false;
   private snap: MobileHudSnapshot = mobileBridge.getSnapshot();
@@ -444,6 +452,7 @@ export class PortraitDeck {
     this.stageFrameEl = this.requireElement('stage-frame');
     this.containerEl = this.requireElement('game-container');
     this.deckEl = this.requireElement('portrait-deck');
+    this.clusterEl = this.requireElement('landscape-cluster');
 
     // --- Build persistent #portrait-header DOM once ---
     this.headerEl.textContent = '';
@@ -514,7 +523,10 @@ export class PortraitDeck {
     });
 
     hdrActions.append(this.frameBtnEl, this.mapHdrBtnEl, this.menuHdrBtnEl);
-    this.headerEl.append(hudPill, hdrActions);
+    const headerColumn = document.createElement('div');
+    headerColumn.className = 'kg-handheld-column';
+    headerColumn.append(hudPill, hdrActions);
+    this.headerEl.append(headerColumn);
 
     // --- Build persistent #portrait-deck shell (trim bar + body slot) once ---
     this.deckEl.textContent = '';
@@ -551,7 +563,23 @@ export class PortraitDeck {
 
     this.bodyEl = document.createElement('div');
     this.bodyEl.className = 'kg-deck-body';
-    this.deckEl.append(trimBar, this.bodyEl);
+    const deckColumn = document.createElement('div');
+    deckColumn.className = 'kg-deck-column';
+    deckColumn.append(trimBar, this.bodyEl);
+    this.deckEl.append(deckColumn);
+
+    const landStick = this.createThumbstick();
+    const landAction = this.createButton({
+      label: 'PET ♥',
+      tone: 'rose',
+      icon: 'heart',
+      className: 'kg-land-action',
+      actionAttr: 'land-action',
+    });
+    this.landActionBtn = landAction.btn;
+    this.landActionLabel = landAction.labelEl;
+    this.bindLandscapeAction(this.landActionBtn);
+    this.clusterEl.append(landStick, this.landActionBtn);
 
     // Compute initial layout snapshot
     this.lastLayout = computePortraitStageLayout(window.innerWidth, window.innerHeight, this.preferredFrame, true, 0.5);
@@ -583,6 +611,11 @@ export class PortraitDeck {
       getLayout: () => ({ ...this.lastLayout }),
       isPortrait: () => this.isPortrait,
       refresh: () => this.refresh(),
+      setCoarse: (coarse: boolean | null) => {
+        this.coarseOverride = coarse;
+        this.lastAppliedKey = '';
+        this.updateLayout(true);
+      },
     };
 
     // Perform initial synchronous layout check
@@ -629,6 +662,8 @@ export class PortraitDeck {
     if (window.__kittyPortrait) {
       delete window.__kittyPortrait;
     }
+    document.body.classList.remove('landscape-phone', 'tablet-handheld');
+    mobileBridge.setLandscapeClusterActive(false);
   }
 
   private requireElement(id: string): HTMLElement {
@@ -655,7 +690,6 @@ export class PortraitDeck {
     return Boolean(
       s.forceFit ||
         s.modalOpen ||
-        s.menuOpen ||
         s.mapOpen ||
         s.photoMode ||
         s.scene === 'BootScene' ||
@@ -676,6 +710,8 @@ export class PortraitDeck {
     if (sceneChanged) {
       this.smoothFocusX = this.targetFocusX;
     }
+
+    this.syncLandscapeCluster();
 
     if (!this.isPortrait) {
       return;
@@ -739,9 +775,12 @@ export class PortraitDeck {
       }
       this.isPortrait = false;
       mobileBridge.setPortraitActive(false);
+      document.body.classList.remove('tablet-handheld');
+      this.frameBtnEl.hidden = false;
 
       const layout = computePortraitStageLayout(winW, winH, this.preferredFrame, true, 0.5);
       this.lastLayout = layout;
+      this.isLandscapePhone = isLandscapePhoneViewport(winW, winH, this.readCoarse());
 
       if (modeChanged || document.body.classList.contains('portrait-mode')) {
         document.body.classList.remove('portrait-mode');
@@ -752,7 +791,8 @@ export class PortraitDeck {
         this.deckEl.removeAttribute('data-compact');
         this.restoreLandscapeCanvas();
       }
-      this.lastAppliedKey = `L:${winW}x${winH}`;
+      this.syncLandscapeCluster();
+      this.lastAppliedKey = `L:${winW}x${winH}:${this.isLandscapePhone ? 1 : 0}`;
       return layout;
     }
 
@@ -764,6 +804,8 @@ export class PortraitDeck {
 
     const wasPortrait = this.isPortrait;
     this.isPortrait = true;
+    this.isLandscapePhone = false;
+    document.body.classList.remove('landscape-phone');
     if (!wasPortrait) {
       document.body.classList.add('portrait-mode');
       mobileBridge.setPortraitActive(true);
@@ -791,6 +833,8 @@ export class PortraitDeck {
       this.stageFrameEl.dataset.frame = layout.effectiveFrame;
       this.deckEl.style.height = `${layout.deckH + safe.bottom}px`;
       this.deckEl.dataset.compact = layout.deckH < 340 ? 'true' : 'false';
+    document.body.classList.toggle('tablet-handheld', layout.profile === 'tablet');
+    this.frameBtnEl.hidden = layout.profile === 'tablet';
 
       // Prevent Phaser's FIT scale listener from fighting PortraitDeck sizing
       if (this.game.scale && this.game.scale.scaleMode !== Phaser.Scale.NONE) {
@@ -824,7 +868,67 @@ export class PortraitDeck {
       this.startFocusLoop();
     }
 
+    this.syncLandscapeCluster();
     return layout;
+  }
+
+  private readCoarse(): boolean {
+    return this.coarseOverride ?? detectCoarsePointer();
+  }
+
+  private clusterAllowed(): boolean {
+    const s = this.snap;
+    if (s.modalOpen || s.mapOpen || s.menuOpen || s.photoMode) return false;
+    return s.scene !== 'BootScene' && s.scene !== 'TitleScene' && s.scene !== 'StoryScene';
+  }
+
+  private syncLandscapeCluster(): void {
+    const show = this.isLandscapePhone && this.clusterAllowed();
+    document.body.classList.toggle('landscape-phone', this.isLandscapePhone);
+    this.clusterEl.hidden = !show;
+    this.clusterEl.setAttribute('aria-hidden', show ? 'false' : 'true');
+    if (this.clusterShown && !show) {
+      mobileBridge.setStick(0, 0, false);
+    }
+    this.clusterShown = show;
+    mobileBridge.setLandscapeClusterActive(show);
+    if (show) {
+      const label = this.snap.actionLabel?.trim() || 'PET ♥';
+      setTextIfChanged(this.landActionLabel, label);
+    }
+  }
+
+  private bindLandscapeAction(btn: HTMLButtonElement): void {
+    let activePtr: number | null = null;
+    const press = (held: boolean) => {
+      const actions = mobileBridge.getActions();
+      if (actions.onReelHold) {
+        actions.onReelHold(held);
+        return;
+      }
+      if (held) actions.onAction?.();
+    };
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      sound.unlock();
+      if (activePtr !== null) return;
+      activePtr = e.pointerId;
+      btn.classList.add('is-pressed');
+      trySetPointerCapture(btn, e.pointerId);
+      press(true);
+    });
+    const release = (e?: PointerEvent) => {
+      if (e && activePtr !== null && e.pointerId !== activePtr) return;
+      if (activePtr !== null) {
+        tryReleasePointerCapture(btn, activePtr);
+        activePtr = null;
+      }
+      btn.classList.remove('is-pressed');
+      press(false);
+    };
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
   }
 
   private syncPhaserBounds(): void {
@@ -951,6 +1055,8 @@ export class PortraitDeck {
         fishdex: t(lang, 'dex'),
         achievements: t(lang, 'trophies'),
         settings: t(lang, 'settings'),
+        nursery: t(lang, 'nurseryBtn'),
+        festivals: t(lang, 'festivalBtn'),
       };
       return { text: `★ ${kindMap[s.modalKind]}`, alert: false };
     }
@@ -1015,9 +1121,11 @@ export class PortraitDeck {
     const s = this.snap;
     const overlayState = s.photoMode
       ? 'photo'
-      : s.modalOpen || s.menuOpen || s.mapOpen
+      : s.modalOpen || s.mapOpen
         ? 'overlay'
-        : 'play';
+        : s.menuOpen
+          ? 'menu'
+          : 'play';
     return `${s.scene}:${overlayState}:${s.lang}`;
   }
 
@@ -1040,8 +1148,12 @@ export class PortraitDeck {
       this.buildPhotoDeck(lang);
       return;
     }
-    if (s.modalOpen || s.menuOpen || s.mapOpen) {
+    if (s.modalOpen || s.mapOpen) {
       this.buildOverlayDeck(lang);
+      return;
+    }
+    if (s.menuOpen) {
+      this.buildMenuDeck(lang);
       return;
     }
 
@@ -1539,6 +1651,20 @@ export class PortraitDeck {
         onClick: () => mobileBridge.getActions().onOpenModal?.('settings'),
       },
       {
+        key: 'nursery',
+        label: t(lang, 'nurseryBtn'),
+        tone: 'rose',
+        icon: 'cat',
+        onClick: () => mobileBridge.getActions().onOpenModal?.('nursery'),
+      },
+      {
+        key: 'festivals',
+        label: t(lang, 'festivalBtn'),
+        tone: 'gold',
+        icon: 'award',
+        onClick: () => mobileBridge.getActions().onOpenModal?.('festivals'),
+      },
+      {
         key: 'menu',
         label: t(lang, 'menuBtn'),
         tone: 'walnut',
@@ -1584,6 +1710,89 @@ export class PortraitDeck {
     });
 
     this.bodyEl.append(mid, rule, closeBtn.btn);
+  }
+
+  private buildMenuDeck(lang: Lang): void {
+    const list = document.createElement('div');
+    list.className = 'kg-menu-list';
+
+    const addSection = (label: string) => {
+      const sec = document.createElement('div');
+      sec.className = 'kg-menu-sec';
+      sec.textContent = label;
+      list.appendChild(sec);
+    };
+
+    const addRow = (
+      label: string,
+      tone: string,
+      icon: PixelIconId,
+      action: string,
+      onClick: () => void,
+    ) => {
+      const { btn } = this.createButton({
+        label,
+        tone,
+        icon,
+        iconSize: 14,
+        className: 'kg-btn--menu',
+        actionAttr: action,
+      });
+      this.bindUiClick(btn, onClick);
+      list.appendChild(btn);
+    };
+
+    const go = (sceneKey: string, payload?: object) => {
+      mobileBridge.getActions().onGoScene?.(sceneKey, payload);
+    };
+
+    addSection(t(lang, 'menuPlaySec'));
+    addRow(t(lang, 'fish'), 'teal', 'fish', 'menu-fish', () => go('FishingScene'));
+    addRow(t(lang, 'menuCampaign'), 'crimson', 'sword', 'menu-campaign', () => go('BattleScene'));
+    addRow(lang === 'vi' ? 'ĐẤU TRÙM' : 'BOSS RUSH', 'violet', 'sword', 'menu-rush', () =>
+      go('BattleScene', { bossRush: true }),
+    );
+    addRow(t(lang, 'lilyTitle'), 'emerald', 'hop', 'menu-hop', () => go('LilyHopScene'));
+    addRow(t(lang, 'grillBtn'), 'amber', 'grill', 'menu-grill', () => go('GrillScene'));
+    addRow(t(lang, 'fireflyBtn'), 'indigo', 'firefly', 'menu-firefly', () => go('FireflyScene'));
+    addRow(t(lang, 'regattaBtn'), 'teal', 'fish', 'menu-regatta', () => go('RegattaScene'));
+    addRow(t(lang, 'bonsaiBtn'), 'olive', 'decor', 'menu-bonsai', () => go('BonsaiScene'));
+
+    addSection(t(lang, 'menuSanctuarySec'));
+    addRow(t(lang, 'mapBtn'), 'emerald', 'map', 'menu-map', () => mobileBridge.getActions().onOpenMap?.());
+    addRow(t(lang, 'cats'), 'rose', 'cat', 'menu-cats', () => mobileBridge.getActions().onOpenModal?.('cats'));
+    addRow(t(lang, 'wardrobe'), 'violet', 'hat', 'menu-wardrobe', () =>
+      mobileBridge.getActions().onOpenModal?.('wardrobe'),
+    );
+    addRow(t(lang, 'decor'), 'olive', 'decor', 'menu-decor', () => mobileBridge.getActions().onOpenModal?.('decor'));
+    addRow(t(lang, 'dex'), 'teal', 'dex', 'menu-dex', () => mobileBridge.getActions().onOpenModal?.('fishdex'));
+    addRow(t(lang, 'menuQuests'), 'amber', 'award', 'menu-quests', () =>
+      mobileBridge.getActions().onOpenModal?.('achievements'),
+    );
+    addRow(t(lang, 'nurseryBtn'), 'rose', 'cat', 'menu-kittens', () =>
+      mobileBridge.getActions().onOpenModal?.('nursery'),
+    );
+    addRow(t(lang, 'festivalBtn'), 'gold', 'award', 'menu-festivals', () =>
+      mobileBridge.getActions().onOpenModal?.('festivals'),
+    );
+    addRow(t(lang, 'cottageBtn'), 'walnut', 'home', 'menu-cottage', () => go('CottageScene'));
+    addRow(t(lang, 'cavernBtn'), 'indigo', 'book', 'menu-cavern', () => go('CavernScene'));
+    addRow(t(lang, 'menuPhoto'), 'slate', 'cam', 'menu-photo', () => mobileBridge.getActions().onTogglePhoto?.());
+    addRow(t(lang, 'settings'), 'slate', 'gear', 'menu-settings', () =>
+      mobileBridge.getActions().onOpenModal?.('settings'),
+    );
+
+    const closeBtn = this.createButton({
+      label: `${t(lang, 'portraitClose')} ✕`,
+      tone: 'crimson',
+      className: 'kg-btn--close',
+      actionAttr: 'close-overlay',
+    });
+    this.bindUiClick(closeBtn.btn, () => {
+      mobileBridge.getActions().onCloseOverlay?.();
+    });
+
+    this.bodyEl.append(list, closeBtn.btn);
   }
 
   private buildGardenDeck(lang: Lang): void {

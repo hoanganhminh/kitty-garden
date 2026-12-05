@@ -2,9 +2,16 @@ import { VIEW_H, VIEW_W } from './cameraZoom.ts';
 
 export type OrientationMode = 'landscape' | 'portrait';
 export type PortraitFrameMode = 'fill' | 'fit';
+export type ViewportProfile = 'phone' | 'tablet' | 'desktop';
+
+/** Tall viewports up to this width use the handheld shell (phones and tablets). */
+export const HANDHELD_MAX_W = 1280;
+/** At this width and above, portrait handheld shows the full 16:9 frame. */
+export const TABLET_MIN_W = 600;
 
 export interface PortraitStageLayout {
   mode: OrientationMode;
+  profile: ViewportProfile;
   preferredFrame: PortraitFrameMode;
   effectiveFrame: PortraitFrameMode;
   headerH: number;
@@ -26,7 +33,20 @@ export function isPortraitViewport(winW: number, winH: number): boolean {
   if (!Number.isFinite(winW) || !Number.isFinite(winH) || winW <= 0 || winH <= 0) {
     return false;
   }
-  return winH > winW * 1.12 && winW <= 900;
+  return winH > winW * 1.12 && winW <= HANDHELD_MAX_W;
+}
+
+/**
+ * Landscape phones keep the desktop FIT canvas. The corner stick is a separate overlay,
+ * shown only for a coarse pointer on a short window.
+ */
+export function isLandscapePhoneViewport(winW: number, winH: number, coarsePointer: boolean): boolean {
+  if (!coarsePointer) return false;
+  if (!Number.isFinite(winW) || !Number.isFinite(winH) || winW <= 0 || winH <= 0) {
+    return false;
+  }
+  if (isPortraitViewport(winW, winH)) return false;
+  return winH <= 500;
 }
 
 /**
@@ -51,6 +71,7 @@ export function computePortraitStageLayout(
     const canvasH = Math.max(1, Math.round(VIEW_H * scale));
     return {
       mode: 'landscape',
+      profile: 'desktop',
       preferredFrame,
       effectiveFrame: 'fit',
       headerH: 0,
@@ -63,6 +84,10 @@ export function computePortraitStageLayout(
       offsetY: Math.round((safeH - canvasH) * 0.5),
       scale,
     };
+  }
+
+  if (safeW >= TABLET_MIN_W) {
+    return computeTabletPortraitLayout(safeW, safeH, preferredFrame);
   }
 
   const headerH = safeH >= 740 ? 44 : 38;
@@ -78,6 +103,7 @@ export function computePortraitStageLayout(
     const deckH = Math.max(180, usableH - stageH);
     return {
       mode: 'portrait',
+      profile: 'phone',
       preferredFrame,
       effectiveFrame: 'fit',
       headerH,
@@ -113,6 +139,7 @@ export function computePortraitStageLayout(
 
   return {
     mode: 'portrait',
+    profile: 'phone',
     preferredFrame,
     effectiveFrame: 'fill',
     headerH,
@@ -124,6 +151,46 @@ export function computePortraitStageLayout(
     offsetX,
     offsetY,
     scale: fillScale,
+  };
+}
+
+/**
+ * Tablet portrait shows the whole 480×270 frame at the window width.
+ * The deck receives whatever height remains under that frame.
+ */
+function computeTabletPortraitLayout(
+  safeW: number,
+  safeH: number,
+  preferredFrame: PortraitFrameMode,
+): PortraitStageLayout {
+  const headerH = safeH >= 740 ? 44 : 38;
+  const usableH = Math.max(240, safeH - headerH);
+  const minDeckH = 180;
+  const maxStage = Math.max(120, usableH - minDeckH);
+  let scale = safeW / VIEW_W;
+  let canvasW = safeW;
+  let canvasH = Math.max(120, Math.round(VIEW_H * scale));
+  if (canvasH > maxStage) {
+    scale = maxStage / VIEW_H;
+    canvasH = Math.max(120, Math.round(VIEW_H * scale));
+    canvasW = Math.max(1, Math.round(VIEW_W * scale));
+  }
+  const stageH = canvasH;
+  const deckH = usableH - stageH;
+  return {
+    mode: 'portrait',
+    profile: 'tablet',
+    preferredFrame,
+    effectiveFrame: 'fit',
+    headerH,
+    stageW: safeW,
+    stageH,
+    deckH,
+    canvasW,
+    canvasH,
+    offsetX: Math.round((safeW - canvasW) * 0.5),
+    offsetY: 0,
+    scale,
   };
 }
 

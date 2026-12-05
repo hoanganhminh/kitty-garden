@@ -29,6 +29,7 @@ import {
 } from '../src/systems/cottageLayout.ts';
 import {
   computePortraitStageLayout,
+  isLandscapePhoneViewport,
   isPortraitViewport,
   togglePortraitFrameMode,
 } from '../src/systems/viewportLayout.ts';
@@ -3299,7 +3300,10 @@ describe('Sprint 19 Mobile Portrait Layout, MobileBridge, Interactive World Map 
     expect(isPortraitViewport(960, 540)).toBe(false);
     expect(isPortraitViewport(844, 390)).toBe(false);
     expect(isPortraitViewport(1280, 720)).toBe(false);
-    expect(isPortraitViewport(1024, 1280)).toBe(false); // wide desktop vertical > 900px
+    expect(isPortraitViewport(1024, 1280)).toBe(true); // iPad-class portrait within 1280
+    expect(isPortraitViewport(1024, 1366)).toBe(true);
+    expect(isPortraitViewport(1400, 1800)).toBe(false);
+    expect(isPortraitViewport(1024, 1100)).toBe(false); // tall, but not past the 1.12 ratio
     expect(isPortraitViewport(390, 844)).toBe(true);
     expect(isPortraitViewport(412, 915)).toBe(true);
     expect(isPortraitViewport(360, 780)).toBe(true);
@@ -3340,6 +3344,34 @@ describe('Sprint 19 Mobile Portrait Layout, MobileBridge, Interactive World Map 
 
     expect(togglePortraitFrameMode('fill')).toBe('fit');
     expect(togglePortraitFrameMode('fit')).toBe('fill');
+
+    // Tablet portrait fits the full 16:9 frame to the width and gives the deck the rest
+    const tablet = computePortraitStageLayout(768, 1024, 'fill', false, 0.2);
+    expect(tablet.mode).toBe('portrait');
+    expect(tablet.profile).toBe('tablet');
+    expect(tablet.effectiveFrame).toBe('fit');
+    expect(tablet.canvasW).toBe(768);
+    expect(tablet.canvasH).toBe(Math.round((270 * 768) / 480));
+    expect(tablet.offsetX).toBe(0);
+    expect(tablet.headerH + tablet.stageH + tablet.deckH).toBe(1024);
+    expect(tablet.deckH).toBeGreaterThanOrEqual(180);
+
+    const ipad = computePortraitStageLayout(1024, 1366, 'fill', false, 0.5);
+    expect(ipad.profile).toBe('tablet');
+    expect(ipad.mode).toBe('portrait');
+    expect(ipad.headerH + ipad.stageH + ipad.deckH).toBe(1366);
+    expect(ipad.canvasW).toBe(1024);
+
+    // Sideways phones stay on the landscape FIT canvas; the corner cluster is not a third scale mode
+    expect(isLandscapePhoneViewport(844, 390, true)).toBe(true);
+    expect(isLandscapePhoneViewport(844, 390, false)).toBe(false);
+    expect(isLandscapePhoneViewport(390, 844, true)).toBe(false);
+    expect(isLandscapePhoneViewport(960, 540, true)).toBe(false);
+    const land = computePortraitStageLayout(844, 390, 'fill', false, 0.5);
+    expect(land.mode).toBe('landscape');
+    expect(land.profile).toBe('desktop');
+    expect(land.deckH).toBe(0);
+    expect(land.headerH).toBe(0);
   });
 
   it('projects/unprojects sanctuary map coordinates and computes 10-chapter & 8-biome map progress accurately', () => {
@@ -3419,6 +3451,15 @@ describe('Sprint 19 Mobile Portrait Layout, MobileBridge, Interactive World Map 
     expect(mobileBridge.getStick().dy).toBe(-0.5);
     expect(mobileBridge.getStick().active).toBe(true);
     mobileBridge.setPortraitActive(false);
+    expect(mobileBridge.getStick().active).toBe(false);
+
+    mobileBridge.setLandscapeClusterActive(true);
+    expect(mobileBridge.isLandscapeClusterActive()).toBe(true);
+    expect(mobileBridge.hidesCanvasTouch()).toBe(true);
+    mobileBridge.setStick(0.4, 0.2, true);
+    mobileBridge.setLandscapeClusterActive(false);
+    expect(mobileBridge.isLandscapeClusterActive()).toBe(false);
+    expect(mobileBridge.hidesCanvasTouch()).toBe(false);
     expect(mobileBridge.getStick().active).toBe(false);
     unsub();
     mobileBridge.reset();
