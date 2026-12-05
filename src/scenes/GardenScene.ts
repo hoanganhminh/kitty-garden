@@ -35,6 +35,7 @@ import {
 import { createGrassTuft, stepGrassTufts, type GrassPusher, type GrassTuftState } from '../systems/grassPhysics.ts';
 import { spawnGrassSecret, stepGrassSecrets, tryCollectGrassSecret, type GrassSecret } from '../systems/grassSecrets.ts';
 import { areBondedPair } from '../systems/pairBonds.ts';
+import { mobileBridge } from '../systems/mobileBridge.ts';
 import { SEASON_MAP, isValidSeason, type SeasonId } from '../systems/seasons.ts';
 import { store } from '../systems/store.ts';
 import {
@@ -43,7 +44,10 @@ import {
   shouldShowTouchControls,
   type TouchMode,
 } from '../systems/touchInput.ts';
-import { getWeatherLabel, getWeatherMist, getWeatherWindMultiplier, nextWeather, type WeatherKind } from '../systems/weather.ts';
+import { getWeatherLabel, getWeatherMist, getWeatherWindMultiplier, type WeatherKind } from '../systems/weather.ts';
+import { projectWorldToMap } from '../systems/worldMap.ts';
+import { MapModalController, type MapTab } from '../ui/MapModal.ts';
+import { MenuDrawerController } from '../ui/MenuDrawer.ts';
 import { ModalController, type ModalKind } from '../ui/Modals.ts';
 import { TouchControls } from '../ui/TouchControls.ts';
 import {
@@ -213,15 +217,23 @@ export class GardenScene extends Phaser.Scene {
   private secretSpawnTimer = 2.5;
   private nextSecretId = 1;
   private modals!: ModalController;
+  private mapModal!: MapModalController;
+  private menuDrawer!: MenuDrawerController;
+  private minimapGfx: Phaser.GameObjects.Graphics | null = null;
+  private sunbeamGfx: Phaser.GameObjects.Graphics | null = null;
+  private seasonAccentGfx: Phaser.GameObjects.Graphics | null = null;
+  private seasonAccentDrawn: SeasonId | null = null;
+  private hintFadeT = 4.5;
+  private mobileSyncT = 0;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd!: Record<string, Phaser.Input.Keyboard.Key>;
   private coinTxt!: Phaser.GameObjects.BitmapText;
   private fishTxt!: Phaser.GameObjects.BitmapText;
   private squadTxt!: Phaser.GameObjects.BitmapText;
-  private hintTxt!: Phaser.GameObjects.BitmapText;
-  private hintRibbon!: Phaser.GameObjects.Graphics;
-  private weatherBtnTxt!: Phaser.GameObjects.BitmapText;
-  private moodBtnTxt!: Phaser.GameObjects.BitmapText;
+  private hintTxt: Phaser.GameObjects.BitmapText | null = null;
+  private hintRibbon: Phaser.GameObjects.Graphics | null = null;
+  private weatherBtnTxt: Phaser.GameObjects.BitmapText | null = null;
+  private moodBtnTxt: Phaser.GameObjects.BitmapText | null = null;
   private zoomBtnTxt!: Phaser.GameObjects.BitmapText;
   private zoneBtn: Phaser.GameObjects.Container | null = null;
   private zoneBtnTxt!: Phaser.GameObjects.BitmapText;
@@ -357,6 +369,8 @@ export class GardenScene extends Phaser.Scene {
     this.secretSpawnTimer = 1.8;
 
     this.buildMeadowBackground();
+    this.seasonAccentGfx = this.add.graphics().setDepth(8);
+    this.seasonAccentDrawn = null;
     this.pondWaterGfx = this.add.graphics().setDepth(4);
     this.buildPondDecals();
     this.buildTallGrassPatches();
@@ -374,6 +388,9 @@ export class GardenScene extends Phaser.Scene {
     this.syncDecorNodes();
     this.syncCatActors();
     this.buildAtmosphere();
+    this.sunbeamGfx = this.add.graphics().setDepth(690).setScrollFactor(0);
+    this.hintFadeT = 4.2;
+    this.mobileSyncT = 0;
     this.buildHud();
 
     // Virtual mobile joystick & contextual PET ♥ action (depth 940 -> rendered on un-zoomed uiCam!)
@@ -405,11 +422,167 @@ export class GardenScene extends Phaser.Scene {
       this.updateSkyTint(this.time.now / 1000);
       this.syncTouchControlsVisibility();
       this.syncCameraLayers();
+      this.pushMobileSnapshot();
     });
 
-    this.unsubStore = store.subscribe(() => this.refreshHud());
+    this.mapModal = new MapModalController(this, {
+      getSanctuaryLive: () => {
+        const hero = this.actors.find((a) => a.isHero) ?? this.actors[0];
+        return {
+          heroX: hero?.x ?? 240,
+          heroY: hero?.y ?? 135,
+          cats: this.actors
+            .filter((a) => !a.isHero)
+            .map((a) => ({ x: a.x, y: a.y, breedId: a.breedId })),
+          placedDecor: store.state.placedDecor.map((d) => ({ x: d.x, y: d.y })),
+          camScrollX: this.cameras.main.scrollX,
+          camScrollY: this.cameras.main.scrollY,
+          camZoom: this.zoomLevel,
+        };
+      },
+      onWarpSanctuary: (wx, wy) => {
+        const hero = this.actors.find((a) => a.isHero) ?? this.actors[0];
+        if (hero) {
+          hero.x = Phaser.Math.Clamp(wx, 28, SANCTUARY_W - 28);
+          hero.y = Phaser.Math.Clamp(wy, 46, SANCTUARY_H - 36);
+          hero.targetX = null;
+          hero.targetY = null;
+          hero.sleeping = false;
+          hero.vx = 0;
+          hero.vy = 0;
+          hero.rig.container.setPosition(Math.round(hero.x), Math.round(hero.y)).setDepth(Math.round(hero.y));
+          spawnParticleBurst(this, hero.x, hero.y - 6, 2, 7, 0xffe478, 22, Math.round(hero.y) + 8);
+        }
+        this.panOverride = false;
+        this.followGoalX = wx;
+        this.followGoalY = wy;
+        this.camFocusX = wx;
+        this.camFocusY = wy;
+        this.updateZoneBadge(getZoneAtPoint(wx, wy));
+        this.applyZoom(this.targetZoom, true);
+        this.hintFadeT = 0;
+        sound.uiClick();
+      },
+      onGoStage: (stageIdx, opts) => {
+        transitionToScene(this, 'BattleScene', { stageIdx, endless: Boolean(opts?.endless), bossRush: Boolean(opts?.bossRush) }, 'bayer');
+      },
+      onGoFishing: (spotId) => {
+        store.setSpot(spotId);
+        transitionToScene(this, 'FishingScene', {}, 'bayer');
+      },
+      onMount: () => this.syncCameraLayers(),
+      onClose: () => {
+        this.syncTouchControlsVisibility();
+        this.syncZonePillVisibility();
+        this.pushMobileSnapshot();
+      },
+    });
+
+    this.menuDrawer = new MenuDrawerController(this, {
+      onGoScene: (sceneKey, payload) => transitionToScene(this, sceneKey, payload ?? {}, sceneKey === 'FireflyScene' || sceneKey === 'LilyHopScene' ? 'iris' : 'bayer'),
+      onOpenMap: (tab = 'sanctuary') => this.openMapOverlay(tab),
+      onOpenModal: (kind) => this.openExclusiveModal(kind),
+      onOpenPhotoMode: () => this.setPhotoMode(true),
+      onAtmosphereChanged: () => {
+        this.seasonAccentDrawn = null;
+        this.refreshHud();
+        this.updateSkyTint(this.time.now / 1000);
+        this.pushMobileSnapshot();
+      },
+      onLangChanged: () => {
+        this.scene.restart();
+      },
+      onMount: () => this.syncCameraLayers(),
+      onClose: () => {
+        this.syncTouchControlsVisibility();
+        this.syncZonePillVisibility();
+        this.pushMobileSnapshot();
+      },
+    });
+
+    const unsubPortrait = mobileBridge.onPortraitChange(() => {
+      this.syncHudPortraitVisibility();
+      this.syncTouchControlsVisibility();
+      this.syncZonePillVisibility();
+    });
+
+    mobileBridge.setScene(
+      'GardenScene',
+      {
+        onAction: () => {
+          sound.unlock();
+          this.hintFadeT = 0;
+          this.triggerNearestInteraction();
+        },
+        onOpenMap: (tab = 'sanctuary') => {
+          sound.unlock();
+          this.openMapOverlay(tab);
+        },
+        onOpenMenu: () => {
+          sound.unlock();
+          if (this.menuDrawer.isOpen()) {
+            this.menuDrawer.close();
+          } else {
+            this.closeAllOverlays();
+            this.menuDrawer.open();
+            this.syncCameraLayers();
+          }
+          this.syncTouchControlsVisibility();
+          this.pushMobileSnapshot();
+        },
+        onOpenModal: (kind) => {
+          sound.unlock();
+          this.openExclusiveModal(kind);
+        },
+        onCloseOverlay: () => {
+          sound.unlock();
+          if (this.photoModeActive) this.setPhotoMode(false);
+          this.closeAllOverlays();
+          this.syncTouchControlsVisibility();
+          this.syncZonePillVisibility();
+          this.pushMobileSnapshot();
+        },
+        onToggleZoom: () => {
+          sound.unlock();
+          this.applyZoom(nextZoomLevel(this.targetZoom));
+          this.pushMobileSnapshot();
+        },
+        onTogglePhoto: () => {
+          sound.unlock();
+          this.setPhotoMode(!this.photoModeActive);
+        },
+        onToggleLang: () => {
+          sound.unlock();
+          const cur = store.state.settings.lang;
+          store.updateSettings({ lang: cur === 'en' ? 'vi' : 'en' });
+          this.scene.restart();
+        },
+        onGoScene: (sceneKey, payload) => {
+          sound.unlock();
+          transitionToScene(this, sceneKey, payload ?? {}, 'bayer');
+        },
+      },
+      {
+        lang: store.state.settings.lang,
+        coins: store.state.coins,
+        fishCount: totalBagFishCount(store.state),
+        ownedCats: store.state.ownedCats.length,
+        totalCats: CAT_BREEDS.length,
+        forceFit: false,
+      },
+    );
+    this.syncHudPortraitVisibility();
+    this.pushMobileSnapshot();
+
+    this.unsubStore = store.subscribe(() => {
+      this.refreshHud();
+      this.pushMobileSnapshot();
+    });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      unsubPortrait();
       this.unsubStore?.();
+      this.mapModal?.destroy();
+      this.menuDrawer?.destroy();
       this.clearActiveBark();
       this.pairHeartSprites = [];
       this.touchControls?.destroy();
@@ -419,23 +592,36 @@ export class GardenScene extends Phaser.Scene {
     bindAchievementToast(this, (fn) => store.onAchievement(fn), () => store.state.settings.lang);
 
     this.cursors = this.input.keyboard!.createCursorKeys();
-    this.wasd = this.input.keyboard!.addKeys('W,A,S,D,E,P,Z,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.wasd = this.input.keyboard!.addKeys('W,A,S,D,E,P,Z,M,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
     this.input.keyboard?.on('keydown-ESC', () => {
       if (this.photoModeActive) {
         this.setPhotoMode(false);
         return;
       }
-      if (this.modals.isOpen()) this.modals.close();
+      if (this.isAnyOverlayOpen()) {
+        this.closeAllOverlays();
+        this.syncTouchControlsVisibility();
+        this.syncZonePillVisibility();
+        this.pushMobileSnapshot();
+      }
+    });
+    this.input.keyboard?.on('keydown-M', () => {
+      if (this.photoModeActive) return;
+      if (this.mapModal.isOpen()) {
+        this.mapModal.close();
+      } else {
+        this.openMapOverlay('sanctuary');
+      }
     });
     this.input.keyboard?.on('keydown-P', () => {
       this.setPhotoMode(!this.photoModeActive);
     });
     this.input.keyboard?.on('keydown-Z', () => {
-      if (this.modals.isOpen()) return;
+      if (this.isAnyOverlayOpen()) return;
       this.applyZoom(nextZoomLevel(this.targetZoom));
     });
     this.input.keyboard?.on('keydown', (evt: KeyboardEvent) => {
-      if (this.modals.isOpen()) return;
+      if (this.isAnyOverlayOpen()) return;
       if (evt.key === '+' || evt.key === '=') {
         this.applyZoom(stepZoomByWheel(this.targetZoom, -1));
       } else if (evt.key === '-' || evt.key === '_') {
@@ -445,7 +631,7 @@ export class GardenScene extends Phaser.Scene {
     this.input.on(
       'wheel',
       (_ptr: Phaser.Input.Pointer, _over: Phaser.GameObjects.GameObject[], _dx: number, deltaY: number) => {
-        if (this.modals.isOpen()) return;
+        if (this.isAnyOverlayOpen()) return;
         const next = stepZoomByWheel(this.targetZoom, deltaY);
         if (next !== this.targetZoom) this.applyZoom(next);
       },
@@ -464,9 +650,11 @@ export class GardenScene extends Phaser.Scene {
         this.panDidDrag = false;
         return;
       }
-      if (this.photoModeActive || this.modals.isOpen() || this.draggingDecor) return;
+      if (this.photoModeActive || this.isAnyOverlayOpen() || this.draggingDecor) return;
       if (this.pinchStartDist !== null) return;
-      if (currentlyOver.length > 0 || ptr.y < 24 || ptr.y > 236) return;
+      const topGuard = mobileBridge.isPortraitActive() ? 2 : 24;
+      const botGuard = mobileBridge.isPortraitActive() ? 268 : 236;
+      if (currentlyOver.length > 0 || ptr.y < topGuard || ptr.y > botGuard) return;
       this.panPointerId = ptr.id;
       this.panStartScreenX = ptr.x;
       this.panStartScreenY = ptr.y;
@@ -481,7 +669,7 @@ export class GardenScene extends Phaser.Scene {
         this.pinchStartDist !== null ||
         this.draggingDecor ||
         this.photoModeActive ||
-        this.modals.isOpen() ||
+        this.isAnyOverlayOpen() ||
         this.touchControls.isPointerCaptured(ptr.id)
       ) {
         if (this.panPointerId === ptr.id) {
@@ -531,11 +719,13 @@ export class GardenScene extends Phaser.Scene {
       if (ptr.rightButtonReleased()) return;
       if (wasStickOrAction || wasPanDrag) return;
       if (this.photoModeActive) return;
-      if (this.modals.isOpen()) return;
+      if (this.isAnyOverlayOpen()) return;
       if (this.pinchStartDist !== null) return;
       if (this.draggingDecor) return;
       if (currentlyOver.length > 0) return;
-      if (ptr.y < 24 || ptr.y > 236) return;
+      const topGuard = mobileBridge.isPortraitActive() ? 2 : 24;
+      const botGuard = mobileBridge.isPortraitActive() ? 268 : 236;
+      if (ptr.y < topGuard || ptr.y > botGuard) return;
 
       const wp = this.cameras.main.getWorldPoint(ptr.x, ptr.y);
       if (this.isInsidePond(wp.x, wp.y, -4) || this.isInsideCove(wp.x, wp.y, -4)) {
@@ -632,9 +822,25 @@ export class GardenScene extends Phaser.Scene {
       },
       photoMode: (active: boolean) => this.setPhotoMode(Boolean(active)),
       openQuests: () => {
+        this.closeAllOverlays();
         this.modals.setAchTab('quests');
         this.modals.open('achievements');
         this.syncCameraLayers();
+        this.pushMobileSnapshot();
+      },
+      openMap: (tab: MapTab = 'sanctuary') => this.openMapOverlay(tab),
+      openMenu: () => {
+        this.closeAllOverlays();
+        this.menuDrawer.open();
+        this.syncCameraLayers();
+        this.syncTouchControlsVisibility();
+        this.pushMobileSnapshot();
+      },
+      closeOverlays: () => {
+        this.closeAllOverlays();
+        this.syncTouchControlsVisibility();
+        this.syncZonePillVisibility();
+        this.pushMobileSnapshot();
       },
       setZoom: (z: number) => this.applyZoom(z, true),
       jumpZone: (zoneId: GardenZoneId) => this.jumpToZone(zoneId, true),
@@ -666,11 +872,81 @@ export class GardenScene extends Phaser.Scene {
     }
   }
 
+  private isAnyOverlayOpen(): boolean {
+    return Boolean(this.modals?.isOpen() || this.mapModal?.isOpen() || this.menuDrawer?.isOpen());
+  }
+
+  private closeAllOverlays(): void {
+    if (this.modals?.isOpen()) this.modals.close();
+    if (this.mapModal?.isOpen()) this.mapModal.close();
+    if (this.menuDrawer?.isOpen()) this.menuDrawer.close();
+  }
+
+  private openExclusiveModal(kind: ModalKind): void {
+    this.closeAllOverlays();
+    this.modals.open(kind);
+    this.syncCameraLayers();
+    this.syncTouchControlsVisibility();
+    this.syncZonePillVisibility();
+    this.pushMobileSnapshot();
+  }
+
+  private openMapOverlay(tab: MapTab = 'sanctuary'): void {
+    this.closeAllOverlays();
+    this.mapModal.open(tab);
+    this.syncCameraLayers();
+    this.syncTouchControlsVisibility();
+    this.syncZonePillVisibility();
+    this.pushMobileSnapshot();
+  }
+
+  private syncHudPortraitVisibility(): void {
+    const showCanvasHud = !this.photoModeActive && !mobileBridge.isPortraitActive();
+    for (const obj of this.hudLayer) {
+      if (obj.active) obj.setVisible(showCanvasHud);
+    }
+    this.syncZonePillVisibility();
+  }
+
+  private pushMobileSnapshot(): void {
+    const lang = store.state.settings.lang;
+    const hero = this.actors.find((a) => a.isHero) ?? this.actors[0];
+    const cam = this.cameras?.main;
+    const screenX = hero && cam ? (hero.x - cam.scrollX - VIEW_W * 0.5) * this.zoomLevel + VIEW_W * 0.5 : VIEW_W * 0.5;
+    const focusNormX = Phaser.Math.Clamp(screenX / VIEW_W, 0.12, 0.88);
+    const zoneDef = GARDEN_ZONES.find((z) => z.id === this.currentZone) ?? GARDEN_ZONES[0];
+    const seasonDef = SEASON_MAP[store.state.settings.season] ?? SEASON_MAP.summer;
+    const modalOpen = this.modals?.isOpen() ?? false;
+    const mapOpen = this.mapModal?.isOpen() ?? false;
+    const menuOpen = this.menuDrawer?.isOpen() ?? false;
+
+    mobileBridge.updateHud({
+      lang,
+      coins: store.state.coins,
+      fishCount: totalBagFishCount(store.state),
+      ownedCats: store.state.ownedCats.length,
+      totalCats: CAT_BREEDS.length,
+      zoneLabel: t(lang, zoneDef.i18nKey),
+      seasonLabel: t(lang, seasonDef.i18nKey),
+      weatherLabel: getWeatherLabel(store.state.settings.weather, lang).toUpperCase(),
+      moodLabel: this.getMoodLabel(lang),
+      zoom: this.targetZoom,
+      modalOpen,
+      menuOpen,
+      mapOpen,
+      photoMode: this.photoModeActive,
+      focusNormX,
+      forceFit: modalOpen || mapOpen || menuOpen || this.photoModeActive,
+      actionLabel: t(lang, 'petAction'),
+    });
+  }
+
   private syncTouchControlsVisibility(): void {
     if (!this.touchControls) return;
     const visible =
       !this.photoModeActive &&
-      !(this.modals?.isOpen() ?? false) &&
+      !mobileBridge.isPortraitActive() &&
+      !this.isAnyOverlayOpen() &&
       shouldShowTouchControls(
         store.state.settings.touchControls,
         this.isTouchDevice,
@@ -788,7 +1064,7 @@ export class GardenScene extends Phaser.Scene {
   }
 
   private syncZonePillVisibility(): void {
-    const visible = !this.photoModeActive && !(this.modals?.isOpen() ?? false);
+    const visible = !this.photoModeActive && !mobileBridge.isPortraitActive() && !this.isAnyOverlayOpen();
     if (this.zoneBtn?.active) this.zoneBtn.setVisible(visible);
     if (this.zoneBtnTxt?.active) this.zoneBtnTxt.setVisible(visible);
   }
@@ -3434,14 +3710,14 @@ export class GardenScene extends Phaser.Scene {
       return obj;
     };
 
-    // KG-104 + KG-140: Exact BMFont-measured 8-element top bar (6..474, 2px gaps, 0px overflow in EN & VI!)
-    // [res 6..170] [HOP 172..210] [GRILL 212..270] [CAM 272..300] [WEATHER 302..368] [MOOD 370..418] [⚙ 420..440] [MENU 442..474]
+    // Sprint 19 Decluttered Cozy HUD: generous open meadow & sky breathing space!
+    // Top-left: compact walnut Status Pill [6..160] | Top-center: 162px OPEN SKY! | Top-right: [MAP] [CAM] [MENU]
     const useNs = this.textures.exists('ui_frames') && this.game.renderer.type === Phaser.WEBGL;
     if (useNs) {
-      track(makeNineSlicePanel(this, 6, 4, 164, 20, 0, 900));
+      track(makeNineSlicePanel(this, 6, 4, 154, 20, 0, 900));
     } else {
       const topG = track(this.add.graphics().setDepth(900));
-      drawWoodPanel(topG, 6, 4, 164, 20, 0x2c1d24, 0x8f5d38, 0.94);
+      drawWoodPanel(topG, 6, 4, 154, 20, 0x2c1d24, 0x8f5d38, 0.94);
     }
 
     track(this.add.image(18, 14, 'icons', 0).setDepth(905).setScale(0.78));
@@ -3454,9 +3730,9 @@ export class GardenScene extends Phaser.Scene {
       }),
     );
 
-    track(this.add.image(72, 14, 'icons', 1).setDepth(905).setScale(0.78));
+    track(this.add.image(71, 14, 'icons', 1).setDepth(905).setScale(0.78));
     this.fishTxt = track(
-      makePixelText(this, 81, 13, '0', {
+      makePixelText(this, 80, 13, '0', {
         color: '#9ce8f0',
         originX: 0,
         originY: 0.5,
@@ -3464,9 +3740,9 @@ export class GardenScene extends Phaser.Scene {
       }),
     );
 
-    track(this.add.image(109, 14, 'icons', 2).setDepth(905).setScale(0.78));
+    track(this.add.image(106, 14, 'icons', 2).setDepth(905).setScale(0.78));
     this.squadTxt = track(
-      makePixelText(this, 118, 13, `1/${CAT_BREEDS.length}`, {
+      makePixelText(this, 115, 13, `1/${CAT_BREEDS.length}`, {
         color: '#ffb8d0',
         originX: 0,
         originY: 0.5,
@@ -3483,56 +3759,36 @@ export class GardenScene extends Phaser.Scene {
             : store.state.activeBento.kind === 'soup'
               ? 1
               : 0;
-      track(this.add.image(157, 14, 'bento_icons', bFrame).setDepth(906).setScale(0.88));
+      track(this.add.image(150, 14, 'bento_icons', bFrame).setDepth(906).setScale(0.86));
     }
 
-    // Mini-Game #4: Lily-Pad Hop entrance pill (172..210 — native 13px 'HOP' 19px / 'NHẢY' 25px inside w=38!)
-    const hopBtn = track(
+    // Top-right 3 spacious cozy pills (enlarged >= 26px mobile hitboxes!): [MAP 326..378] [CAM 382..416] [MENU 420..474]
+    const mapBtn = track(
       makeWoodButton(this, {
-        x: 191,
+        x: 352,
         y: 14,
-        w: 38,
+        w: 52,
         h: 18,
-        label: t(lang, 'hopBtn'),
+        label: t(lang, 'mapBtn'),
         fontSize: 5,
-        fillHex: 0x2d6e4e,
-        hoverHex: 0x3b8c64,
-        borderHex: 0x9ce37a,
-        textColor: '#f6ffea',
-        depth: 905,
-        onClick: () => transitionToScene(this, 'LilyHopScene', {}, 'iris'),
-      }),
-    );
-    this.expandButtonHitbox(hopBtn, 38, 26, 2);
-
-    // Quick top-bar Fish Grill mini-game #3 entrance pill (212..270 — w=58 fits 'GRILL' 27px & 'NƯỚNG' 35px + icon!)
-    const grillBtn = track(
-      makeWoodButton(this, {
-        x: 241,
-        y: 14,
-        w: 58,
-        h: 18,
-        label: t(lang, 'grillBtn'),
-        fontSize: 5,
-        iconFrame: 1,
-        fillHex: 0x854326,
-        hoverHex: 0xa65630,
+        fillHex: 0x2d664c,
+        hoverHex: 0x3b8262,
         borderHex: 0xf5c242,
+        textColor: '#fff6da',
         depth: 905,
-        onClick: () => transitionToScene(this, 'GrillScene', {}, 'bayer'),
+        onClick: () => this.openMapOverlay('sanctuary'),
       }),
     );
-    this.expandButtonHitbox(grillBtn, 58, 26, 2);
+    this.expandButtonHitbox(mapBtn, 54, 26, 2);
 
-    // Compact Cozy Photo Mode [P] toggle button (272..300 — 'CAM'/'ẢNH' 19px inside w=28, 28x26 touch hitbox!)
     const camBtn = track(
       makeWoodButton(this, {
-        x: 286,
+        x: 399,
         y: 14,
-        w: 28,
+        w: 34,
         h: 18,
         label: lang === 'vi' ? 'ẢNH' : 'CAM',
-        fontSize: 4.5,
+        fontSize: 5,
         fillHex: 0x3b5866,
         hoverHex: 0x4f7485,
         borderHex: 0xd9c29c,
@@ -3541,114 +3797,59 @@ export class GardenScene extends Phaser.Scene {
         onClick: () => this.setPhotoMode(true),
       }),
     );
-    this.expandButtonHitbox(camBtn, 28, 26, 2);
+    this.expandButtonHitbox(camBtn, 36, 26, 2);
 
-    // Weather pill (302..368 — w=66 gives clean padding even for VI 'TRỜI QUANG' 58px!)
-    track(
+    const menuBtn = track(
       makeWoodButton(this, {
-        x: 335,
+        x: 447,
         y: 14,
-        w: 66,
+        w: 54,
         h: 18,
-        label: '',
-        fontSize: 5,
-        fillHex: store.state.settings.weather === 'drizzle' ? 0x2f536e : 0x4e4332,
-        depth: 905,
-        onClick: () => {
-          const next = nextWeather(store.state.settings.weather);
-          store.updateSettings({ weather: next });
-          this.refreshHud();
-          this.updateSkyTint(this.time.now / 1000);
-        },
-      }),
-    );
-    this.weatherBtnTxt = track(
-      makePixelText(this, 335, 13, getWeatherLabel(store.state.settings.weather, lang).toUpperCase(), {
-        color: '#fff5db',
-        originX: 0.5,
-        originY: 0.5,
-        align: 'center',
-        depth: 906,
-      }),
-    );
-
-    // Sky mood pill (370..418 — w=48 fits 'SUNSET' 36px, 'CHIỀU' 29px, 'SÁNG' 25px & 'TỰ ĐỘNG' 43px!)
-    track(
-      makeWoodButton(this, {
-        x: 394,
-        y: 14,
-        w: 48,
-        h: 18,
-        label: '',
-        fontSize: 5,
-        depth: 905,
-        onClick: () => {
-          const order: ('sunset' | 'day' | 'night')[] = ['sunset', 'day', 'night'];
-          const cur = store.state.settings.skyMood;
-          const next = order[(order.indexOf(cur === 'auto' ? 'sunset' : cur) + 1) % order.length];
-          store.updateSettings({ skyMood: next });
-          this.refreshHud();
-          this.updateSkyTint(this.time.now / 1000);
-        },
-      }),
-    );
-    this.moodBtnTxt = track(
-      makePixelText(this, 394, 13, this.getMoodLabel(lang), {
-        color: '#ffe794',
-        originX: 0.5,
-        originY: 0.5,
-        align: 'center',
-        depth: 906,
-      }),
-    );
-
-    const gearBtn = track(
-      makeWoodButton(this, {
-        x: 430,
-        y: 14,
-        w: 20,
-        h: 18,
-        label: '',
+        label: t(lang, 'menuBtn'),
         iconFrame: 8,
-        fillHex: 0x454552,
-        depth: 905,
-        onClick: () => this.modals.open('settings'),
-      }),
-    );
-    // Exact 24x26 touch zone fitting neatly between SUNSET (..418) and MENU (442..) with zero overlap
-    this.expandButtonHitbox(gearBtn, 24, 26, 2);
-    track(
-      makeWoodButton(this, {
-        x: 458,
-        y: 14,
-        w: 32,
-        h: 18,
-        label: 'MENU',
         fontSize: 5,
+        fillHex: 0x6b4328,
+        hoverHex: 0x875634,
+        borderHex: 0xf5c242,
+        textColor: '#ffe9a8',
         depth: 905,
-        onClick: () => transitionToScene(this, 'TitleScene', {}, 'bayer'),
+        onClick: () => {
+          if (this.menuDrawer.isOpen()) {
+            this.menuDrawer.close();
+          } else {
+            this.closeAllOverlays();
+            this.menuDrawer.open();
+            this.syncCameraLayers();
+          }
+          this.syncTouchControlsVisibility();
+          this.syncZonePillVisibility();
+          this.pushMobileSnapshot();
+        },
       }),
     );
+    this.expandButtonHitbox(menuBtn, 56, 26, 2);
+    this.weatherBtnTxt = null;
+    this.moodBtnTxt = null;
 
-    // Dark semi-transparent ribbon behind bottom garden hint (left-centered at x=180 -> max right ~322, well clear of Zone pill at 360!)
+    // Gentle auto-fading onboarding hint (fades out cleanly after 4.2s or first move/pet so meadow breathes!)
     this.hintRibbon = track(this.add.graphics().setDepth(899));
     this.hintTxt = track(
-      makePixelText(this, 180, 230, t(lang, 'petHint'), {
+      makePixelText(this, 240, 229, t(lang, 'petHint'), {
         color: '#f4e6c8',
         originX: 0.5,
         originY: 0.5,
         align: 'center',
         depth: 901,
-      }).setAlpha(0.95),
+      }).setAlpha(0.9),
     );
 
-    // Compact Sanctuary Zone Quick-Jump Pill (x=360..436, 4px gap before zoom pill at 440..472; fits EN & VI at native 13px!)
+    // Bottom-left compact Zone Quick-Jump Pill ([6..70, y=244..262] balancing corner minimap symmetrically!)
     this.zoneBtn = track(
       makeWoodButton(this, {
-        x: 398,
-        y: 229,
-        w: 76,
-        h: 14,
+        x: 38,
+        y: 253,
+        w: 64,
+        h: 18,
         label: '',
         fillHex: 0x2f4d3b,
         hoverHex: 0x3f694f,
@@ -3661,9 +3862,9 @@ export class GardenScene extends Phaser.Scene {
         },
       }),
     );
-    this.expandButtonHitbox(this.zoneBtn, 76, 24, 2);
+    this.expandButtonHitbox(this.zoneBtn, 68, 26, 0);
     this.zoneBtnTxt = track(
-      makePixelText(this, 398, 228, sanitizePixelText(this.getZonePillLabel(this.currentZone, lang)), {
+      makePixelText(this, 38, 252, sanitizePixelText(this.getZonePillLabel(this.currentZone, lang)), {
         color: '#fff2c6',
         originX: 0.5,
         originY: 0.5,
@@ -3672,13 +3873,26 @@ export class GardenScene extends Phaser.Scene {
       }),
     );
 
-    // Compact bottom-right zoom toggle badge (1× / 1.5× / 2× — enlarged 34x24 touch zone, clear of dock & zone pill!)
+    // Bottom-right Live Interactive 4-Zone Corner Minimap (64x36 = exact 16:9 ratio of 960x540! Tap -> open World Map!)
+    this.minimapGfx = track(this.add.graphics().setDepth(905));
+    const miniHit = track(
+      this.add
+        .rectangle(442, 247, 68, 40, 0x000000, 0)
+        .setDepth(908)
+        .setInteractive({ useHandCursor: true }),
+    );
+    miniHit.on('pointerup', () => {
+      sound.uiClick();
+      this.openMapOverlay('sanctuary');
+    });
+
+    // Compact zoom toggle badge directly above corner minimap (1× / 1.5× / 2×)
     const zoomBtn = track(
       makeWoodButton(this, {
-        x: 456,
-        y: 229,
+        x: 458,
+        y: 221,
         w: 32,
-        h: 14,
+        h: 13,
         label: '',
         fillHex: 0x352c3e,
         hoverHex: 0x4c4059,
@@ -3687,9 +3901,9 @@ export class GardenScene extends Phaser.Scene {
         onClick: () => this.applyZoom(nextZoomLevel(this.targetZoom)),
       }),
     );
-    this.expandButtonHitbox(zoomBtn, 34, 24, 2);
+    this.expandButtonHitbox(zoomBtn, 36, 22, 0);
     this.zoomBtnTxt = track(
-      makePixelText(this, 456, 228, `${this.targetZoom}×`, {
+      makePixelText(this, 458, 220, `${this.targetZoom}×`, {
         color: '#ffe794',
         originX: 0.5,
         originY: 0.5,
@@ -3698,29 +3912,31 @@ export class GardenScene extends Phaser.Scene {
       }),
     );
 
-    // Bottom cozy 9-slice wooden action dock (8 crisp buttons incl. Firefly mini-game & Decor shop!)
+    // Centered, spacious 5-button Primary Action Dock ([76..404], w=328, generous padding in BOTH EN & VI!)
     if (useNs) {
-      track(makeNineSlicePanel(this, 6, 240, 468, 26, 0, 900));
+      track(makeNineSlicePanel(this, 76, 240, 328, 26, 0, 900));
     } else {
       const dockG = track(this.add.graphics().setDepth(900));
-      drawWoodPanel(dockG, 6, 240, 468, 26, 0x2c1d24, 0x99643c, 0.96);
+      drawWoodPanel(dockG, 76, 240, 328, 26, 0x2c1d24, 0x99643c, 0.96);
     }
 
-    // Measured exact native 13px letterSpacing=0 widths across BOTH EN & VI (sum = 440 + 7*2 gaps = 454px -> 13..467!)
     const buttons: { label: string; icon: number; fill: number; border?: number; w: number; onClick: () => void }[] = [
-      { label: t(lang, 'fish'), icon: 4, fill: 0x2c6e7d, border: 0x8adce3, w: 50, onClick: () => transitionToScene(this, 'FishingScene', {}, 'bayer') },
-      { label: t(lang, 'battle'), icon: 3, fill: 0x8c3a32, border: 0xf5c242, w: 68, onClick: () => transitionToScene(this, 'BattleScene', {}, 'bayer') },
-      { label: t(lang, 'fireflyBtn'), icon: 9, fill: 0x3b3570, border: 0xffe478, w: 63, onClick: () => transitionToScene(this, 'FireflyScene', {}, 'iris') },
-      { label: t(lang, 'wardrobe'), icon: 5, fill: 0x62457a, w: 50, onClick: () => this.modals.open('wardrobe') },
-      { label: t(lang, 'cats'), icon: 2, fill: 0x5c3e2e, w: 53, onClick: () => this.modals.open('cats') },
-      { label: t(lang, 'decor'), icon: 0, fill: 0x5a6b32, w: 45, onClick: () => this.modals.open('decor') },
-      { label: t(lang, 'dex'), icon: 7, fill: 0x3a5a44, w: 54, onClick: () => this.modals.open('fishdex') },
-      { label: t(lang, 'trophies'), icon: 6, fill: 0x705626, w: 57, onClick: () => this.modals.open('achievements') },
+      { label: t(lang, 'fish'), icon: 4, fill: 0x2c6e7d, border: 0x8adce3, w: 58, onClick: () => transitionToScene(this, 'FishingScene', {}, 'bayer') },
+      { label: t(lang, 'battle'), icon: 3, fill: 0x8c3a32, border: 0xf5c242, w: 76, onClick: () => transitionToScene(this, 'BattleScene', {}, 'bayer') },
+      { label: t(lang, 'cats'), icon: 2, fill: 0x5c3e2e, w: 62, onClick: () => this.openExclusiveModal('cats') },
+      { label: t(lang, 'wardrobe'), icon: 5, fill: 0x62457a, w: 58, onClick: () => this.openExclusiveModal('wardrobe') },
+      { label: t(lang, 'moreBtn'), icon: 9, fill: 0x705428, border: 0xffe082, w: 50, onClick: () => {
+        this.closeAllOverlays();
+        this.menuDrawer.open();
+        this.syncCameraLayers();
+        this.syncTouchControlsVisibility();
+        this.pushMobileSnapshot();
+      } },
     ];
 
-    let bx = 13;
+    let bx = 82;
     for (const b of buttons) {
-      track(
+      const btn = track(
         makeWoodButton(this, {
           x: bx + b.w / 2,
           y: 253,
@@ -3736,8 +3952,11 @@ export class GardenScene extends Phaser.Scene {
           onClick: b.onClick,
         }),
       );
-      bx += b.w + 2;
+      this.expandButtonHitbox(btn, b.w + 2, 26, -1);
+      bx += b.w + 3;
     }
+
+    this.drawCornerMinimap(0);
 
     // Gentle first-time helper tag over Mochi before the player's first pet or catch
     if (store.state.stats.totalPets === 0 && store.state.stats.totalFishCaught === 0) {
@@ -3800,13 +4019,12 @@ export class GardenScene extends Phaser.Scene {
     if (this.photoModeActive === active) return;
     this.photoModeActive = active;
 
-    if (active && this.modals?.isOpen()) {
-      this.modals.close();
+    if (active) {
+      this.closeAllOverlays();
     }
 
-    for (const obj of this.hudLayer) {
-      if (obj.active) obj.setVisible(!active);
-    }
+    this.syncHudPortraitVisibility();
+    this.pushMobileSnapshot();
     if (this.petMeTag?.active) {
       this.petMeTag.setVisible(!active);
     }
@@ -3984,18 +4202,20 @@ export class GardenScene extends Phaser.Scene {
     this.fishTxt.setText(`${totalBagFishCount(store.state)}`);
     this.squadTxt.setText(`${store.state.ownedCats.length}/${CAT_BREEDS.length}`);
 
-    this.hintTxt.setText(t(lang, 'petHint'));
-    fitPixelText(this.hintTxt, 320);
-    if (this.hintRibbon?.active) {
-      const hw = Math.round(this.hintTxt.getTextBounds(false).local.width);
-      const rw = Math.min(336, hw + 14);
-      const rx = Math.round(this.hintTxt.x - rw / 2);
-      this.hintRibbon.clear();
-      this.hintRibbon.fillStyle(0x18101c, 0.55);
-      this.hintRibbon.fillRect(rx, 224, rw, 13);
-      this.hintRibbon.fillStyle(0x18101c, 0.32);
-      this.hintRibbon.fillRect(rx - 1, 225, 1, 11);
-      this.hintRibbon.fillRect(rx + rw, 225, 1, 11);
+    if (this.hintTxt?.active) {
+      this.hintTxt.setText(t(lang, 'petHint'));
+      fitPixelText(this.hintTxt, 300);
+      if (this.hintRibbon?.active) {
+        const hw = Math.round(this.hintTxt.getTextBounds(false).local.width);
+        const rw = Math.min(314, hw + 14);
+        const rx = Math.round(this.hintTxt.x - rw / 2);
+        this.hintRibbon.clear();
+        this.hintRibbon.fillStyle(0x18101c, 0.52);
+        this.hintRibbon.fillRect(rx, 223, rw, 13);
+        this.hintRibbon.fillStyle(0x18101c, 0.28);
+        this.hintRibbon.fillRect(rx - 1, 224, 1, 11);
+        this.hintRibbon.fillRect(rx + rw, 224, 1, 11);
+      }
     }
 
     this.updateZoneBadge(this.currentZone);
@@ -4012,6 +4232,215 @@ export class GardenScene extends Phaser.Scene {
     this.touchControls?.setActionLabel(t(lang, 'petAction'));
     this.syncTouchControlsVisibility();
     this.refreshSeason();
+  }
+
+  /**
+   * Renders the compact live 4-zone sanctuary minimap at bottom-right (64x36 = exact 16:9 ratio of 960x540).
+   */
+  private drawCornerMinimap(tSec: number): void {
+    const g = this.minimapGfx;
+    if (!g?.active || !g.visible) return;
+    const mx = 410;
+    const my = 229;
+    const mw = 64;
+    const mh = 36;
+    g.clear();
+
+    // Crisp walnut-brass pixel frame w/ soft drop shadow
+    g.fillStyle(0x100914, 0.45);
+    g.fillRect(mx, my + 1, mw + 1, mh + 1);
+    g.fillStyle(0x1c1420, 0.96);
+    g.fillRect(mx - 2, my - 2, mw + 4, mh + 4);
+    g.fillStyle(0xc78d57, 0.96);
+    g.fillRect(mx - 1, my - 1, mw + 2, mh + 2);
+
+    // 4 themed biome quadrants
+    const hw = mw / 2;
+    const hh = mh / 2;
+    g.fillStyle(0x5c7c3e, 1); // NW Meadow
+    g.fillRect(mx, my, hw, hh);
+    g.fillStyle(0x6d7f4b, 1); // NE Blossom Orchard
+    g.fillRect(mx + hw, my, hw, hh);
+    g.fillStyle(0x536f3c, 1); // SW Cottage Hill
+    g.fillRect(mx, my + hh, hw, hh);
+    g.fillStyle(0x3b5d47, 1); // SE Pine Cove
+    g.fillRect(mx + hw, my + hh, hw, hh);
+
+    // Subtle zone divider hairline
+    g.fillStyle(0x283622, 0.45);
+    g.fillRect(mx + hw, my, 1, mh);
+    g.fillRect(mx, my + hh, mw, 1);
+
+    // Dirt paths
+    g.fillStyle(0x9e7d55, 0.9);
+    g.fillRect(mx + 4, my + 8, mw - 10, 2);
+    g.fillRect(mx + 14, my + 2, 2, mh - 4);
+    g.fillRect(mx + 14, my + 26, 36, 2);
+
+    // Sakura orchard dots (NE)
+    g.fillStyle(0xffb5d2, 0.92);
+    g.fillRect(mx + 39, my + 4, 2, 2);
+    g.fillRect(mx + 54, my + 6, 2, 2);
+    g.fillRect(mx + 44, my + 13, 2, 2);
+
+    // Water bodies (NW Koi Pond, NE Koi Brook, SE Pine Tide Cove)
+    g.fillStyle(0x338699, 1);
+    g.fillEllipse(mx + 22, my + 11, 12, 8);
+    g.fillRect(mx + 49, my + 1, 3, 17);
+    g.fillEllipse(mx + 50, my + 27, 13, 8);
+
+    // Cat Cottage roof pip (SW)
+    g.fillStyle(0xb5533a, 1);
+    g.fillRect(mx + 11, my + 22, 5, 4);
+    g.fillStyle(0xffe08a, 1);
+    g.fillRect(mx + 13, my + 24, 1, 1);
+
+    // Placed decor micro-pips
+    g.fillStyle(0xf5e2bc, 0.72);
+    for (const d of store.state.placedDecor) {
+      const p = projectWorldToMap(d.x, d.y, mx, my, mw, mh);
+      g.fillRect(p.x, p.y, 1, 1);
+    }
+
+    // Companion squad cats (soft rose dots)
+    for (const a of this.actors) {
+      if (a.isHero) continue;
+      const p = projectWorldToMap(a.x, a.y, mx, my, mw, mh);
+      g.fillStyle(0x1c1420, 0.9);
+      g.fillRect(p.x - 1, p.y - 1, 3, 3);
+      g.fillStyle(0xff9ec4, 1);
+      g.fillRect(p.x, p.y, 1, 1);
+    }
+
+    // Live camera viewport frame
+    const cam = this.cameras?.main;
+    if (cam) {
+      const visW = VIEW_W / Math.max(1, this.zoomLevel);
+      const visH = VIEW_H / Math.max(1, this.zoomLevel);
+      const cx = cam.scrollX + VIEW_W * 0.5;
+      const cy = cam.scrollY + VIEW_H * 0.5;
+      const vx = Math.round(mx + ((cx - visW * 0.5) / SANCTUARY_W) * mw);
+      const vy = Math.round(my + ((cy - visH * 0.5) / SANCTUARY_H) * mh);
+      const vw = Math.max(6, Math.round((visW / SANCTUARY_W) * mw));
+      const vh = Math.max(4, Math.round((visH / SANCTUARY_H) * mh));
+      g.lineStyle(1, 0xfff5d4, 0.78);
+      g.strokeRect(
+        Phaser.Math.Clamp(vx, mx, mx + mw - vw),
+        Phaser.Math.Clamp(vy, my, my + mh - vh),
+        Math.min(mw, vw),
+        Math.min(mh, vh),
+      );
+    }
+
+    // Hero Mochi pulsing golden beacon
+    const hero = this.actors.find((a) => a.isHero) ?? this.actors[0];
+    if (hero) {
+      const hp = projectWorldToMap(hero.x, hero.y, mx, my, mw, mh);
+      const pulse = Math.sin(tSec * 5.2) > 0;
+      g.fillStyle(0x1c1420, 1);
+      g.fillCircle(hp.x, hp.y, pulse ? 3 : 2);
+      g.fillStyle(pulse ? 0xfff6a8 : 0xffd54a, 1);
+      g.fillCircle(hp.x, hp.y, pulse ? 2 : 1.5);
+    }
+  }
+
+  /**
+   * Subtle diagonal golden sunbeams (day/sunset, non-drizzle) + seasonal Winter frost drifts & Tết glowing lanterns.
+   */
+  private drawSunbeamsAndSeasonAccents(tSec: number): void {
+    const sb = this.sunbeamGfx;
+    if (sb?.active) {
+      sb.clear();
+      const weather = store.state.settings.weather;
+      const mood = this.lastActiveMood;
+      if (mood !== 'night' && weather !== 'drizzle') {
+        const isSunset = mood === 'sunset';
+        const tint = isSunset ? 0xffd996 : 0xfff6cf;
+        const baseA = isSunset ? 0.045 : 0.036;
+        const drift = Math.sin(tSec * 0.35) * 14;
+        const beams: readonly [number, number, number][] = [
+          [42 + drift, 36, 1.0],
+          [178 + drift * 0.8, 52, 0.85],
+          [326 + drift * 1.1, 40, 0.95],
+        ];
+        for (const [bx, bw, mult] of beams) {
+          const pulse = (0.78 + 0.22 * Math.sin(tSec * 0.9 + bx * 0.02)) * mult;
+          sb.fillStyle(tint, baseA * pulse);
+          sb.fillPoints(
+            [
+              new Phaser.Geom.Point(bx, 0),
+              new Phaser.Geom.Point(bx + bw, 0),
+              new Phaser.Geom.Point(bx + bw + 72, 270),
+              new Phaser.Geom.Point(bx + 72, 270),
+            ],
+            true,
+          );
+        }
+      }
+    }
+
+    const sa = this.seasonAccentGfx;
+    const season = store.state.settings.season;
+    if (!sa?.active) return;
+    if (season === 'tet') {
+      // Gently glowing dark-outlined red & gold Tết festival lanterns hung above landmarks!
+      sa.setDepth(620);
+      sa.clear();
+      this.seasonAccentDrawn = 'tet';
+      const sway = Math.sin(tSec * 2.1) * 0.9;
+      const glowPulse = 0.86 + 0.14 * Math.sin(tSec * 4.2);
+      const lanterns: readonly [number, number][] = [
+        [152, 50], // Wishing well roof eaves
+        [398, 92], // Castle road approach
+        [458, 98], // Castle road gate
+        [642, 82], // Sakura archway
+        [182, 344], // Cat cottage eaves left
+        [226, 344], // Cat cottage eaves right
+        [720, 358], // Pine cove lantern post
+      ];
+      for (const [lx, ly] of lanterns) {
+        const x = Math.round(lx + sway);
+        const y = Math.round(ly);
+        sa.fillStyle(0xff6b38, 0.14 * glowPulse);
+        sa.fillCircle(x, y + 3, 12);
+        sa.fillStyle(0xffd25a, 0.18 * glowPulse);
+        sa.fillCircle(x, y + 3, 7);
+        // Dark outline + silk crimson drum + gold caps + tassel
+        sa.fillStyle(0x1c1420, 1);
+        sa.fillRect(x - 3, y, 6, 7);
+        sa.fillStyle(0xd92b2b, 1);
+        sa.fillRect(x - 2, y + 1, 4, 5);
+        sa.fillStyle(0xff6b4a, 1);
+        sa.fillRect(x - 1, y + 2, 2, 3);
+        sa.fillStyle(0xffe066, 1);
+        sa.fillRect(x - 2, y, 4, 1);
+        sa.fillRect(x - 2, y + 6, 4, 1);
+        sa.fillRect(x, y + 7, 1, 2);
+      }
+      return;
+    }
+
+    if (this.seasonAccentDrawn === season) return;
+    this.seasonAccentDrawn = season;
+    sa.setDepth(8);
+    sa.clear();
+    if (season === 'winter') {
+      // Soft organic pixel-snow drift pockets nestled along stones, trees & cottage yard!
+      const drifts: readonly [number, number, number, number][] = [
+        [68, 72, 22, 8], [148, 86, 20, 7], [250, 92, 22, 7], [428, 178, 24, 8],
+        [92, 212, 28, 9], [312, 218, 24, 8], [556, 98, 28, 9], [718, 124, 24, 8],
+        [832, 198, 26, 9], [164, 388, 30, 10], [268, 412, 24, 8], [648, 434, 28, 9],
+        [814, 378, 26, 9], [462, 318, 22, 7],
+      ];
+      for (const [dx, dy, dw, dh] of drifts) {
+        sa.fillStyle(0xb6dcf0, 0.52);
+        sa.fillEllipse(dx, dy + 1, dw, dh);
+        sa.fillStyle(0xecf9ff, 0.72);
+        sa.fillEllipse(dx - 1, dy, dw - 4, Math.max(4, dh - 2));
+        sa.fillStyle(0xffffff, 0.86);
+        sa.fillEllipse(dx - 3, dy - 1, Math.max(6, Math.round(dw * 0.45)), Math.max(2, dh - 4));
+      }
+    }
   }
 
   private drawSanctuaryFx(tSec: number, dt: number): void {
@@ -4379,11 +4808,26 @@ export class GardenScene extends Phaser.Scene {
     const tSec = time / 1000;
 
     this.updateSkyTint(tSec);
+    this.drawSunbeamsAndSeasonAccents(tSec);
     this.drawAnimatedPond(tSec, dt);
     this.drawSanctuaryFx(tSec, dt);
+    this.drawCornerMinimap(tSec);
+
+    // Auto-fade onboarding hint gently so the meadow stays open & tranquil
+    if (this.hintTxt?.active && this.hintRibbon?.active) {
+      if (this.hintFadeT > 0) {
+        this.hintFadeT = Math.max(0, this.hintFadeT - dt);
+        const a = Math.min(1, this.hintFadeT / 1.1);
+        this.hintTxt.setAlpha(a * 0.9);
+        this.hintRibbon.setAlpha(a);
+      } else if (this.hintTxt.alpha > 0) {
+        this.hintTxt.setAlpha(0);
+        this.hintRibbon.setAlpha(0);
+      }
+    }
 
     const pushers: GrassPusher[] = [];
-    const modalOpen = this.modals.isOpen();
+    const modalOpen = this.isAnyOverlayOpen();
     this.syncZonePillVisibility();
 
     // Detect keyboard movement early so virtual joystick auto-hides cleanly in 'auto' mode
@@ -4395,12 +4839,26 @@ export class GardenScene extends Phaser.Scene {
       (this.cursors.up.isDown || this.wasd.W.isDown ? 1 : 0);
     if (!modalOpen && (kbX !== 0 || kbY !== 0)) {
       this.lastInputWasKeyboard = true;
+      this.hintFadeT = Math.min(this.hintFadeT, 0.6);
     }
     this.syncTouchControlsVisibility();
+    const extStick = mobileBridge.getStick();
     const joy =
-      !modalOpen && !this.photoModeActive && this.touchControls.isVisible()
-        ? this.touchControls.getVector()
+      !modalOpen && !this.photoModeActive
+        ? extStick.active
+          ? extStick
+          : this.touchControls.isVisible()
+            ? this.touchControls.getVector()
+            : { dx: 0, dy: 0, magnitude: 0, active: false }
         : { dx: 0, dy: 0, magnitude: 0, active: false };
+    if (joy.active) {
+      this.hintFadeT = Math.min(this.hintFadeT, 0.4);
+    }
+    this.mobileSyncT -= dt;
+    if (this.mobileSyncT <= 0) {
+      this.mobileSyncT = 0.08;
+      this.pushMobileSnapshot();
+    }
 
     for (const a of this.actors) {
       if (a.isHero && !modalOpen) {

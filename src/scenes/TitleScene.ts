@@ -3,6 +3,8 @@ import { t } from '../data/i18n.ts';
 import { sound } from '../audio/SoundEngine.ts';
 import { playSceneEnterTransition, transitionToScene } from '../fx/PixelTransition.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
+import { totalBagFishCount } from '../systems/gameState.ts';
+import { mobileBridge } from '../systems/mobileBridge.ts';
 import { store } from '../systems/store.ts';
 import { makePixelText, makeWoodButton } from '../ui/PixelUi.ts';
 
@@ -144,7 +146,7 @@ export class TitleScene extends Phaser.Scene {
     });
 
     // Subtle version & hint footer bar
-    makePixelText(this, 8, 260, 'v0.18.0 • PIXEL COZY EDITION', {
+    makePixelText(this, 8, 260, 'v0.19.0 • PIXEL COZY EDITION', {
       font: 'pixel_sm_outline',
       size: 13,
       color: '#f5dec2',
@@ -166,6 +168,35 @@ export class TitleScene extends Phaser.Scene {
       sound.meow();
       transitionToScene(this, hasProgress ? 'GardenScene' : 'StoryScene', { nextScene: 'GardenScene' }, 'iris');
     });
+
+    mobileBridge.setScene(
+      'TitleScene',
+      {
+        onTitlePlay: () => {
+          sound.unlock();
+          sound.meow();
+          transitionToScene(this, hasProgress ? 'GardenScene' : 'StoryScene', { nextScene: 'GardenScene' }, 'iris');
+        },
+        onTitleStory: () => {
+          sound.unlock();
+          transitionToScene(this, 'StoryScene', { nextScene: 'GardenScene' }, 'bayer');
+        },
+        onToggleLang: () => {
+          store.updateSettings({ lang: lang === 'en' ? 'vi' : 'en' });
+          this.scene.restart();
+        },
+        onGoScene: (sceneKey, payload) => transitionToScene(this, sceneKey, payload ?? {}, 'bayer'),
+      },
+      {
+        lang,
+        coins: store.state.coins,
+        fishCount: totalBagFishCount(store.state),
+        ownedCats: store.state.ownedCats.length,
+        zoneLabel: 'TITLE',
+        forceFit: true,
+        focusNormX: 0.5,
+      },
+    );
   }
 
   update(time: number, delta: number): void {

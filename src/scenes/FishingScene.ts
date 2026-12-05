@@ -23,7 +23,9 @@ import {
   type SizeCrown,
 } from '../systems/fishingSim.ts';
 import { getFishingLuckBonus, totalBagFishCount } from '../systems/gameState.ts';
+import { mobileBridge } from '../systems/mobileBridge.ts';
 import { store } from '../systems/store.ts';
+import { MapModalController } from '../ui/MapModal.ts';
 import { bindAchievementToast, createCatRig, drawWoodPanel, makeNineSlicePanel, makePixelText, makeWoodButton, sanitizePixelText, type CatAvatarRig } from '../ui/PixelUi.ts';
 
 type FishPhase = 'idle' | 'charging' | 'casting' | 'waiting' | 'bite' | 'reeling' | 'caught';
@@ -34,6 +36,8 @@ const ROD_TIP_Y = 98;
 
 export class FishingScene extends Phaser.Scene {
   private spot!: FishingSpotDef;
+  private mapModal!: MapModalController;
+  private mobileSyncT = 0;
   private phase: FishPhase = 'idle';
   private charge = 0;
   private chargeDir = 1;
@@ -493,12 +497,122 @@ export class FishingScene extends Phaser.Scene {
     }
 
     this.spaceKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
-    this.input.keyboard?.on('keydown-SPACE', () => this.onActionDown());
+    this.input.keyboard?.on('keydown-SPACE', () => {
+      if (!this.mapModal?.isOpen()) this.onActionDown();
+    });
     this.input.keyboard?.on('keyup-SPACE', () => this.onActionUp());
-    this.input.keyboard?.on('keydown-ESC', () => transitionToScene(this, 'GardenScene', {}, 'bayer'));
+    this.input.keyboard?.on('keydown-M', () => {
+      if (this.mapModal?.isOpen()) this.mapModal.close();
+      else this.mapModal?.open('fishing');
+      this.pushFishingMobileSnapshot();
+    });
+    this.input.keyboard?.on('keydown-ESC', () => {
+      if (this.mapModal?.isOpen()) {
+        this.mapModal.close();
+        this.pushFishingMobileSnapshot();
+      } else {
+        transitionToScene(this, 'GardenScene', {}, 'bayer');
+      }
+    });
+
+    this.mapModal = new MapModalController(this, {
+      onGoGarden: () => transitionToScene(this, 'GardenScene', {}, 'bayer'),
+      onGoStage: (stageIdx, opts) => {
+        transitionToScene(this, 'BattleScene', { stageIdx, endless: Boolean(opts?.endless), bossRush: Boolean(opts?.bossRush) }, 'bayer');
+      },
+      onGoFishing: (spotId) => {
+        store.setSpot(spotId);
+        this.scene.restart();
+      },
+      onMount: (root) => {
+        this.cameras.main.ignore(root);
+      },
+      onClose: () => this.pushFishingMobileSnapshot(),
+    });
+    this.mobileSyncT = 0;
+    const syncFishPortraitHud = () => {
+      const showCanvasBar = !mobileBridge.isPortraitActive();
+      for (const obj of this.uiObjects) {
+        if (!obj.active) continue;
+        if (obj === this.uiGfx || obj === this.alertTxt) continue;
+        if ('setVisible' in obj) {
+          (obj as Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible).setVisible(showCanvasBar);
+        }
+      }
+      for (const pill of this.spotPillNodes) {
+        if (pill.active && 'setVisible' in pill) {
+          (pill as Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible).setVisible(showCanvasBar);
+        }
+      }
+      if (this.statusTxt?.active) this.statusTxt.setVisible(showCanvasBar);
+    };
+    syncFishPortraitHud();
+    const unsubFishPortrait = mobileBridge.onPortraitChange(syncFishPortraitHud);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      unsubFishPortrait();
+      this.mapModal?.destroy();
+    });
+
+    mobileBridge.setScene(
+      'FishingScene',
+      {
+        onReelHold: (held) => {
+          sound.unlock();
+          if (held) this.onActionDown();
+          else this.onActionUp();
+        },
+        onAction: () => {
+          sound.unlock();
+          this.onActionDown();
+        },
+        onCycleSpot: (dir) => {
+          sound.unlock();
+          const unlocked = FISHING_SPOTS.filter((sp) => store.state.unlockedSpots.includes(sp.id));
+          if (unlocked.length <= 1) return;
+          const idx = unlocked.findIndex((sp) => sp.id === this.spot.id);
+          const next = unlocked[(idx + dir + unlocked.length) % unlocked.length];
+          if (next) {
+            store.setSpot(next.id);
+            this.scene.restart();
+          }
+        },
+        onOpenTackle: () => {
+          sound.unlock();
+          this.openTackleShop();
+          this.pushFishingMobileSnapshot();
+        },
+        onOpenMap: (tab = 'fishing') => {
+          sound.unlock();
+          this.mapModal.open(tab);
+          this.pushFishingMobileSnapshot();
+        },
+        onOpenMenu: () => {
+          sound.unlock();
+          transitionToScene(this, 'GardenScene', {}, 'bayer');
+        },
+        onCloseOverlay: () => {
+          if (this.mapModal?.isOpen()) this.mapModal.close();
+          if (this.tackleOverlay) this.openTackleShop();
+          this.pushFishingMobileSnapshot();
+        },
+        onToggleLang: () => {
+          store.updateSettings({ lang: store.state.settings.lang === 'en' ? 'vi' : 'en' });
+          this.scene.restart();
+        },
+        onGoScene: (sceneKey, payload) => transitionToScene(this, sceneKey, payload ?? {}, 'bayer'),
+      },
+      {
+        lang: store.state.settings.lang,
+        coins: store.state.coins,
+        fishCount: totalBagFishCount(store.state),
+        ownedCats: store.state.ownedCats.length,
+        forceFit: false,
+      },
+    );
+    this.pushFishingMobileSnapshot();
 
     this.input.on('pointerdown', (ptr: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (over.length > 0 || ptr.y < 28 || this.catchCard || this.tackleOverlay) return;
+      if (over.length > 0 || ptr.y < 28 || this.catchCard || this.tackleOverlay || this.mapModal?.isOpen()) return;
       sound.unlock();
       this.onActionDown();
     });
@@ -512,6 +626,10 @@ export class FishingScene extends Phaser.Scene {
         this.scene.restart();
       },
       openTackle: () => this.openTackleShop(),
+      openMap: () => {
+        this.mapModal?.open('fishing');
+        this.pushFishingMobileSnapshot();
+      },
       startReelDemo: () => {
         this.bobberX = 278;
         this.bobberY = WATER_Y + 34;
@@ -1573,6 +1691,56 @@ export class FishingScene extends Phaser.Scene {
         this.statusTxt.setText(sanitizePixelText(t(store.state.settings.lang, 'castHint')));
       }
     }
+
+    this.mobileSyncT -= dt;
+    if (this.mobileSyncT <= 0) {
+      this.mobileSyncT = 0.1;
+      this.pushFishingMobileSnapshot();
+    }
+  }
+
+  private pushFishingMobileSnapshot(): void {
+    const lang = store.state.settings.lang;
+    const spotName = lang === 'vi' ? this.spot.nameVi : this.spot.name;
+    const mapOpen = this.mapModal?.isOpen() ?? false;
+    const overlayOpen = mapOpen || Boolean(this.tackleOverlay) || Boolean(this.catchCard);
+    const focusX =
+      this.phase === 'reeling' || this.phase === 'waiting' || this.phase === 'bite' || this.phase === 'casting'
+        ? this.bobberX
+        : 170;
+    const actionText =
+      this.phase === 'bite'
+        ? lang === 'vi'
+          ? 'CẮN CÂU! BẤM KÉO!'
+          : 'BITE! TAP TO HOOK!'
+        : this.phase === 'reeling'
+          ? lang === 'vi'
+            ? 'GIỮ ĐỂ KÉO LÊN!'
+            : 'HOLD TO REEL UP!'
+          : this.phase === 'charging'
+            ? lang === 'vi'
+              ? 'THẢ ĐỂ QUĂNG CẦN!'
+              : 'RELEASE TO CAST!'
+            : t(lang, 'portraitCast');
+
+    mobileBridge.updateHud({
+      lang,
+      coins: store.state.coins,
+      fishCount: totalBagFishCount(store.state),
+      ownedCats: store.state.ownedCats.length,
+      zoneLabel: spotName,
+      mapOpen,
+      modalOpen: Boolean(this.tackleOverlay),
+      forceFit: overlayOpen,
+      focusNormX: Phaser.Math.Clamp(focusX / 480, 0.22, 0.78),
+      actionLabel: actionText,
+      fishing: {
+        spotId: this.spot.id,
+        spotName,
+        phase: this.phase,
+        actionText,
+      },
+    });
   }
 
   private drawFishingLineAndBobber(tSec: number, underwaterHook: boolean): void {

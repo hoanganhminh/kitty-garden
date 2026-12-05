@@ -6,6 +6,23 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%232c1d24'/%3E%3Cpath d='M3 4l2 3h6l2-3v7a3 3 0 01-3 3H6a3 3 0 01-3-3z' fill='%23f8a64d' stroke='%231c1420'/%3E%3Ccircle cx='6' cy='9' r='1' fill='%231c1420'/%3E%3Ccircle cx='10' cy='9' r='1' fill='%231c1420'/%3E%3C/svg%3E" />
     <title>Kitty Garden: Whiskers &amp; Waves</title>
     <style>
+      :root {
+        --kg-ink: #1c1420;
+        --kg-ink-deep: #120b15;
+        --kg-walnut-dark: #1b121c;
+        --kg-walnut-mid: #241722;
+        --kg-walnut-panel: #332128;
+        --kg-bronze: #8f5d38;
+        --kg-brass: #b8824c;
+        --kg-brass-lit: #c78d57;
+        --kg-gold: #f5c242;
+        --kg-gold-hi: #ffd54a;
+        --kg-cream: #fff5db;
+        --kg-cream-dim: #e4cfab;
+        --kg-font: 'Courier New', 'Cascadia Mono', 'DejaVu Sans Mono', 'Liberation Mono', Consolas, ui-monospace, monospace;
+        --kg-text-outline: 1px 1px 0 #140c18, -1px 0 0 #140c18, 1px 0 0 #140c18, 0 -1px 0 #140c18, 0 1px 0 #140c18;
+      }
+
       * {
         box-sizing: border-box;
         margin: 0;
@@ -14,19 +31,42 @@
         -webkit-user-select: none;
         -webkit-tap-highlight-color: transparent;
       }
+
       html,
       body {
         width: 100%;
         height: 100%;
+        height: 100vh;
+        height: 100dvh;
         overflow: hidden;
         overscroll-behavior: none;
         background: #140e18;
+        font-family: var(--kg-font);
+      }
+
+      body {
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        font-family: 'Courier New', monospace;
       }
+
+      /* Desktop & Landscape Mobile default shell (exact 480x270 centered FIT) */
+      #portrait-header,
+      #portrait-deck {
+        display: none;
+      }
+
+      #stage-frame {
+        width: 100%;
+        height: 100%;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #140e18;
+      }
+
       #game-container {
         width: 100%;
         height: 100%;
@@ -37,6 +77,7 @@
         justify-content: center;
         touch-action: none;
       }
+
       #game-container canvas {
         display: block;
         margin: 0 !important;
@@ -46,36 +87,1227 @@
         -webkit-tap-highlight-color: transparent;
         box-shadow: 0 18px 60px rgba(0, 0, 0, 0.72), 0 0 0 2px #2c2137;
       }
-      .portrait-tip {
-        display: none;
+
+      /* Safe-area probe (invisible, 0 layout impact) */
+      #safe-area-probe {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 0;
+        height: 0;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        visibility: hidden;
         pointer-events: none;
       }
-      @media (max-width: 600px) and (orientation: portrait) {
-        .portrait-tip {
-          display: block;
-          position: fixed;
-          left: 0;
-          right: 0;
-          bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-          text-align: center;
-          font-family: 'Courier New', monospace;
-          font-size: 11px;
-          font-weight: bold;
-          letter-spacing: 0.4px;
-          color: #f5dfb0;
-          text-shadow: 0 1px 0 #1c1420;
-          opacity: 0.86;
-          padding: 4px 12px;
+
+      /* =====================================================================
+         MOBILE PORTRAIT HANDHELD MODE
+         Cozy dark walnut-plum & beveled brass handheld console shell
+         ===================================================================== */
+      body.portrait-mode {
+        align-items: stretch;
+        justify-content: flex-start;
+        background-color: var(--kg-walnut-dark);
+        background-image:
+          repeating-linear-gradient(
+            180deg,
+            rgba(255, 224, 178, 0.025) 0px,
+            rgba(255, 224, 178, 0.025) 2px,
+            rgba(12, 7, 16, 0.08) 2px,
+            rgba(12, 7, 16, 0.08) 6px
+          ),
+          linear-gradient(180deg, #241722 0%, #1b121c 100%);
+      }
+
+      /* Top walnut-brass status bar */
+      body.portrait-mode #portrait-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        flex: 0 0 auto;
+        width: 100%;
+        padding: env(safe-area-inset-top, 0px) 7px 0 7px;
+        background-color: #291a23;
+        background-image:
+          linear-gradient(90deg, var(--kg-gold) 0 2px, transparent 2px calc(100% - 2px), var(--kg-gold) calc(100% - 2px)),
+          repeating-linear-gradient(
+            180deg,
+            rgba(255, 228, 180, 0.04) 0px,
+            rgba(255, 228, 180, 0.04) 2px,
+            rgba(14, 8, 18, 0.07) 2px,
+            rgba(14, 8, 18, 0.07) 5px
+          ),
+          linear-gradient(180deg, #3c262a 0%, #2b1b22 62%, #22151d 100%);
+        background-size: calc(100% - 6px) 2px, 100% 100%, 100% 100%;
+        background-position: 3px calc(env(safe-area-inset-top, 0px) + 2px), 0 0, 0 0;
+        background-repeat: no-repeat, repeat, no-repeat;
+        box-shadow: inset 0 1px 0 rgba(255, 232, 184, 0.22), inset 0 -1px 0 #1c1420;
+        z-index: 20;
+        touch-action: manipulation;
+      }
+
+      .kg-hud-pill {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+        flex: 1 1 auto;
+        height: 32px;
+        padding: 0 7px;
+        background: linear-gradient(180deg, #1b111a 0%, #241721 100%);
+        border: 2px solid var(--kg-ink);
+        border-radius: 3px;
+        box-shadow: inset 0 0 0 1px #7d5033, inset 0 2px 3px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 226, 174, 0.14);
+        overflow: hidden;
+      }
+
+      .kg-stat {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.2px;
+        white-space: nowrap;
+        text-shadow: var(--kg-text-outline);
+        line-height: 1;
+      }
+
+      .kg-stat--coins { color: #ffd54a; }
+      .kg-stat--fish { color: #9ce8f0; }
+      .kg-stat--cats { color: #ffb8d0; }
+
+      .kg-stat-dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 32% 30%, #fff6ba 0%, #ffd54a 55%, #b87414 100%);
+        border: 1px solid #1c1420;
+        flex: 0 0 auto;
+      }
+
+      .kg-zone-badge {
+        margin-left: auto;
+        padding: 2px 5px;
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.35px;
+        color: #f7e4bc;
+        background: #3b2830;
+        border: 1px solid #8f5d38;
+        border-radius: 2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 68px;
+        text-shadow: 1px 1px 0 #140c18;
+      }
+
+      @media (max-width: 358px) {
+        .kg-zone-badge {
+          display: none;
         }
-        .portrait-tip span {
-          color: #ffd54a;
-        }
+      }
+
+      .kg-hdr-actions {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        flex: 0 0 auto;
+      }
+
+      .kg-hdr-btn {
+        min-height: 32px;
+        height: 32px;
+        padding: 0 7px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        font-family: var(--kg-font);
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.3px;
+        color: var(--kg-cream);
+        text-shadow: var(--kg-text-outline);
+        white-space: nowrap;
+        border: 2px solid var(--kg-ink);
+        border-radius: 3px;
+        background: linear-gradient(180deg, var(--btn-hi, #6e4730) 0%, var(--btn-lo, #4d2f20) 100%);
+        box-shadow:
+          0 2px 0 var(--kg-ink-deep),
+          inset 0 0 0 1px var(--btn-rim, #c78d57),
+          inset 0 2px 0 rgba(255, 236, 194, 0.26);
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: transform 45ms ease;
+      }
+
+      .kg-hdr-btn:active,
+      .kg-hdr-btn.is-pressed {
+        transform: translateY(1px);
+        box-shadow:
+          0 1px 0 var(--kg-ink-deep),
+          inset 0 0 0 1px var(--kg-gold-hi),
+          inset 0 1px 2px rgba(0, 0, 0, 0.35);
+      }
+
+      .kg-hdr-btn.is-active {
+        --btn-rim: #ffd54a;
+        --btn-hi: #8a5c28;
+        --btn-lo: #633e19;
+        color: #fff8dc;
+      }
+
+      .kg-hdr-btn.is-locked {
+        opacity: 0.72;
+      }
+
+      body[data-lang='vi'] .kg-hdr-btn {
+        font-size: 9px;
+        padding: 0 5px;
+        letter-spacing: 0.1px;
+      }
+
+      body[data-lang='vi'] .kg-zone-badge {
+        display: none;
+      }
+
+      /* Middle pixel viewport */
+      body.portrait-mode #stage-frame {
+        flex: 0 0 auto;
+        width: 100%;
+        display: block;
+        overflow: hidden;
+        position: relative;
+        border-top: 2px solid #8f5d38;
+        border-bottom: 2px solid #c78d57;
+        background: #140e18;
+      }
+
+      body.portrait-mode #stage-frame[data-frame='fit'] {
+        background:
+          repeating-linear-gradient(
+            180deg,
+            rgba(255, 224, 178, 0.018) 0px,
+            rgba(255, 224, 178, 0.018) 2px,
+            rgba(0, 0, 0, 0.08) 2px,
+            rgba(0, 0, 0, 0.08) 4px
+          ),
+          radial-gradient(ellipse at 50% 50%, #241827 0%, #140e18 76%);
+      }
+
+      body.portrait-mode #stage-frame::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        box-shadow: inset 0 2px 0 rgba(28, 20, 32, 0.85), inset 0 -2px 0 rgba(28, 20, 32, 0.85);
+        z-index: 4;
+      }
+
+      body.portrait-mode #game-container {
+        position: relative;
+        display: block;
+        width: 100%;
+        height: 100%;
+        padding: 0;
+        overflow: hidden;
+        background: transparent;
+      }
+
+      body.portrait-mode #game-container canvas {
+        position: absolute;
+        display: block;
+        margin: 0 !important;
+        max-width: none !important;
+        max-height: none !important;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+        box-shadow: none;
+      }
+
+      body.portrait-mode #stage-frame[data-frame='fit'] #game-container canvas {
+        box-shadow: 0 0 0 1px #1c1420, 0 -2px 0 #6e452b, 0 2px 0 #6e452b, 0 8px 24px rgba(0, 0, 0, 0.65);
+      }
+
+      /* Bottom cozy walnut-brass handheld console deck */
+      body.portrait-mode #portrait-deck {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+        width: 100%;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        background-color: var(--kg-walnut-dark);
+        background-image:
+          repeating-linear-gradient(
+            180deg,
+            rgba(255, 224, 178, 0.032) 0px,
+            rgba(255, 224, 178, 0.032) 2px,
+            rgba(10, 6, 14, 0.09) 2px,
+            rgba(10, 6, 14, 0.09) 6px
+          ),
+          radial-gradient(ellipse at 50% 0%, rgba(199, 141, 87, 0.14) 0%, transparent 56%),
+          linear-gradient(180deg, #2d1e27 0%, #221620 45%, #18101a 100%);
+        overflow: hidden;
+        touch-action: none;
+        position: relative;
+      }
+
+      /* Deck brass corner rivets (top/bottom edges) */
+      .kg-trim-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex: 0 0 auto;
+        height: 28px;
+        padding: 0 10px;
+        background: linear-gradient(180deg, #3c262a 0%, #2b1b22 100%);
+        border-bottom: 2px solid var(--kg-ink);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 232, 184, 0.28),
+          inset 0 -1px 0 #6e452b,
+          0 2px 4px rgba(0, 0, 0, 0.28);
+      }
+
+      .kg-trim-dots {
+        display: inline-flex;
+        gap: 3px;
+        flex: 0 0 auto;
+        opacity: 0.82;
+      }
+
+      .kg-trim-dots i {
+        display: block;
+        width: 3px;
+        height: 3px;
+        background: var(--kg-gold);
+        box-shadow: 0 1px 0 #1c1420;
+      }
+
+      .kg-trim-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        flex: 1 1 auto;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.55px;
+        color: #f6e2b8;
+        text-shadow: 1px 1px 0 #140c18;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .kg-trim-pill.is-alert {
+        color: #ffe266;
+      }
+
+      .kg-lang-btn {
+        flex: 0 0 auto;
+        height: 20px;
+        padding: 0 6px;
+        font-family: var(--kg-font);
+        font-size: 9.5px;
+        font-weight: 800;
+        letter-spacing: 0.4px;
+        color: #9e8772;
+        text-shadow: 1px 1px 0 #140c18;
+        background: #20141e;
+        border: 1px solid #b8824c;
+        border-radius: 2px;
+        box-shadow: 0 1px 0 #120b15, inset 0 1px 0 rgba(255, 234, 190, 0.2);
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+
+      .kg-lang-btn:active {
+        transform: translateY(1px);
+      }
+
+      .kg-lang-hi {
+        color: #ffd54a;
+      }
+
+      .kg-deck-center {
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 14px;
+      }
+
+      #portrait-deck[data-compact='true'] .kg-deck-center {
+        gap: 8px;
+      }
+
+      /* Dynamic deck body */
+      .kg-deck-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 12px 10px 10px 10px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        scrollbar-width: none;
+      }
+
+      .kg-deck-body::-webkit-scrollbar {
+        display: none;
+      }
+
+      .kg-deck-body--centered {
+        justify-content: center;
+        gap: 14px;
+        padding: 16px 14px;
+      }
+
+      #portrait-deck[data-compact='true'] .kg-deck-body {
+        gap: 6px;
+        padding: 7px 8px 7px 8px;
+      }
+
+      #portrait-deck[data-compact='true'] .kg-trim-bar {
+        height: 24px;
+      }
+
+      /* Recessed handheld walnut face tray with 4 golden corner rivets */
+      .kg-tray {
+        position: relative;
+        background-color: #1c121b;
+        background-image:
+          linear-gradient(var(--kg-gold), var(--kg-gold)),
+          linear-gradient(var(--kg-gold), var(--kg-gold)),
+          linear-gradient(var(--kg-gold), var(--kg-gold)),
+          linear-gradient(var(--kg-gold), var(--kg-gold)),
+          radial-gradient(ellipse at 50% 0%, rgba(184, 130, 76, 0.08) 0%, transparent 65%),
+          linear-gradient(180deg, #191019 0%, #231621 100%);
+        background-size: 3px 3px, 3px 3px, 3px 3px, 3px 3px, 100% 100%, 100% 100%;
+        background-position: 4px 4px, calc(100% - 4px) 4px, 4px calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), 0 0, 0 0;
+        background-repeat: no-repeat;
+        border: 2px solid var(--kg-ink);
+        border-radius: 4px;
+        box-shadow:
+          inset 0 0 0 1px #6e452b,
+          inset 0 3px 8px rgba(0, 0, 0, 0.48),
+          0 1px 0 rgba(255, 224, 174, 0.14);
+        padding: 12px 12px;
+      }
+
+      #portrait-deck[data-compact='true'] .kg-tray {
+        padding: 8px 10px;
+      }
+
+      /* Tactile beveled walnut-brass buttons */
+      .kg-btn {
+        position: relative;
+        min-height: 42px;
+        padding: 4px 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-family: var(--kg-font);
+        font-size: 13px;
+        font-weight: 800;
+        letter-spacing: 0.45px;
+        line-height: 1.05;
+        color: var(--kg-cream);
+        text-shadow: var(--kg-text-outline);
+        text-align: center;
+        white-space: nowrap;
+        border: 2px solid var(--kg-ink);
+        border-radius: 3px;
+        background: linear-gradient(180deg, var(--btn-hi, #66422c) 0%, var(--btn-lo, #472c1e) 100%);
+        box-shadow:
+          0 3px 0 var(--kg-ink-deep),
+          inset 0 0 0 2px var(--btn-rim, #b8824c),
+          inset 0 3px 0 rgba(255, 238, 196, 0.28),
+          inset 0 -3px 0 rgba(16, 8, 18, 0.36);
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: transform 45ms ease, filter 60ms ease;
+        overflow: hidden;
+      }
+
+      .kg-btn--col {
+        flex-direction: column;
+        gap: 2px;
+        padding: 4px 3px;
+      }
+
+      .kg-btn:active,
+      .kg-btn.is-pressed {
+        transform: translateY(2px);
+        filter: brightness(1.09);
+        box-shadow:
+          0 1px 0 var(--kg-ink-deep),
+          inset 0 0 0 2px var(--kg-gold-hi),
+          inset 0 2px 4px rgba(0, 0, 0, 0.32);
+      }
+
+      .kg-btn.is-selected {
+        --btn-rim: #ffd54a;
+        box-shadow:
+          0 3px 0 var(--kg-ink-deep),
+          0 0 0 1px rgba(255, 213, 74, 0.45),
+          inset 0 0 0 2px #ffd54a,
+          inset 0 3px 0 rgba(255, 246, 200, 0.38);
+      }
+
+      .kg-btn.is-disabled {
+        opacity: 0.56;
+        filter: saturate(0.65);
+      }
+
+      .kg-btn-sub {
+        font-size: 9px;
+        font-weight: 800;
+        color: #ffe7a8;
+        letter-spacing: 0.25px;
+        opacity: 0.92;
+      }
+
+      /* Palette tones matching in-game pixel UI */
+      .kg-tone-rose { --btn-hi: #a34358; --btn-lo: #7a2d3f; --btn-rim: #e8b062; }
+      .kg-tone-gold { --btn-hi: #cc8b28; --btn-lo: #945e16; --btn-rim: #ffe26a; }
+      .kg-tone-teal { --btn-hi: #277387; --btn-lo: #184e5e; --btn-rim: #78cdd9; }
+      .kg-tone-crimson { --btn-hi: #9e3a2b; --btn-lo: #73261b; --btn-rim: #e0985c; }
+      .kg-tone-emerald { --btn-hi: #347a4d; --btn-lo: #235435; --btn-rim: #90cc7e; }
+      .kg-tone-amber { --btn-hi: #b56526; --btn-lo: #824317; --btn-rim: #f2be63; }
+      .kg-tone-indigo { --btn-hi: #3a4a87; --btn-lo: #26315e; --btn-rim: #9fb4f0; }
+      .kg-tone-violet { --btn-hi: #674687; --btn-lo: #472f61; --btn-rim: #c4a4e0; }
+      .kg-tone-slate { --btn-hi: #3d5a75; --btn-lo: #283d52; --btn-rim: #95b8cf; }
+      .kg-tone-olive { --btn-hi: #7a612e; --btn-lo: #54421e; --btn-rim: #d9b462; }
+      .kg-tone-walnut { --btn-hi: #66422c; --btn-lo: #472c1e; --btn-rim: #c78d57; }
+
+      /* Crisp inline pixel SVGs */
+      .kg-ico {
+        display: inline-block;
+        flex: 0 0 auto;
+        shape-rendering: crispEdges;
+        filter: drop-shadow(0 1px 0 #140c18);
+      }
+
+      /* Analog Virtual Thumbstick (114x114px base, 46x46px knob) */
+      .kg-stick-wrap {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .kg-stick {
+        position: relative;
+        width: 114px;
+        height: 114px;
+        border-radius: 50%;
+        border: 3px solid var(--kg-ink);
+        background:
+          radial-gradient(circle at 50% 42%, #35232c 0%, #241720 56%, #160e16 100%);
+        box-shadow:
+          0 4px 0 var(--kg-ink-deep),
+          inset 0 0 0 3px var(--kg-brass-lit),
+          inset 0 0 0 5px #1c1420,
+          inset 0 6px 14px rgba(0, 0, 0, 0.58);
+        touch-action: none;
+        cursor: grab;
+      }
+
+      .kg-stick.is-active {
+        cursor: grabbing;
+        box-shadow:
+          0 4px 0 var(--kg-ink-deep),
+          0 0 0 1px rgba(245, 194, 66, 0.35),
+          inset 0 0 0 3px var(--kg-gold-hi),
+          inset 0 0 0 5px #1c1420,
+          inset 0 6px 14px rgba(0, 0, 0, 0.62);
+      }
+
+      #portrait-deck[data-compact='true'] .kg-stick {
+        width: 96px;
+        height: 96px;
+      }
+
+      .kg-stick-ring {
+        position: absolute;
+        inset: 19px;
+        border-radius: 50%;
+        border: 1px dashed rgba(245, 194, 66, 0.25);
+        pointer-events: none;
+      }
+
+      .kg-stick-pip {
+        position: absolute;
+        width: 7px;
+        height: 7px;
+        background: #d9be94;
+        border: 1px solid #1c1420;
+        transform: translate(-50%, -50%) rotate(45deg);
+        opacity: 0.66;
+        pointer-events: none;
+        transition: background-color 50ms ease, opacity 50ms ease;
+      }
+
+      .kg-stick-pip.is-lit {
+        background: #ffe478;
+        opacity: 1;
+      }
+
+      .kg-stick-pip--n { left: 50%; top: 14px; }
+      .kg-stick-pip--s { left: 50%; bottom: 7px; transform: translate(-50%, 0) rotate(45deg); }
+      .kg-stick-pip--w { left: 14px; top: 50%; }
+      .kg-stick-pip--e { right: 7px; top: 50%; transform: translate(0, -50%) rotate(45deg); }
+
+      .kg-stick-tether {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 14px;
+        height: 14px;
+        margin-left: -7px;
+        margin-top: -7px;
+        border-radius: 50%;
+        background: rgba(245, 194, 66, 0.28);
+        border: 1px solid rgba(255, 226, 112, 0.4);
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .kg-stick-knob {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 46px;
+        height: 46px;
+        margin-left: -23px;
+        margin-top: -23px;
+        border-radius: 50%;
+        border: 2px solid var(--kg-ink);
+        background: radial-gradient(circle at 36% 30%, #d99b4a 0%, #9e6332 58%, #6b3d1e 100%);
+        box-shadow:
+          0 4px 0 rgba(16, 9, 20, 0.65),
+          inset 0 0 0 3px #dea44e,
+          inset 0 0 0 4px rgba(28, 20, 32, 0.35);
+        pointer-events: none;
+        will-change: transform;
+      }
+
+      #portrait-deck[data-compact='true'] .kg-stick-knob {
+        width: 40px;
+        height: 40px;
+        margin-left: -20px;
+        margin-top: -20px;
+      }
+
+      .kg-stick.is-active .kg-stick-knob {
+        background: radial-gradient(circle at 36% 30%, #edb253 0%, #bd7934 58%, #7d4920 100%);
+        box-shadow:
+          0 2px 0 rgba(16, 9, 20, 0.72),
+          inset 0 0 0 3px #ffe266,
+          inset 0 0 0 4px rgba(28, 20, 32, 0.28);
+      }
+
+      .kg-stick-knob::before {
+        content: '';
+        position: absolute;
+        inset: 11px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 240, 200, 0.28);
+      }
+
+      .kg-stick-knob::after {
+        content: '';
+        position: absolute;
+        left: 11px;
+        top: 8px;
+        width: 8px;
+        height: 4px;
+        background: rgba(255, 246, 214, 0.88);
+        border-radius: 1px;
+      }
+
+      /* Garden Hero Layout */
+      .kg-play-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+      }
+
+      .kg-action-cluster {
+        flex: 1 1 auto;
+        min-width: 0;
+        max-width: 224px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .kg-btn--pet {
+        width: 100%;
+        height: 54px;
+        font-size: 16px;
+        letter-spacing: 0.9px;
+      }
+
+      .kg-launch-pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .kg-launch-pair .kg-btn {
+        height: 46px;
+        font-size: 12px;
+        padding: 4px 4px;
+        gap: 4px;
+      }
+
+      .kg-util-strip {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 6px;
+      }
+
+      .kg-util-strip .kg-btn {
+        min-height: 42px;
+        height: 42px;
+        font-size: 9.5px;
+        letter-spacing: 0.2px;
+        padding: 2px 2px;
+      }
+
+      #portrait-deck[data-compact='true'] .kg-btn--pet {
+        height: 46px;
+        font-size: 14px;
+      }
+
+      #portrait-deck[data-compact='true'] .kg-launch-pair .kg-btn {
+        height: 42px;
+      }
+
+      #portrait-deck[data-compact='true'] .kg-util-strip .kg-btn {
+        min-height: 36px;
+        height: 36px;
+        font-size: 9px;
+      }
+
+      /* Console decorative divider */
+      .kg-brand-rule {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 12px;
+        font-size: 8.5px;
+        font-weight: 800;
+        letter-spacing: 1.5px;
+        color: rgba(245, 207, 132, 0.56);
+        text-shadow: 0 1px 0 #110a14;
+        pointer-events: none;
+      }
+
+      .kg-brand-rule::before,
+      .kg-brand-rule::after {
+        content: '';
+        flex: 1 1 auto;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, rgba(184, 130, 76, 0.45), transparent);
+      }
+
+      #portrait-deck[data-compact='true'] .kg-brand-rule {
+        display: none;
+      }
+
+      /* Bottom 5-slot Cozy Handheld Navigation Dock */
+      .kg-nav-dock {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 5px;
+        padding: 6px;
+        background: linear-gradient(180deg, #170f18 0%, #241722 100%);
+        border: 2px solid var(--kg-ink);
+        border-radius: 4px;
+        box-shadow: inset 0 0 0 1px #7d5033, inset 0 2px 5px rgba(0, 0, 0, 0.55);
+      }
+
+      .kg-nav-dock .kg-btn {
+        min-height: 48px;
+        height: 48px;
+        font-size: 9.5px;
+        letter-spacing: 0.25px;
+      }
+
+      #portrait-deck[data-compact='true'] .kg-nav-dock {
+        padding: 4px;
+      }
+
+      #portrait-deck[data-compact='true'] .kg-nav-dock .kg-btn {
+        min-height: 42px;
+        height: 42px;
+      }
+
+      /* Overlay 2x4 quick-switch tab grid */
+      .kg-hint {
+        text-align: center;
+        font-size: 11px;
+        font-weight: 700;
+        color: var(--kg-cream-dim);
+        text-shadow: 1px 1px 0 #140c18;
+        letter-spacing: 0.3px;
+        line-height: 1.35;
+      }
+
+      .kg-tab-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+      }
+
+      .kg-tab-grid .kg-btn {
+        min-height: 54px;
+        height: 54px;
+        font-size: 10px;
+        letter-spacing: 0.25px;
+      }
+
+      .kg-btn--close {
+        width: 100%;
+        height: 52px;
+        font-size: 15px;
+        letter-spacing: 0.9px;
+      }
+
+      /* Title & Story plaques */
+      .kg-crest {
+        text-align: center;
+        padding: 14px 12px;
+      }
+
+      .kg-crest-title {
+        font-size: 15px;
+        font-weight: 800;
+        letter-spacing: 1.3px;
+        color: var(--kg-gold-hi);
+        text-shadow: var(--kg-text-outline);
+        margin-bottom: 5px;
+      }
+
+      .kg-crest-sub {
+        font-size: 10.5px;
+        font-weight: 700;
+        color: var(--kg-cream-dim);
+        text-shadow: 1px 1px 0 #140c18;
+        letter-spacing: 0.35px;
+      }
+
+      .kg-btn--hero {
+        width: 100%;
+        height: 62px;
+        font-size: 18px;
+        letter-spacing: 1.1px;
+      }
+
+      .kg-two-col {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      .kg-two-col .kg-btn {
+        height: 48px;
+        font-size: 13px;
+      }
+
+      /* Battle Scene Controls */
+      .kg-battle-top {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .kg-energy-bar {
+        position: relative;
+        height: 20px;
+        background: #170f18;
+        border: 2px solid var(--kg-ink);
+        border-radius: 3px;
+        box-shadow: inset 0 0 0 1px #7d5033;
+        overflow: hidden;
+      }
+
+      .kg-energy-fill {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 0%;
+        background:
+          repeating-linear-gradient(
+            90deg,
+            rgba(255, 255, 255, 0.14) 0px,
+            rgba(255, 255, 255, 0.14) 4px,
+            transparent 4px,
+            transparent 8px
+          ),
+          linear-gradient(180deg, #ffe266 0%, #f09e24 65%, #c76d14 100%);
+        transition: width 90ms linear;
+      }
+
+      .kg-energy-text {
+        position: relative;
+        z-index: 2;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 8px;
+        font-size: 10px;
+        font-weight: 800;
+        color: #fff9e6;
+        text-shadow: var(--kg-text-outline);
+      }
+
+      .kg-battle-bar {
+        display: grid;
+        grid-template-columns: 1.35fr 0.55fr 0.72fr 0.55fr 0.85fr 0.85fr;
+        gap: 4px;
+        align-items: center;
+      }
+
+      .kg-battle-bar .kg-btn {
+        min-height: 42px;
+        height: 42px;
+        font-size: 9.5px;
+        padding: 2px 3px;
+        letter-spacing: 0.15px;
+      }
+
+      .kg-ch-pill {
+        height: 42px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 10px;
+        font-weight: 800;
+        color: #ffe28c;
+        text-shadow: 1px 1px 0 #140c18;
+        background: #1a111a;
+        border: 2px solid var(--kg-ink);
+        border-radius: 3px;
+        box-shadow: inset 0 0 0 1px #7d5033;
+      }
+
+      .kg-squad-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+
+      .kg-card-btn {
+        position: relative;
+        min-height: 52px;
+        height: 52px;
+        flex-direction: column;
+        gap: 2px;
+        padding: 4px 4px;
+        --btn-hi: #4f3429;
+        --btn-lo: #36221c;
+        --btn-rim: #7d573d;
+      }
+
+      .kg-card-btn.is-ready {
+        --btn-hi: #734d2c;
+        --btn-lo: #4d311c;
+        --btn-rim: #ffd54a;
+      }
+
+      .kg-card-btn.is-empty {
+        opacity: 0.36;
+        pointer-events: none;
+        --btn-hi: #291c24;
+        --btn-lo: #1f141c;
+        --btn-rim: #523b44;
+      }
+
+      .kg-card-cd {
+        position: absolute;
+        left: 2px;
+        top: 2px;
+        bottom: 2px;
+        width: 0%;
+        background: rgba(16, 10, 22, 0.56);
+        border-right: 1px solid rgba(255, 213, 74, 0.45);
+        pointer-events: none;
+        z-index: 1;
+      }
+
+      .kg-card-name,
+      .kg-card-cost {
+        position: relative;
+        z-index: 2;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .kg-card-name {
+        font-size: 10.5px;
+        font-weight: 800;
+        color: #fff6de;
+      }
+
+      .kg-card-cost {
+        font-size: 9.5px;
+        font-weight: 800;
+        color: #ffd54a;
+      }
+
+      .kg-card-btn:not(.is-ready) .kg-card-cost {
+        color: #c9b196;
+      }
+
+      .kg-combat-row {
+        display: grid;
+        grid-template-columns: 0.9fr 0.9fr 1.15fr 1fr 1.15fr;
+        gap: 6px;
+      }
+
+      .kg-combat-row .kg-btn {
+        min-height: 54px;
+        height: 54px;
+        font-size: 11px;
+        padding: 2px 3px;
+        touch-action: none;
+      }
+
+      #portrait-deck[data-compact='true'] .kg-card-btn {
+        min-height: 44px;
+        height: 44px;
+      }
+
+      #portrait-deck[data-compact='true'] .kg-combat-row .kg-btn {
+        min-height: 46px;
+        height: 46px;
+      }
+
+      /* Fishing Scene Controls */
+      .kg-spot-row {
+        display: grid;
+        grid-template-columns: 48px 1fr 48px;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .kg-spot-row .kg-btn {
+        height: 44px;
+        font-size: 16px;
+      }
+
+      .kg-spot-pill {
+        height: 44px;
+        padding: 0 10px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #181019;
+        border: 2px solid var(--kg-ink);
+        border-radius: 3px;
+        box-shadow: inset 0 0 0 1px #6bc7d4, inset 0 2px 5px rgba(0, 0, 0, 0.5);
+        overflow: hidden;
+      }
+
+      .kg-spot-name {
+        font-size: 12px;
+        font-weight: 800;
+        color: #e9fbff;
+        text-shadow: var(--kg-text-outline);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+      }
+
+      .kg-spot-phase {
+        font-size: 9px;
+        font-weight: 800;
+        letter-spacing: 0.6px;
+        color: #9ce8f0;
+      }
+
+      .kg-spot-phase.is-bite {
+        color: #ffe266;
+      }
+
+      .kg-three-col {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+
+      .kg-three-col .kg-btn {
+        height: 44px;
+        font-size: 11px;
+      }
+
+      .kg-big-pad {
+        width: 100%;
+        height: 112px;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 17px;
+        letter-spacing: 0.9px;
+        border-radius: 6px;
+        touch-action: none;
+      }
+
+      .kg-big-pad::after {
+        content: '';
+        position: absolute;
+        inset: 8px;
+        border: 1px dashed rgba(255, 245, 214, 0.35);
+        border-radius: 3px;
+        pointer-events: none;
+      }
+
+      .kg-big-pad.is-pressed::before {
+        content: '';
+        position: absolute;
+        width: 180px;
+        height: 180px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(255, 232, 128, 0.28) 0%, transparent 68%);
+        pointer-events: none;
+        animation: kg-ripple 480ms ease-out forwards;
+      }
+
+      .kg-big-pad.is-bite {
+        --btn-rim: #ffe266;
+        --btn-hi: #2f8b9e;
+        --btn-lo: #1c5f70;
+        box-shadow:
+          0 3px 0 var(--kg-ink-deep),
+          0 0 18px rgba(255, 213, 74, 0.42),
+          inset 0 0 0 2px #ffe266,
+          inset 0 3px 0 rgba(255, 250, 220, 0.42);
+      }
+
+      @keyframes kg-ripple {
+        from { transform: scale(0.35); opacity: 0.95; }
+        to { transform: scale(1.45); opacity: 0; }
+      }
+
+      /* Lily Hop Cross D-Pad */
+      .kg-dpad-wrap {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 1 1 auto;
+      }
+
+      .kg-dpad {
+        display: grid;
+        grid-template-columns: 68px 54px 68px;
+        grid-template-rows: 58px 54px 58px;
+        gap: 6px;
+        align-items: center;
+        justify-items: center;
+      }
+
+      .kg-dpad .kg-btn {
+        width: 100%;
+        height: 100%;
+        font-size: 20px;
+        touch-action: none;
+      }
+
+      .kg-dpad-center {
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 38% 34%, #3c2b33 0%, #1c131b 100%);
+        border: 2px solid var(--kg-ink);
+        box-shadow: inset 0 0 0 2px #8f5d38;
+        color: #f5c242;
+        font-size: 14px;
+      }
+
+      #portrait-deck[data-compact='true'] .kg-dpad {
+        grid-template-columns: 60px 46px 60px;
+        grid-template-rows: 50px 46px 50px;
+      }
+
+      /* Firefly & Generic Action button beside stick */
+      .kg-btn--net {
+        width: 100%;
+        height: 92px;
+        font-size: 18px;
+        letter-spacing: 1px;
+        touch-action: none;
+      }
+
+      .kg-play-row--tall {
+        padding: 18px 14px;
+      }
+
+      #portrait-deck[data-compact='true'] .kg-play-row--tall {
+        padding: 10px 10px;
+      }
+
+      .kg-btn--home {
+        width: 100%;
+        height: 46px;
+        font-size: 13px;
+        letter-spacing: 0.7px;
+      }
+
+      /* Boot Loading Plaque */
+      .kg-loading-bar {
+        width: 72%;
+        height: 10px;
+        margin: 10px auto 0 auto;
+        background: #160e16;
+        border: 2px solid var(--kg-ink);
+        border-radius: 2px;
+        overflow: hidden;
+        box-shadow: inset 0 0 0 1px #7d5033;
+      }
+
+      .kg-loading-fill {
+        width: 45%;
+        height: 100%;
+        background: linear-gradient(90deg, #b8824c, #ffd54a, #b8824c);
+        animation: kg-slide 1.2s ease-in-out infinite;
+      }
+
+      @keyframes kg-slide {
+        0% { transform: translateX(-100%); }
+        100% { transform: translateX(260%); }
       }
     </style>
   </head>
   <body>
-    <div id="game-container"></div>
-    <div class="portrait-tip" aria-hidden="true"><span>★</span> KITTY GARDEN &bull; Rotate phone for larger view</div>
+    <div id="safe-area-probe" aria-hidden="true"></div>
+    <header id="portrait-header" aria-label="Status bar"></header>
+    <main id="stage-frame">
+      <div id="game-container"></div>
+    </main>
+    <section id="portrait-deck" aria-label="Touch controls"></section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

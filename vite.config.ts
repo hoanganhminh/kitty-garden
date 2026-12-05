@@ -16,6 +16,9 @@ export default defineConfig({
           if (normalized.includes('/src/data/')) {
             return 'game-data';
           }
+          if (normalized.includes('/src/ui/')) {
+            return 'game-ui';
+          }
           return undefined;
         },
       },

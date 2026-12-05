@@ -21,6 +21,8 @@ import {
   type LilyPad,
   type LilyRank,
 } from '../systems/lilyHopSim.ts';
+import { totalBagFishCount } from '../systems/gameState.ts';
+import { mobileBridge } from '../systems/mobileBridge.ts';
 import { store } from '../systems/store.ts';
 import { detectCoarsePointer, shouldShowTouchControls, type TouchMode } from '../systems/touchInput.ts';
 import {
@@ -274,12 +276,44 @@ export class LilyHopScene extends Phaser.Scene {
       window.addEventListener('kitty:touch-mode', this.onTouchModeEvt);
     }
 
+    const unsubPortrait = mobileBridge.onPortraitChange(() => this.syncTouchControlsVisibility());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      unsubPortrait();
       if (typeof window !== 'undefined' && this.onTouchModeEvt) {
         window.removeEventListener('kitty:touch-mode', this.onTouchModeEvt);
       }
       this.clearSpritePools();
     });
+
+    const lilyLang = store.state.settings.lang;
+    mobileBridge.setScene(
+      'LilyHopScene',
+      {
+        onHopDir: (dir) => {
+          sound.unlock();
+          this.performHop(dir);
+        },
+        onAction: () => {
+          sound.unlock();
+          this.performHop('up');
+        },
+        onGoScene: (sceneKey, payload) => transitionToScene(this, sceneKey, payload ?? {}, 'iris'),
+        onToggleLang: () => {
+          store.updateSettings({ lang: store.state.settings.lang === 'en' ? 'vi' : 'en' });
+          this.scene.restart();
+        },
+      },
+      {
+        lang: lilyLang,
+        coins: store.state.coins,
+        fishCount: totalBagFishCount(store.state),
+        ownedCats: store.state.ownedCats.length,
+        zoneLabel: lilyLang === 'vi' ? 'NHẢY LÁ SEN' : 'LILY HOP',
+        actionLabel: lilyLang === 'vi' ? 'NHẢY ▲' : 'HOP ▲',
+        forceFit: false,
+        focusNormX: 0.5,
+      },
+    );
 
     // Expose deterministic debug hooks (merged cleanly without clobbering existing helpers)
     const win = window as unknown as { __kittyDebug?: Record<string, unknown> };
@@ -870,6 +904,7 @@ export class LilyHopScene extends Phaser.Scene {
     const visible =
       this.sim.phase === 'playing' &&
       !this.resultsShown &&
+      !mobileBridge.isPortraitActive() &&
       shouldShowTouchControls(
         store.state.settings.touchControls,
         this.isTouchDevice,

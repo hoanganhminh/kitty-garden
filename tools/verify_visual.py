@@ -459,23 +459,70 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "08_ending.png"))
             print("Saved 08_ending.png")
 
-            # Return to GardenScene via SKIP button (852, 494 in 960x540) for mobile viewport matrix!
+            # Return to GardenScene via SKIP button (852, 494 in 960x540) for Sprint 19 Menu/Maps & mobile viewport matrix!
             page.mouse.click(852, 494)
-            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.setTouchMode)", timeout=10000)
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.openMenu && window.__kittyDebug.openMap)", timeout=10000)
             page.wait_for_timeout(450)
 
-            # Mobile Landscape (844x390) with virtual thumbstick + PET pill enabled
+            # Sprint 19: Unified Cozy Menu Hub Drawer (960x540 desktop/landscape)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.openMenu()")
+            page.wait_for_timeout(280)
+            page.screenshot(path=str(OUT_DIR / "39_menu_hub.png"))
+            print("Saved 39_menu_hub.png")
+
+            # Sprint 19: Interactive 3-Tab World Map — Sanctuary, Campaign (10 Ch / 30 Stages) & Fishing (8 Biomes)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.openMap('sanctuary')")
+            page.wait_for_timeout(280)
+            page.screenshot(path=str(OUT_DIR / "40_map_sanctuary.png"))
+            print("Saved 40_map_sanctuary.png")
+
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.openMap('campaign')")
+            page.wait_for_timeout(280)
+            page.screenshot(path=str(OUT_DIR / "41_map_campaign.png"))
+            print("Saved 41_map_campaign.png")
+
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.openMap('fishing')")
+            page.wait_for_timeout(280)
+            page.screenshot(path=str(OUT_DIR / "42_map_fishing.png"))
+            print("Saved 42_map_fishing.png")
+
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.closeOverlays()")
+            page.wait_for_timeout(220)
+
+            # Mobile Landscape (844x390) with decluttered HUD + virtual thumbstick + PET pill enabled
             page.set_viewport_size({"width": 844, "height": 390})
             page.evaluate("window.__kittyDebug && window.__kittyDebug.setTouchMode('on')")
-            page.wait_for_timeout(320)
+            page.wait_for_timeout(340)
             page.screenshot(path=str(OUT_DIR / "14_mobile_landscape.png"))
             print("Saved 14_mobile_landscape.png")
 
-            # Mobile Portrait (390x844) safe-area framing + rotate hint + virtual touch controls
+            # Mobile Portrait (390x844) FULL-HEIGHT Handheld Console Mode — Garden ('fill' zoomed hero tracking!)
             page.set_viewport_size({"width": 390, "height": 844})
-            page.wait_for_timeout(320)
+            page.wait_for_timeout(420)
             page.screenshot(path=str(OUT_DIR / "15_mobile_portrait.png"))
             print("Saved 15_mobile_portrait.png")
+
+            # Mobile Portrait (390x844) FIT mode with Interactive World Map open (auto-FIT uncropped!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.openMap('campaign')")
+            page.wait_for_timeout(320)
+            page.screenshot(path=str(OUT_DIR / "43_mobile_portrait_map.png"))
+            print("Saved 43_mobile_portrait_map.png")
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.closeOverlays()")
+            page.wait_for_timeout(180)
+
+            # Mobile Portrait (390x844) BattleScene handheld deck (6 squad deploy cards + slash/dash/cannon!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('BattleScene', { stageIdx: 2 })")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.spawnBoss)", timeout=10000)
+            page.wait_for_timeout(520)
+            page.screenshot(path=str(OUT_DIR / "44_mobile_portrait_battle.png"))
+            print("Saved 44_mobile_portrait_battle.png")
+
+            # Mobile Portrait (390x844) FishingScene handheld deck (giant HOLD: CAST / REEL thumb pad!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('FishingScene')")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.startReelDemo)", timeout=10000)
+            page.wait_for_timeout(520)
+            page.screenshot(path=str(OUT_DIR / "45_mobile_portrait_fishing.png"))
+            print("Saved 45_mobile_portrait_fishing.png")
 
             browser.close()
     finally:
@@ -491,7 +538,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 46 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 53 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

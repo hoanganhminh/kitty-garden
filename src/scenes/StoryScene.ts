@@ -17,6 +17,8 @@ import {
 import { sound } from '../audio/SoundEngine.ts';
 import { playSceneEnterTransition, transitionToScene } from '../fx/PixelTransition.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
+import { totalBagFishCount } from '../systems/gameState.ts';
+import { mobileBridge } from '../systems/mobileBridge.ts';
 import { store } from '../systems/store.ts';
 import { cssColorToHex, makeNineSlicePanel, makePixelText, makeWoodButton, sanitizePixelText } from '../ui/PixelUi.ts';
 
@@ -228,6 +230,38 @@ export class StoryScene extends Phaser.Scene {
 
     this.input.keyboard?.on('keydown-SPACE', () => this.advance());
     this.input.keyboard?.on('keydown-ENTER', () => this.advance());
+
+    mobileBridge.setScene(
+      'StoryScene',
+      {
+        onStoryNext: () => {
+          sound.unlock();
+          this.advance();
+        },
+        onStorySkip: () => {
+          sound.unlock();
+          this.finish();
+        },
+        onAction: () => {
+          sound.unlock();
+          this.advance();
+        },
+        onGoScene: (sceneKey, payload) => transitionToScene(this, sceneKey, payload ?? {}, 'iris'),
+        onToggleLang: () => {
+          store.updateSettings({ lang: store.state.settings.lang === 'en' ? 'vi' : 'en' });
+          this.scene.restart({ nextScene: this.nextScene, mode: this.mode });
+        },
+      },
+      {
+        lang,
+        coins: store.state.coins,
+        fishCount: totalBagFishCount(store.state),
+        ownedCats: store.state.ownedCats.length,
+        zoneLabel: t(lang, 'story'),
+        forceFit: true,
+        focusNormX: 0.5,
+      },
+    );
 
     this.renderBeat();
   }

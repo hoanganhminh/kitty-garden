@@ -2,9 +2,9 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.18.0",
-  "currentSprint": 19,
-  "totalSprintsPlanned": 24,
+  "version": "0.19.0",
+  "currentSprint": 20,
+  "totalSprintsPlanned": 25,
   "autoEvolveThreshold": 25,
   "goals": [
     {
@@ -246,8 +246,20 @@
       ]
     },
     {
-      "id": "GOAL-19",
+      "id": "GOAL-19-UX",
       "sprint": 19,
+      "name": "Mobile Portrait Handheld Mode, Unified Cozy Menu Hub, 3 Interactive Maps & Sunbeam Graphics Pass",
+      "status": "done",
+      "criteria": [
+        "Full-height playable Mobile Portrait Handheld Mode (390x844, 412x915, 360x780) with zero black void, ZOOM/FILL hero tracking + auto-FIT modals, and scene-adaptive walnut-brass touch console deck",
+        "Decluttered Garden HUD (+35% open meadow/sky space, 5-button centered dock, auto-fading hint) & 9-slice Unified Menu Hub Drawer (atmosphere quick toggles, 6 Play & 6 Sanctuary tiles)",
+        "Interactive 3-Tab World Map (Live 4-Zone Sanctuary Map w/ click-warp, 10-Chapter / 30-Stage Campaign Atlas, 8-Biome Fishing Atlas) + live 64x36 corner minimap widget",
+        "Diagonal golden sunbeam light shafts, glowing Tết hanging lanterns, grounded Winter snow drifts, Vite game-ui chunk split (335 kB), Discord SDK dynamic hook & Steam Tauri/SteamPipe templates"
+      ]
+    },
+    {
+      "id": "GOAL-19",
+      "sprint": 20,
       "name": "Cozy Cat Cottage Interior Decorator",
       "status": "pending",
       "criteria": [

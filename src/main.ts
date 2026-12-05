@@ -9,6 +9,7 @@ import { GrillScene } from './scenes/GrillScene.ts';
 import { LilyHopScene } from './scenes/LilyHopScene.ts';
 import { StoryScene } from './scenes/StoryScene.ts';
 import { TitleScene } from './scenes/TitleScene.ts';
+import { initPortraitDeck } from './ui/PortraitDeck.ts';
 
 async function bootstrap(): Promise<void> {
   await platform.init();
@@ -32,13 +33,20 @@ async function bootstrap(): Promise<void> {
   };
 
   const game = new Phaser.Game(config);
+  const portraitDeck = initPortraitDeck(game);
   const applyPawCursor = () => {
     if (game.canvas) {
       game.canvas.style.cursor = "url('./assets/sprites/cursor_paw.png') 1 1, auto";
     }
   };
   applyPawCursor();
-  game.events.once(Phaser.Core.Events.READY, applyPawCursor);
+  game.events.once(Phaser.Core.Events.READY, () => {
+    applyPawCursor();
+    portraitDeck.refresh();
+  });
+  game.events.once(Phaser.Core.Events.DESTROY, () => {
+    portraitDeck.destroy();
+  });
 }
 
 void bootstrap();

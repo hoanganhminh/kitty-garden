@@ -21,22 +21,19 @@ Already wired in [`.github/workflows/deploy.yml`](../.github/workflows/deploy.ym
 
 ## 3. Discord Activities (Embedded App SDK)
 1. `npm install @discord/embedded-app-sdk`
-2. In `src/platform/PlatformAdapter.ts`, plug your Discord Application Client ID inside `DiscordPlatformAdapter.init()`:
-   ```ts
-   const { DiscordSDK } = await import('@discord/embedded-app-sdk');
-   const sdk = new DiscordSDK(CLIENT_ID);
-   await sdk.ready();
-   ```
-3. All asset paths are already relative (`./assets/...`), compatible with Discord's activity URL proxy!
+2. `src/platform/PlatformAdapter.ts` already includes a **zero-bundle-bloat lazy dynamic loader** (`tryInitDiscordEmbeddedSdk()`). Set `window.__KITTY_DISCORD_CLIENT_ID__ = '<YOUR_CLIENT_ID>'` before boot (or attach an existing SDK instance to `window.__KITTY_DISCORD_SDK__`) and `platform.init()` automatically runs `sdk.ready()` when `frame_id` & `instance_id` query params are present!
+3. All asset paths use relative `./assets/...` URLs (`platform.resolveAssetUrl()`), compatible with Discord's activity URL proxy!
 
 ## 4. Steam Desktop (Tauri / Electron)
-- Wrap `dist/` inside a lightweight **Tauri v2** or **Electron** shell pointing at `dist/index.html` (`1280×720` default window, nearest-neighbor pixelated canvas scales crisply to 4K!).
-- Hook Steamworks achievements (`steamworks.js`) into `PlatformAdapter.unlockPlatformAchievement(id)` — all **25 achievement IDs** in `src/data/achievements.ts` already fire through this single method!
+- Ready-to-use templates live under `packaging/steam/`:
+  - `packaging/steam/tauri.conf.json` — Tauri v2 desktop wrapper pointing to `../../dist` (`960×540` crisp integer 2× default window, `#140e18` framing, scales nearest-neighbor cleanly to 1440p/4K!).
+  - `packaging/steam/app_build.vdf` — SteamPipe depot upload template (replace `AppID` and `DepotID` before running `steamcmd +run_app_build`).
+- Hook Steamworks achievements (`steamworks.js`) into `PlatformAdapter.unlockPlatformAchievement(id)` — all **36 achievement IDs** in `src/data/achievements.ts` already fire through this single method!
 
-## 5. iOS & Android (Capacitor)
+## 5. iOS & Android (Capacitor — Portrait & Landscape!)
 ```powershell
 npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/ios
 npx cap init "Kitty Garden" "com.hoanganhminh.kittygarden" --web-dir dist
 npm run build; npx cap sync
 ```
-Mobile touch hold pads (`◀ / ▶`), tap-to-move garden walking, tap-to-cast fishing, tap-to-catch fireflies, and tap-to-flip fish grilling work out of the box!
+Supports **both Mobile Landscape AND full-height Mobile Portrait Handheld Mode** (`env(safe-area-inset-*)` notch/home-bar safe areas, `ZOOM / FIT` framing toggle, live scene-adaptive walnut-brass touch console deck, virtual analog thumbstick, pinch-to-zoom, and 1-tap Map & Menu Drawer)!

@@ -20,6 +20,8 @@ import {
   type FireflySummary,
   type FireflyTarget,
 } from '../systems/fireflySim.ts';
+import { totalBagFishCount } from '../systems/gameState.ts';
+import { mobileBridge } from '../systems/mobileBridge.ts';
 import { store } from '../systems/store.ts';
 import { detectCoarsePointer, shouldShowTouchControls, type TouchMode } from '../systems/touchInput.ts';
 import {
@@ -181,9 +183,37 @@ export class FireflyScene extends Phaser.Scene {
     });
     this.touchControls.container.setScrollFactor(0);
     this.syncTouchControlsVisibility();
+    const unsubPortrait = mobileBridge.onPortraitChange(() => this.syncTouchControlsVisibility());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      unsubPortrait();
       this.touchControls?.destroy();
     });
+
+    mobileBridge.setScene(
+      'FireflyScene',
+      {
+        onAction: () => {
+          sound.unlock();
+          if (this.sim.finished || this.resultsShown) return;
+          this.attemptCatch(this.netX, this.netY);
+        },
+        onGoScene: (sceneKey, payload) => transitionToScene(this, sceneKey, payload ?? {}, 'curtain'),
+        onToggleLang: () => {
+          store.updateSettings({ lang: store.state.settings.lang === 'en' ? 'vi' : 'en' });
+          this.scene.restart();
+        },
+      },
+      {
+        lang,
+        coins: store.state.coins,
+        fishCount: totalBagFishCount(store.state),
+        ownedCats: store.state.ownedCats.length,
+        zoneLabel: lang === 'vi' ? 'ĐOM ĐÓM' : 'FIREFLIES',
+        actionLabel: t(lang, 'portraitNet'),
+        forceFit: false,
+        focusNormX: 0.5,
+      },
+    );
 
     this.setupInput();
 
@@ -529,6 +559,7 @@ export class FireflyScene extends Phaser.Scene {
     const visible =
       !this.sim.finished &&
       !this.resultsShown &&
+      !mobileBridge.isPortraitActive() &&
       shouldShowTouchControls(
         store.state.settings.touchControls,
         this.isTouchDevice,
@@ -708,9 +739,12 @@ export class FireflyScene extends Phaser.Scene {
     const moveY =
       (this.cursors.down.isDown || this.keys.S.isDown ? 1 : 0) -
       (this.cursors.up.isDown || this.keys.W.isDown ? 1 : 0);
-    const joy = this.touchControls.isVisible()
-      ? this.touchControls.getVector()
-      : { dx: 0, dy: 0, magnitude: 0, active: false };
+    const extStick = mobileBridge.getStick();
+    const joy = extStick.active
+      ? extStick
+      : this.touchControls.isVisible()
+        ? this.touchControls.getVector()
+        : { dx: 0, dy: 0, magnitude: 0, active: false };
 
     const netSpeed = 215;
     if (moveX !== 0 || moveY !== 0) {

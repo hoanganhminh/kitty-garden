@@ -1,0 +1,21 @@
+"AppBuild"
+{
+  "AppID" "0" // Replace with your Steamworks AppID before uploading
+  "Desc" "Kitty Garden: Whiskers & Waves — Windows/macOS/Linux build"
+  "BuildOutput" "../../artifacts/steam_output/"
+  "ContentRoot" "../../artifacts/steam_content/"
+  "SetLive" "" // Set to beta branch name (e.g. "staging") for safe testing
+  "Depots"
+  {
+    "1" // Replace with your Windows DepotID (AppID + 1)
+    {
+      "FileMapping"
+      {
+        "LocalPath" "*"
+        "DepotPath" "."
+        "recursive" "1"
+      }
+      "FileExclusion" "*.pdb"
+    }
+  }
+}

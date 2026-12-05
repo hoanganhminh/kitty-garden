@@ -35,7 +35,9 @@ import {
   computeEndlessCoins,
   workerUpgradeCost,
 } from '../systems/combatMath.ts';
-import { getCatCombatStats, getEffectiveBattleDeck } from '../systems/gameState.ts';
+import { getCatCombatStats, getEffectiveBattleDeck, totalBagFishCount } from '../systems/gameState.ts';
+import { mobileBridge } from '../systems/mobileBridge.ts';
+import { MapModalController } from '../ui/MapModal.ts';
 import {
   combinePairBondBonuses,
   getActivePairBonds,
@@ -164,6 +166,9 @@ export class BattleScene extends Phaser.Scene {
   private bossBarFill!: Phaser.GameObjects.Rectangle;
   private bossBarLabel!: Phaser.GameObjects.BitmapText;
   private cardOverlays: { breedId: CatBreedId; g: Phaser.GameObjects.Graphics; x: number; y: number; w: number; h: number }[] = [];
+  private portraitHudNodes: (Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible)[] = [];
+  private mapModal!: MapModalController;
+  private mobileSyncT = 0;
 
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -252,7 +257,16 @@ export class BattleScene extends Phaser.Scene {
     this.cameras.main.setBounds(0, 0, WORLD_W, 270);
     this.buildParallaxCastleWorld();
     this.buildBases();
+    const preHud = new Set(this.children.list);
     this.buildHud();
+    this.portraitHudNodes = this.children.list.filter(
+      (obj) =>
+        !preHud.has(obj) &&
+        obj !== this.bossBarBox &&
+        !this.touchHoldBtns.includes(obj as Phaser.GameObjects.Container) &&
+        'setVisible' in obj,
+    ) as (Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible)[];
+    this.syncTouchPadsVisibility();
     this.spawnHeroUnit();
 
     if (this.bossRushMode && this.rushState) {
@@ -290,12 +304,136 @@ export class BattleScene extends Phaser.Scene {
     bindAchievementToast(this, (fn) => store.onAchievement(fn), () => store.state.settings.lang);
 
     this.cursors = this.input.keyboard!.createCursorKeys();
-    this.keys = this.input.keyboard!.addKeys('A,D,SPACE,J,K,C,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
-    this.input.keyboard?.on('keydown-SPACE', () => this.tryHeroSlash(false));
-    this.input.keyboard?.on('keydown-J', () => this.tryHeroSlash(false));
-    this.input.keyboard?.on('keydown-K', () => this.tryHeroSlash(true));
-    this.input.keyboard?.on('keydown-C', () => this.tryFireCannon());
-    this.input.keyboard?.on('keydown-ESC', () => transitionToScene(this, 'GardenScene', {}, 'bayer'));
+    this.keys = this.input.keyboard!.addKeys('A,D,SPACE,J,K,C,M,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.input.keyboard?.on('keydown-SPACE', () => {
+      if (!this.mapModal?.isOpen()) this.tryHeroSlash(false);
+    });
+    this.input.keyboard?.on('keydown-J', () => {
+      if (!this.mapModal?.isOpen()) this.tryHeroSlash(false);
+    });
+    this.input.keyboard?.on('keydown-K', () => {
+      if (!this.mapModal?.isOpen()) this.tryHeroSlash(true);
+    });
+    this.input.keyboard?.on('keydown-C', () => {
+      if (!this.mapModal?.isOpen()) this.tryFireCannon();
+    });
+    this.input.keyboard?.on('keydown-M', () => {
+      if (this.mapModal?.isOpen()) this.mapModal.close();
+      else this.mapModal?.open('campaign', this.stage.chapter);
+      this.pushBattleMobileSnapshot();
+    });
+    this.input.keyboard?.on('keydown-ESC', () => {
+      if (this.mapModal?.isOpen()) {
+        this.mapModal.close();
+        this.pushBattleMobileSnapshot();
+      } else {
+        transitionToScene(this, 'GardenScene', {}, 'bayer');
+      }
+    });
+
+    this.mapModal = new MapModalController(this, {
+      onGoGarden: () => transitionToScene(this, 'GardenScene', {}, 'bayer'),
+      onGoStage: (stageIdx, opts) => {
+        this.scene.restart({ stageIdx, endless: Boolean(opts?.endless), bossRush: Boolean(opts?.bossRush) });
+      },
+      onGoFishing: (spotId) => {
+        store.setSpot(spotId);
+        transitionToScene(this, 'FishingScene', {}, 'bayer');
+      },
+      onClose: () => this.pushBattleMobileSnapshot(),
+    });
+    this.mobileSyncT = 0;
+    const unsubPortrait = mobileBridge.onPortraitChange(() => this.syncTouchPadsVisibility());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      unsubPortrait();
+      this.mapModal?.destroy();
+    });
+
+    mobileBridge.setScene(
+      'BattleScene',
+      {
+        onMoveLeft: (held) => {
+          this.touchMoveLeft = held;
+        },
+        onMoveRight: (held) => {
+          this.touchMoveRight = held;
+        },
+        onSlash: () => {
+          sound.unlock();
+          this.tryHeroSlash(false);
+        },
+        onAction: () => {
+          sound.unlock();
+          this.tryHeroSlash(false);
+        },
+        onDash: () => {
+          sound.unlock();
+          this.tryHeroSlash(true);
+        },
+        onCannon: () => {
+          sound.unlock();
+          this.tryFireCannon();
+        },
+        onUpgradeWorker: () => {
+          sound.unlock();
+          this.upgradeWorker();
+          this.pushBattleMobileSnapshot();
+        },
+        onToggleAuto: () => {
+          sound.unlock();
+          const curLang = store.state.settings.lang;
+          store.updateSettings({ autoBattle: !store.state.settings.autoBattle });
+          this.autoBtnTxt.setText(sanitizePixelText(store.state.settings.autoBattle ? t(curLang, 'autoOn') : t(curLang, 'autoOff')));
+          this.pushBattleMobileSnapshot();
+        },
+        onDeployCat: (breedId) => {
+          sound.unlock();
+          this.tryDeployCat(breedId as CatBreedId);
+          this.pushBattleMobileSnapshot();
+        },
+        onCycleChapter: (dir) => {
+          sound.unlock();
+          const curCh = this.stage.chapter;
+          const nextCh = dir < 0 ? (curCh <= 1 ? CHAPTERS.length : curCh - 1) : (curCh >= CHAPTERS.length ? 1 : curCh + 1);
+          const target = STAGES.findIndex((s) => s.chapter === nextCh);
+          if (target >= 0) this.scene.restart({ stageIdx: target, endless: false, bossRush: false });
+        },
+        onToggleEndless: () => {
+          sound.unlock();
+          this.scene.restart({ stageIdx: this.stageIdx, endless: !this.endlessMode, bossRush: false });
+        },
+        onToggleBossRush: () => {
+          sound.unlock();
+          this.scene.restart({ stageIdx: 0, endless: false, bossRush: !this.bossRushMode, rushTier: 'full' });
+        },
+        onOpenMap: (tab = 'campaign') => {
+          sound.unlock();
+          this.mapModal.open(tab, this.stage.chapter);
+          this.pushBattleMobileSnapshot();
+        },
+        onOpenMenu: () => {
+          sound.unlock();
+          transitionToScene(this, 'GardenScene', {}, 'bayer');
+        },
+        onCloseOverlay: () => {
+          this.mapModal?.close();
+          this.pushBattleMobileSnapshot();
+        },
+        onToggleLang: () => {
+          store.updateSettings({ lang: store.state.settings.lang === 'en' ? 'vi' : 'en' });
+          this.scene.restart({ stageIdx: this.stageIdx, endless: this.endlessMode, bossRush: this.bossRushMode, rushTier: this.rushTier });
+        },
+        onGoScene: (sceneKey, payload) => transitionToScene(this, sceneKey, payload ?? {}, 'bayer'),
+      },
+      {
+        lang: store.state.settings.lang,
+        coins: store.state.coins,
+        fishCount: totalBagFishCount(store.state),
+        ownedCats: store.state.ownedCats.length,
+        forceFit: false,
+      },
+    );
+    this.pushBattleMobileSnapshot();
 
     const noteTouch = (ptr: Phaser.Input.Pointer) => {
       const evt = ptr.event as PointerEvent | undefined;
@@ -329,12 +467,71 @@ export class BattleScene extends Phaser.Scene {
         if (mode === 'on') this.lastInputWasKeyboard = false;
         this.syncTouchPadsVisibility();
       },
+      openMap: () => {
+        this.mapModal?.open('campaign', this.stage.chapter);
+        this.pushBattleMobileSnapshot();
+      },
     };
   }
 
+  private pushBattleMobileSnapshot(): void {
+    const lang = store.state.settings.lang;
+    const deck = getEffectiveBattleDeck(store.state).slice(0, 6);
+    const maxEnergy = calculateMaxEnergy(this.workerLv);
+    const hero = this.allies.find((a) => a.isHero);
+    const heroScreenX = hero ? hero.x - this.cameras.main.scrollX : 200;
+    const focusNormX = Phaser.Math.Clamp((heroScreenX + 52) / 480, 0.16, 0.84);
+    const mapOpen = this.mapModal?.isOpen() ?? false;
+    const stageLabel = this.bossRushMode
+      ? `${t(lang, 'bossRushBtn')} ${(this.rushState?.currentIndex ?? 0) + 1}/${this.rushState?.totalBosses ?? 10}`
+      : this.endlessMode
+        ? `${t(lang, 'wave')} ${this.endlessWave}`
+        : lang === 'vi'
+          ? this.stage.nameVi
+          : this.stage.name;
+
+    mobileBridge.updateHud({
+      lang,
+      coins: store.state.coins,
+      fishCount: totalBagFishCount(store.state),
+      ownedCats: store.state.ownedCats.length,
+      zoneLabel: `CH.${this.stage.chapter}`,
+      mapOpen,
+      forceFit: mapOpen || !this.running,
+      focusNormX,
+      actionLabel: t(lang, 'slash'),
+      battle: {
+        stageLabel,
+        chapter: this.stage.chapter,
+        energy: Math.floor(this.energy),
+        maxEnergy,
+        workerLv: this.workerLv,
+        workerCost: workerUpgradeCost(this.workerLv),
+        autoBattle: store.state.settings.autoBattle,
+        specialCd: Math.ceil(this.specialCd),
+        cannonCd: Math.ceil(this.cannonCd),
+        bossRush: this.bossRushMode,
+        endless: this.endlessMode,
+        cards: deck.map((bid) => {
+          const def = CAT_BREED_MAP[bid as CatBreedId];
+          const cd = this.cardCooldowns[bid] ?? 0;
+          return {
+            breedId: bid,
+            name: def ? (lang === 'vi' ? def.nameVi : def.name) : bid,
+            cost: def?.deployCost ?? 40,
+            canAfford: this.energy >= (def?.deployCost ?? 40) && cd <= 0,
+            cdFrac: def && def.cooldownSec > 0 ? Math.min(1, Math.max(0, cd / def.cooldownSec)) : 0,
+          };
+        }),
+      },
+    });
+  }
+
   private syncTouchPadsVisibility(): void {
+    const isPortrait = mobileBridge.isPortraitActive();
     const show =
       this.running &&
+      !isPortrait &&
       shouldShowTouchControls(
         store.state.settings.touchControls,
         this.isTouchDevice,
@@ -343,7 +540,10 @@ export class BattleScene extends Phaser.Scene {
     for (const btn of this.touchHoldBtns) {
       if (btn.active) btn.setVisible(show);
     }
-    if (!show) {
+    for (const node of this.portraitHudNodes) {
+      if (node.active) node.setVisible(!isPortrait);
+    }
+    if (!show && !isPortrait) {
       this.touchMoveLeft = false;
       this.touchMoveRight = false;
     }
@@ -660,14 +860,23 @@ export class BattleScene extends Phaser.Scene {
         if (target >= 0) this.scene.restart({ stageIdx: target, endless: false, bossRush: false });
       },
     }).setScrollFactor(0);
-    makePixelText(this, 80, 15, `CH.${curChap}`, {
-      font: 'pixel_sm_outline',
-      size: 13,
-      color: '#ffe794',
-      originX: 0.5,
-      originY: 0.5,
-      letterSpacing: 0,
+    // Clickable CH.X World Map button right between ◀ and ▶ (1-tap access to all 10 chapters / 30 stages!)
+    makeWoodButton(this, {
+      x: 80,
+      y: 15,
+      w: 26,
+      h: 16,
+      label: `CH.${curChap}`,
+      fontSize: 5,
+      fillHex: 0x3b4d38,
+      hoverHex: 0x4f694a,
+      borderHex: 0xf5c242,
+      textColor: '#ffe794',
       depth: 95,
+      onClick: () => {
+        this.mapModal?.open('campaign', curChap);
+        this.pushBattleMobileSnapshot();
+      },
     }).setScrollFactor(0);
     makeWoodButton(this, {
       x: 100,
@@ -2048,6 +2257,12 @@ export class BattleScene extends Phaser.Scene {
         c.g.fillStyle(0x120c16, 0.48);
         c.g.fillRect(c.x, c.y, c.w, c.h);
       }
+    }
+
+    this.mobileSyncT -= dt;
+    if (this.mobileSyncT <= 0) {
+      this.mobileSyncT = 0.12;
+      this.pushBattleMobileSnapshot();
     }
   }
 

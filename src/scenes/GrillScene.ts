@@ -8,6 +8,7 @@ import { attachAtmospherePostFX, updateAtmosphereUniforms } from '../fx/PixelSha
 import { playSceneEnterTransition, transitionToScene, type TransitionStyle } from '../fx/PixelTransition.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
 import { totalBagFishCount } from '../systems/gameState.ts';
+import { mobileBridge } from '../systems/mobileBridge.ts';
 import {
   buildBentoFromGrill,
   createGrillState,
@@ -205,6 +206,36 @@ export class GrillScene extends Phaser.Scene {
     spaceKey.on('down', () => this.handleFlip());
     const escKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     escKey.on('down', () => transitionToScene(this, 'GardenScene', {}, 'curtain'));
+
+    const grillLang = store.state.settings.lang;
+    mobileBridge.setScene(
+      'GrillScene',
+      {
+        onFlipGrill: () => {
+          sound.unlock();
+          this.handleFlip();
+        },
+        onAction: () => {
+          sound.unlock();
+          this.handleFlip();
+        },
+        onGoScene: (sceneKey, payload) => transitionToScene(this, sceneKey, payload ?? {}, 'curtain'),
+        onToggleLang: () => {
+          store.updateSettings({ lang: store.state.settings.lang === 'en' ? 'vi' : 'en' });
+          this.scene.restart();
+        },
+      },
+      {
+        lang: grillLang,
+        coins: store.state.coins,
+        fishCount: totalBagFishCount(store.state),
+        ownedCats: store.state.ownedCats.length,
+        zoneLabel: grillLang === 'vi' ? 'NƯỚNG CÁ' : 'FISH GRILL',
+        actionLabel: t(grillLang, 'portraitFlip'),
+        forceFit: true,
+        focusNormX: 0.5,
+      },
+    );
 
     (window as unknown as { __kittyDebug?: unknown }).__kittyDebug = {
       go: (sceneKey: string, payload?: object) => this.scene.start(sceneKey, payload),

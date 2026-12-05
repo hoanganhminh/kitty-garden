@@ -2,6 +2,22 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { platform } from '../src/platform/PlatformAdapter.ts';
+import { mobileBridge } from '../src/systems/mobileBridge.ts';
+import {
+  computePortraitStageLayout,
+  isPortraitViewport,
+  togglePortraitFrameMode,
+} from '../src/systems/viewportLayout.ts';
+import {
+  CAMPAIGN_MAP_NODES,
+  SANCTUARY_LANDMARKS,
+  getChapterProgress,
+  getFishingSpotProgress,
+  getFrontierChapter,
+  projectWorldToMap,
+  unprojectMapToWorld,
+} from '../src/systems/worldMap.ts';
 import { ACHIEVEMENTS } from '../src/data/achievements.ts';
 import { BENTO_CATALOG } from '../src/data/bento.ts';
 import { CAT_BREEDS, pickCatBark, type CatBarkContext } from '../src/data/cats.ts';
@@ -3154,5 +3170,161 @@ describe('Sprint 18 Grand Polish — Jukebox, 5-Channel Ambient Mixer & ObjectPo
       crickets: false,
       breeze: false,
     });
+  });
+});
+
+describe('Sprint 19 Mobile Portrait Layout, MobileBridge, Interactive World Map & Packaging', () => {
+  const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+  it('classifies landscape vs portrait viewports and computes clamped FILL/FIT stage rects with zero black gaps', () => {
+    expect(isPortraitViewport(960, 540)).toBe(false);
+    expect(isPortraitViewport(844, 390)).toBe(false);
+    expect(isPortraitViewport(1280, 720)).toBe(false);
+    expect(isPortraitViewport(1024, 1280)).toBe(false); // wide desktop vertical > 900px
+    expect(isPortraitViewport(390, 844)).toBe(true);
+    expect(isPortraitViewport(412, 915)).toBe(true);
+    expect(isPortraitViewport(360, 780)).toBe(true);
+    expect(isPortraitViewport(0, 800)).toBe(false);
+    expect(isPortraitViewport(Number.NaN, 844)).toBe(false);
+
+    // Desktop landscape centers 16:9 exact fit with zero header/deck
+    const desk = computePortraitStageLayout(960, 540, 'fill', false, 0.5);
+    expect(desk.mode).toBe('landscape');
+    expect(desk.headerH).toBe(0);
+    expect(desk.deckH).toBe(0);
+    expect(desk.canvasW).toBe(960);
+    expect(desk.canvasH).toBe(540);
+    expect(desk.offsetX).toBe(0);
+    expect(desk.offsetY).toBe(0);
+
+    // Mobile portrait FILL fills full height taller than 16:9 strip & clamps pan within [-(canvasW-stageW)..0]
+    const fillLeft = computePortraitStageLayout(390, 844, 'fill', false, 0.0);
+    const fillCenter = computePortraitStageLayout(390, 844, 'fill', false, 0.5);
+    const fillRight = computePortraitStageLayout(390, 844, 'fill', false, 1.0);
+    expect(fillCenter.mode).toBe('portrait');
+    expect(fillCenter.effectiveFrame).toBe('fill');
+    expect(fillCenter.headerH).toBeGreaterThan(0);
+    expect(fillCenter.deckH).toBeGreaterThanOrEqual(260);
+    expect(fillCenter.headerH + fillCenter.stageH + fillCenter.deckH).toBe(844);
+    expect(fillCenter.stageH).toBeGreaterThan(300); // much taller than old 219px strip!
+    expect(fillCenter.canvasW).toBeGreaterThan(390);
+    expect(fillLeft.offsetX).toBe(0);
+    expect(fillCenter.offsetX).toBeLessThan(0);
+    expect(fillRight.offsetX).toBe(-(fillRight.canvasW - 390));
+
+    // forceFit auto-switches portrait FILL -> FIT when modal/story/title opens
+    const forced = computePortraitStageLayout(390, 844, 'fill', true, 0.2);
+    expect(forced.effectiveFrame).toBe('fit');
+    expect(forced.canvasW).toBe(390);
+    expect(forced.canvasH).toBe(Math.round((270 * 390) / 480));
+    expect(forced.offsetX).toBe(0);
+
+    expect(togglePortraitFrameMode('fill')).toBe('fit');
+    expect(togglePortraitFrameMode('fit')).toBe('fill');
+  });
+
+  it('projects/unprojects sanctuary map coordinates and computes 10-chapter & 8-biome map progress accurately', () => {
+    expect(SANCTUARY_LANDMARKS.length).toBeGreaterThanOrEqual(8);
+    for (const lm of SANCTUARY_LANDMARKS) {
+      expect(lm.x).toBeGreaterThanOrEqual(0);
+      expect(lm.x).toBeLessThanOrEqual(SANCTUARY_W);
+      expect(lm.y).toBeGreaterThanOrEqual(0);
+      expect(lm.y).toBeLessThanOrEqual(SANCTUARY_H);
+      expect(lm.label.trim().length).toBeGreaterThan(0);
+      expect(lm.labelVi.trim().length).toBeGreaterThan(0);
+    }
+
+    const pCenter = projectWorldToMap(480, 270, 10, 20, 400, 200);
+    expect(pCenter).toEqual({ x: 210, y: 120 });
+    const wCenter = unprojectMapToWorld(210, 120, 10, 20, 400, 200);
+    expect(wCenter).toEqual({ x: 480, y: 270 });
+
+    // Clamps out-of-bounds taps cleanly to safe walkable sanctuary bounds
+    const wClampMin = unprojectMapToWorld(-999, -999, 10, 20, 400, 200);
+    const wClampMax = unprojectMapToWorld(9999, 9999, 10, 20, 400, 200);
+    expect(wClampMin.x).toBe(28);
+    expect(wClampMin.y).toBe(46);
+    expect(wClampMax.x).toBe(SANCTUARY_W - 28);
+    expect(wClampMax.y).toBe(SANCTUARY_H - 36);
+
+    // All 10 campaign nodes reference valid chapters & bosses
+    expect(CAMPAIGN_MAP_NODES).toHaveLength(10);
+    for (let i = 0; i < 10; i++) {
+      const node = CAMPAIGN_MAP_NODES[i];
+      expect(node.chapter).toBe(i + 1);
+      expect(ENEMIES[node.bossId]?.isBoss, `ch${node.chapter} boss ${node.bossId}`).toBe(true);
+      expect(node.nx).toBeGreaterThan(0);
+      expect(node.nx).toBeLessThan(1);
+      expect(node.ny).toBeGreaterThan(0);
+      expect(node.ny).toBeLessThan(1);
+    }
+
+    expect(getFrontierChapter([])).toBe(1);
+    expect(getFrontierChapter(['ch1_1', 'ch1_2', 'ch1_3'])).toBe(2);
+    expect(getFrontierChapter(STAGES.map((s) => s.id))).toBe(10);
+
+    const ch1Prog = getChapterProgress(1, ['ch1_1', 'ch1_3']);
+    expect(ch1Prog.clearedCount).toBe(2);
+    expect(ch1Prog.totalCount).toBe(3);
+    expect(ch1Prog.bossCleared).toBe(true);
+    expect(ch1Prog.allCleared).toBe(false);
+
+    // Fishing biome progress tracks caught species & hasShiny accurately
+    const harborFish = FISH_CATALOG.filter((f) => f.spots.includes('harbor'));
+    const dex = {
+      [harborFish[0].id]: { caughtCount: 3, bestWeight: 1.4, hasShiny: true },
+      [harborFish[1].id]: { caughtCount: 1, bestWeight: 0.8, hasShiny: false },
+    };
+    const fp = getFishingSpotProgress('harbor', dex);
+    expect(fp.totalSpecies).toBe(harborFish.length);
+    expect(fp.caughtSpecies).toBe(2);
+    expect(fp.shinySpecies).toBe(1);
+    expect(fp.complete).toBe(false);
+  });
+
+  it('syncs MobileBridge stick clamping, scene reset, portrait state & validates packaging templates + BMFont glyphs', () => {
+    mobileBridge.reset();
+    let seenScene = '';
+    const unsub = mobileBridge.subscribe((snap) => {
+      seenScene = snap.scene;
+    });
+    mobileBridge.setScene('GardenScene', {}, { coins: 250, zoneLabel: 'MEADOW' });
+    expect(seenScene).toBe('GardenScene');
+    expect(mobileBridge.getSnapshot().coins).toBe(250);
+    expect(mobileBridge.getSnapshot().forceFit).toBe(false);
+
+    mobileBridge.setPortraitActive(true);
+    expect(mobileBridge.isPortraitActive()).toBe(true);
+    mobileBridge.setStick(2.5, -0.5, true);
+    expect(mobileBridge.getStick().dx).toBe(1);
+    expect(mobileBridge.getStick().dy).toBe(-0.5);
+    expect(mobileBridge.getStick().active).toBe(true);
+    mobileBridge.setPortraitActive(false);
+    expect(mobileBridge.getStick().active).toBe(false);
+    unsub();
+    mobileBridge.reset();
+
+    // PlatformAdapter relative asset resolution & Steam Tauri/SteamPipe templates
+    expect(platform.resolveAssetUrl('/assets/art/title_hero.png')).toBe('./assets/art/title_hero.png');
+    expect(platform.resolveAssetUrl('./assets/sprites/cats_sheet.png')).toBe('./assets/sprites/cats_sheet.png');
+    expect(existsSync(join(rootDir, 'packaging', 'steam', 'tauri.conf.json'))).toBe(true);
+    expect(existsSync(join(rootDir, 'packaging', 'steam', 'app_build.vdf'))).toBe(true);
+
+    // All Sprint 19 landmark & campaign node EN/VI labels have 0 missing BMFont glyphs
+    const xml = readFileSync(join(rootDir, 'public', 'assets', 'fonts', 'pixel_sm_outline.xml'), 'utf8');
+    const ids = new Set<number>();
+    for (const m of xml.matchAll(/<char\s+id="(\d+)"/g)) ids.add(Number(m[1]));
+    const strs: string[] = [
+      ...SANCTUARY_LANDMARKS.flatMap((l) => [l.label, l.labelVi]),
+      ...CAMPAIGN_MAP_NODES.flatMap((n) => [n.shortTag, n.shortTagVi]),
+    ];
+    const missing: string[] = [];
+    for (const s of strs) {
+      for (const ch of s.normalize('NFC')) {
+        const cp = ch.codePointAt(0)!;
+        if (cp <= 0xffff && !ids.has(cp)) missing.push(`${ch}(U+${cp.toString(16)})`);
+      }
+    }
+    expect(missing).toEqual([]);
   });
 });

@@ -1,15 +1,11 @@
-# Current Sprint — Sprint 19 (Queued Next • `GOAL-19`)
+# Current Sprint — Sprint 20 (In Progress • `GOAL-19`)
 
-> **Milestone Complete (`v0.18.0`)**: **ALL Sprints 0 → 18 (`GOAL-00` through `GOAL-18`) COMPLETE & PUSHED!** (`82/82` Vitest tests, `46/46` Playwright screenshots, **`9.8 / 10` visual audit**, 10 chapters / 30 stages / 10 bosses + Boss Rush + 6-Slot Deck, 4 mini-games, `960×540` 4-zone sanctuary, 24 decor, 8 fishing biomes / 40 fish, 32 hats incl. Vietnamese Tết Pack, 16 weapons, 5 seasons, 8-track Jukebox + 5-channel Foley mixer, 254-glyph EN+VI BMFont, `412 kB` main chunk, `3.26 MB` slim itch.io zip!).
-> **Next Horizon (`GOAL-19` → `GOAL-24`, `31` open `[ ]` tasks ready!)**: Infinite evolution continues smoothly!
+> **Completed Prior Sprint**: **Sprint 19 (`v0.19.0`, `GOAL-19-UX`) COMPLETE** — `85/85` Vitest tests, `53/53` Playwright screenshots, **True Full-Height Mobile Portrait Handheld Mode (`390×844` / `412×915`)**, **Decluttered Garden HUD + 9-Slice Unified `KITTY MENU` Hub**, **3-Tab Interactive World Map (Sanctuary + 10-Ch/30-Stage Campaign + 8-Biome Fishing) + Live `64×36` Corner Minimap**, **Golden Sunbeams + Tết Lanterns + Winter Snow Drifts**, Discord SDK hook + Steam Tauri/SteamPipe templates, `index` `335 kB`, slim **`3.30 MB`** web zip, **`9.9 / 10` visual audit**, pushed to `origin main`.
 
-- **Sprint Goal**: Build **Cozy Cat Cottage Interior Designer (`GOAL-19`)** — tap the glowing wooden door of the SW *Cottage Hill* Cat Cottage to transition via pixel iris wipe into a charming customizable indoor room (plush rugs, wooden bookshelves, glowing live koi aquarium, steaming tea stove, framed Polaroids, window sky reflecting live mood/weather/season & selectable wallpaper/flooring packs!).
-- **Version Target**: `v0.19.0` (Visual Taste Bar: **`>= 9.7 / 10`**)
+- **Sprint Goal**: Build **Cozy Cat Cottage Interior Decorator (`GOAL-19`, `v0.20.0`)** — tap the glowing wooden door of the SW *Cottage Hill* Cat Cottage (or open from Menu Hub / Sanctuary Map!) to iris-wipe into a warm `480×270` hand-pixelled timber-framed indoor room:
+  - **Deterministic binary-alpha `{0, 255}` interior asset pack (`tools/generate_cottage_pack.py`)**: `cottage_furniture.png` (**12 interactive indoor furniture props**: Kotatsu table w/ peeking cat tail, Tiered Cat Tree, Crackling Brick Fireplace, Glowing Live Koi Aquarium, Walnut Bookshelf, Steaming Tea Stove, Framed Polaroid Wall, Fishdex Trophy Plaque, Potted Monstera/Fern, Warm Paper Floor Lamp, Cozy Yarn Chest, Sleepy Basket!) + crisp pixel swatches for **5 Wallpapers, 4 Wood/Tatami Floorings & 5 Woven Rugs**.
+  - **Pure simulation & additive save state (`src/systems/cottageLayout.ts`)**: wallpaper/flooring/rug catalog, 12-item furniture catalog w/ EN/VI names & flavors, bounds-clamped placement, drag/flip persistence, cozy score computation, and rock-solid legacy save migration (`saveSystem.ts`).
+  - **Playable `CottageScene.ts`**: warm timber rafters, drifting golden dust motes, **Live Outdoor Bay Window** mirroring real-time outdoor `skyMood`, `weather` (falling raindrops / sakura petals!) & `season` (Winter snow / Tết glowing lantern!), animated fireplace flames & swimming indoor koi inside the aquarium, autonomous **Indoor Cat Loafing/Napping AI** (hopping onto cat tree, curling by hearth, peeking near kotatsu w/ `zZ`/`♥` emotes!), quick **Decorator Drawer** (paginated EN/VI buy/place/flip/remove + Wallpaper/Floor/Rug swapper!), **Cottage Polaroid Photo Mode (`[P]`)**, muffled hearth/rain ambience, and full **Mobile Portrait Handheld Deck** support!
+  - **2 new Cottage achievements** (`38` total!) + full Vitest coverage & Playwright screenshots (`46_cottage_interior.png`, `47_cottage_decorator.png`, `48_cottage_portrait.png`)!
+- **Version Target**: `v0.20.0` (Visual Taste Bar: **`>= 9.7 / 10`**)
 - **Goal Reference**: `GOAL-19` in [GOALS.json](./GOALS.json)
-
-## Target Stories (`KG-190..194`)
-- `KG-190` (P0) Enterable Cat Cottage Interior Scene (`CottageScene.ts`) w/ iris wipe & live time/weather/season window
-- `KG-191` (P1) Hand-pixelled indoor furniture sprite sheet (`furniture_sheet.png`: rugs, bookshelves, tea stove, window curtains, cat tower, wall clock)
-- `KG-192` (P1) Glowing live indoor Koi Aquarium & Framed Polaroid Wall mounts
-- `KG-193` (P1) Selectable Wallpaper & Hardwood Flooring packs w/ persisted interior layout migration
-- `KG-194` (P2) Indoor Cat Loaf/Nap AI & Playwright visual verification (`CottageScene` capture)
