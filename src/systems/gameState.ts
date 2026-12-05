@@ -35,6 +35,12 @@ export interface SettingsState {
   autoBattle: boolean;
 }
 
+export interface PlacedDecor {
+  id: string;
+  x: number;
+  y: number;
+}
+
 export interface StatsState {
   totalPets: number;
   totalFishCaught: number;
@@ -42,6 +48,8 @@ export interface StatsState {
   totalBattlesWon: number;
   totalEnemiesDefeated: number;
   totalGrassRustles: number;
+  totalGrassSecrets: number;
+  bestFireflyScore: number;
   bossBaronDefeated: boolean;
 }
 
@@ -57,6 +65,8 @@ export interface GameStateData {
   ownedHats: string[];
   ownedWeapons: string[];
   ownedTrails: string[];
+  ownedDecor: string[];
+  placedDecor: PlacedDecor[];
   fishBag: Record<string, number>; // fishId -> count
   fishDex: Record<string, FishDexEntry>;
   clearedStages: string[];
@@ -94,6 +104,8 @@ export function createInitialGameState(): GameStateData {
     ownedHats: ['none', 'knight_helm'],
     ownedWeapons: ['none', 'knight_sword'],
     ownedTrails: ['none'],
+    ownedDecor: ['paper_lantern'],
+    placedDecor: [{ id: 'paper_lantern', x: 244, y: 108 }],
     fishBag: { sardine: 1 },
     fishDex: {},
     clearedStages: [],
@@ -117,6 +129,8 @@ export function createInitialGameState(): GameStateData {
       totalBattlesWon: 0,
       totalEnemiesDefeated: 0,
       totalGrassRustles: 0,
+      totalGrassSecrets: 0,
+      bestFireflyScore: 0,
       bossBaronDefeated: false,
     },
   };
@@ -306,4 +320,59 @@ export function getFishingLuckBonus(state: GameStateData): number {
   if (state.ownedCats.includes('midnight')) bonus += 0.12;
   if (state.ownedCats.includes('golden')) bonus += 0.1;
   return bonus;
+}
+
+export function buyOrToggleDecor(
+  state: GameStateData,
+  decorId: string,
+  cost: number,
+  defaultX: number,
+  defaultY: number,
+): { ok: boolean; bought: boolean; placed: boolean } {
+  let bought = false;
+  if (!state.ownedDecor.includes(decorId)) {
+    if (state.coins < cost) return { ok: false, bought: false, placed: false };
+    state.coins -= cost;
+    state.ownedDecor.push(decorId);
+    bought = true;
+    state.placedDecor.push({ id: decorId, x: defaultX, y: defaultY });
+    return { ok: true, bought: true, placed: true };
+  }
+  const idx = state.placedDecor.findIndex((p) => p.id === decorId);
+  if (idx >= 0) {
+    state.placedDecor.splice(idx, 1);
+    return { ok: true, bought, placed: false };
+  }
+  state.placedDecor.push({ id: decorId, x: defaultX, y: defaultY });
+  return { ok: true, bought, placed: true };
+}
+
+export function movePlacedDecor(state: GameStateData, decorId: string, x: number, y: number): boolean {
+  const item = state.placedDecor.find((p) => p.id === decorId);
+  if (!item) return false;
+  item.x = Math.round(x);
+  item.y = Math.round(y);
+  return true;
+}
+
+export function collectGrassSecret(state: GameStateData, coins: number, bond = 1): void {
+  state.coins += Math.max(0, Math.floor(coins));
+  state.stats.totalGrassSecrets += 1;
+  const sel = state.cats[state.selectedCatId];
+  if (sel) {
+    sel.bond += bond;
+    sel.mood = Math.min(100, sel.mood + 3);
+  }
+}
+
+export function applyFireflyResult(state: GameStateData, score: number, coins: number, bondGain: number): boolean {
+  state.coins += Math.max(0, Math.floor(coins));
+  const sel = state.cats[state.selectedCatId];
+  if (sel) {
+    sel.bond += bondGain;
+    sel.mood = Math.min(100, sel.mood + 12);
+  }
+  const isNewBest = score > state.stats.bestFireflyScore;
+  if (isNewBest) state.stats.bestFireflyScore = score;
+  return isNewBest;
 }

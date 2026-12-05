@@ -21,6 +21,9 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'baron_slayer', title: 'Feather Dusted!', titleVi: 'Phủi Lông Nam Tước', desc: 'Defeat Boss Baron Crow at Belltower Perch.', descVi: 'Đánh bại Boss Nam Tước Quạ.', rewardCoins: 180, iconFrame: 6 },
   { id: 'well_fed', title: 'Happy Belly', titleVi: 'No Căng Bụng', desc: 'Feed fish to level up a cat.', descVi: 'Cho mèo ăn cá để tăng cấp.', rewardCoins: 35, iconFrame: 1 },
   { id: 'grass_hopper', title: 'Grass Rustler', titleVi: 'Quậy Bụi Cỏ', desc: 'Wade through tall grass 40 times.', descVi: 'Chạy xuyên qua cỏ cao 40 lần.', rewardCoins: 30, iconFrame: 9 },
+  { id: 'cozy_decorator', title: 'Garden Architect', titleVi: 'Kiến Trúc Sư Vườn', desc: 'Own 3 cozy garden decorations.', descVi: 'Sở hữu 3 món trang trí khu vườn.', rewardCoins: 65, iconFrame: 9 },
+  { id: 'grass_hunter', title: 'Clover Seeker', titleVi: 'Thợ Săn Cỏ May Mắn', desc: 'Find 5 hidden treasures in tall grass.', descVi: 'Tìm 5 kho báu ẩn trong cỏ cao.', rewardCoins: 50, iconFrame: 0 },
+  { id: 'firefly_ace', title: 'Lantern Dancer', titleVi: 'Vũ Công Đom Đóm', desc: 'Score 120+ in Dusk Firefly Catcher.', descVi: 'Đạt 120+ điểm bắt đom đóm.', rewardCoins: 90, iconFrame: 6 },
 ];
 
 export const ACHIEVEMENT_MAP = Object.fromEntries(

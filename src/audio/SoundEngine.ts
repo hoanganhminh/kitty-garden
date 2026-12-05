@@ -341,6 +341,21 @@ export class SoundEngine {
       this.tone(hz, 0.18, 'triangle', g * 0.2, 0.008, undefined, i * 0.07);
     });
   }
+
+  comboChime(combo: number, rare = false): void {
+    const g = this.sfxGain();
+    const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
+    const hz = scale[Math.min(scale.length - 1, Math.max(0, combo - 1))];
+    this.tone(hz, rare ? 0.24 : 0.14, 'triangle', g * 0.2, 0.004);
+    if (rare) {
+      this.tone(hz * 1.5, 0.2, 'sine', g * 0.16, 0.006, undefined, 0.055);
+    }
+  }
+
+  mothBonk(): void {
+    const g = this.sfxGain();
+    this.tone(210, 0.14, 'sawtooth', g * 0.1, 0.005, 120);
+  }
 }
 
 export const sound = new SoundEngine();

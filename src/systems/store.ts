@@ -6,9 +6,13 @@ import { platform } from '../platform/PlatformAdapter.ts';
 import { evaluateAchievements } from './achievements.ts';
 import {
   addCaughtFish,
+  applyFireflyResult,
   buyOrEquipCosmetic,
+  buyOrToggleDecor,
+  collectGrassSecret,
   createInitialGameState,
   feedFishToCat,
+  movePlacedDecor,
   petCat,
   recruitCat,
   sellAllFish,
@@ -188,6 +192,29 @@ class GameStore {
     this.state.settings = { ...this.state.settings, ...patch };
     sound.syncSettings(this.state.settings);
     this.emit(true);
+  }
+
+  buyOrToggleDecor(decorId: string, cost: number, defaultX: number, defaultY: number) {
+    const res = buyOrToggleDecor(this.state, decorId, cost, defaultX, defaultY);
+    if (res.ok) this.emit(true);
+    return res;
+  }
+
+  moveDecor(decorId: string, x: number, y: number): boolean {
+    const ok = movePlacedDecor(this.state, decorId, x, y);
+    if (ok) this.emit(true);
+    return ok;
+  }
+
+  collectGrassSecret(coins: number, bond = 1): void {
+    collectGrassSecret(this.state, coins, bond);
+    this.emit();
+  }
+
+  recordFirefly(score: number, coins: number, bondGain: number): boolean {
+    const isBest = applyFireflyResult(this.state, score, coins, bondGain);
+    this.emit(true);
+    return isBest;
   }
 }
 

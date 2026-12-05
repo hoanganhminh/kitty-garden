@@ -36,3 +36,16 @@
   - Toast layering fixed (depth `1500` behind open modals at `2000`); wood button hover scale & `uiHover()` SFX.
 - **Quality Gate**: `typecheck` PASS | `vitest` 16/16 PASS | `build` PASS (3.11s) | `verify:visual` PASS (7/7 scenes, 0 errors).
 - **Visual Score**: **9.1 / 10** (up from 8.3/10).
+
+## Sprint 2 — GLSL Shaders, Dynamic Weather, Portraits & VI/EN i18n (2026-12-05)
+- **Shipped**:
+  - `src/fx/PixelShaders.ts`: `CozyAtmospherePostFX` (warm sunset/night grade + subtle vignette + rain mist) & `FishingWaterPostFX` (pixel-quantized underwater scanline wave shimmer + stepped teal caustic ribbons), verified on WebGL 1 & WebGL 2 with clean Canvas fallback.
+  - Separate un-shaded `uiCam` in `FishingScene` so water refraction ripples pilings/kelp/fish while the wooden Tension Reel bar & HUD remain 100% razor-sharp straight pixels.
+  - `src/systems/weather.ts` + `src/fx/WeatherLayer.ts`: 4 dynamic weather states (`clear`, `breeze`, `petals`, `drizzle`) boosting tall grass wind sway, generating real concentric raindrop ripples on the woodland pond & fishing surface, plus looping filtered rain noise in `SoundEngine.ts`.
+  - `portraits_sheet.png` (8 expressive `32×32` dark-outlined bust portraits) & `cursor_paw.png` (`16×16` pink toe-bean pixel cursor).
+  - Typewriter dialogue & portrait framing in `StoryScene` (6-beat Prologue + Chapter 1 Victory Epilogue) and pre-boss `BOSS_BANTER_CH1` popup in `BattleScene`.
+  - Leaping koi / golden sardine ambient pond arcs w/ splash bubbles & sound (`GardenScene`).
+  - +50 bilingual `EN`/`VI` keys + witty `flavorVi` across all fish & cosmetics.
+  - Fixed P1 visual audit catches (enlarged Boss Banter popup to `h=46` w/ `1:1` integer portrait, separated `FishingScene` UI camera, live-synced top-right Weather/Mood labels, toast layered cleanly under modals).
+- **Quality Gate**: `typecheck` PASS | `vitest` 16/16 PASS | `build` PASS (3.35s) | `verify:visual` PASS (7/7 scenes, 0 errors).
+- **Visual Score**: **9.1 / 10** (up from 8.3/10 in Sprint 1!).
