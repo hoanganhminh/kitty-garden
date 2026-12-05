@@ -23,9 +23,12 @@ import { store } from '../systems/store.ts';
 import {
   bindAchievementToast,
   createCatRig,
+  cssColorToHex,
   drawWoodPanel,
+  makeNineSlicePanel,
+  makePixelText,
   makeWoodButton,
-  pixelTextStyle,
+  sanitizePixelText,
   type CatAvatarRig,
 } from '../ui/PixelUi.ts';
 
@@ -134,13 +137,13 @@ export class GrillScene extends Phaser.Scene {
   private barGfx!: Phaser.GameObjects.Graphics;
   private pipsGfx!: Phaser.GameObjects.Graphics;
 
-  private coinTxt!: Phaser.GameObjects.Text;
-  private bagTxt!: Phaser.GameObjects.Text;
-  private speechTxt!: Phaser.GameObjects.Text;
-  private chalkFishTxt!: Phaser.GameObjects.Text;
-  private chalkBentoTxt!: Phaser.GameObjects.Text;
-  private roundTxt!: Phaser.GameObjects.Text;
-  private pipLabels: Phaser.GameObjects.Text[] = [];
+  private coinTxt!: Phaser.GameObjects.BitmapText;
+  private bagTxt!: Phaser.GameObjects.BitmapText;
+  private speechTxt!: Phaser.GameObjects.BitmapText;
+  private chalkFishTxt!: Phaser.GameObjects.BitmapText;
+  private chalkBentoTxt!: Phaser.GameObjects.BitmapText;
+  private roundTxt!: Phaser.GameObjects.BitmapText;
+  private pipLabels: Phaser.GameObjects.BitmapText[] = [];
   private selectorContainer!: Phaser.GameObjects.Container;
   private summaryOverlay: Phaser.GameObjects.Container | null = null;
 
@@ -342,11 +345,14 @@ export class GrillScene extends Phaser.Scene {
     }
     this.lanternGlowGfx = this.add.graphics().setDepth(9);
 
-    // 4. Right wall chalkboard daily menu (x=348..460, y=35..98)
+    // 4. Right wall chalkboard daily menu (x=343..465, y=30..91 — generous spacing for native 13px!)
     const rightWall = this.add.graphics().setDepth(6);
-    drawWoodPanel(rightWall, 348, 35, 112, 56, 0x1e2c28, 0x8a5b39, 0.98);
+    drawWoodPanel(rightWall, 343, 30, 122, 61, 0x1e2c28, 0x8a5b39, 0.98);
     rightWall.fillStyle(0x2a3e38, 0.65);
-    rightWall.fillRect(353, 40, 102, 46);
+    rightWall.fillRect(348, 35, 112, 51);
+    // Subtle chalk header underline
+    rightWall.fillStyle(0xa8e0b8, 0.35);
+    rightWall.fillRect(359, 47, 90, 1);
     // Decorative wall shelf below chalkboard with tiny ceramic spice jars
     rightWall.fillStyle(0x1c1218, 1);
     rightWall.fillRect(350, 101, 108, 5);
@@ -363,66 +369,84 @@ export class GrillScene extends Phaser.Scene {
       rightWall.fillRect(jx + 2, 93, 4, 2);
     }
 
-    this.add
-      .text(404, 46, lang === 'vi' ? 'THỰC ĐƠN HÔM NAY' : "TODAY'S SPECIAL", pixelTextStyle(6, '#a8e0b8', 1))
-      .setOrigin(0.5)
-      .setDepth(8);
-    this.chalkFishTxt = this.add
-      .text(404, 62, 'Sardine', pixelTextStyle(8, '#ffe794', 1.5))
-      .setOrigin(0.5)
-      .setDepth(8);
-    this.chalkBentoTxt = this.add
-      .text(404, 77, '→ Grilled Skewer', pixelTextStyle(6, '#f2ede0', 1))
-      .setOrigin(0.5)
-      .setDepth(8);
+    makePixelText(this, 404, 41, lang === 'vi' ? 'THỰC ĐƠN HÔM NAY' : "TODAY'S SPECIAL", {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#a8e0b8',
+      originX: 0.5,
+      originY: 0.5,
+      depth: 8,
+    });
+    this.chalkFishTxt = makePixelText(this, 404, 55, 'Sardine', {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#ffe794',
+      originX: 0.5,
+      originY: 0.5,
+      depth: 8,
+    });
+    this.chalkBentoTxt = makePixelText(this, 404, 63, '→ Grilled Skewer', {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#f2ede0',
+      originX: 0.5,
+      originY: 0,
+      maxWidth: 108,
+      align: 'center',
+      lineSpacing: -1,
+      depth: 8,
+    });
 
-    // 5. Left wall alcove: Grandpa Biscuit portrait (1:1 integer scale, 32x32!) + parchment bubble
-    const leftPanel = this.add.graphics().setDepth(14);
-    drawWoodPanel(leftPanel, 14, 35, 44, 44, 0xf2dfc0, 0xb57c49, 1);
+    // 5. Left wall alcove: Grandpa Biscuit portrait (1:1 integer scale, 32x32!) + warm cream parchment bubble
+    makeNineSlicePanel(this, 8, 33, 48, 48, 1, 14);
+    const leftPanel = this.add.graphics().setDepth(15);
     if (this.textures.exists('portraits_sheet')) {
-      this.add.image(36, 57, 'portraits_sheet', 2).setScale(1).setDepth(16);
+      this.add.image(32, 57, 'portraits_sheet', 2).setScale(1).setDepth(16);
     }
     // Name tag strip under portrait
     leftPanel.fillStyle(0x1c1420, 1);
-    leftPanel.fillRect(15, 79, 42, 11);
+    leftPanel.fillRect(9, 81, 46, 11);
     leftPanel.fillStyle(0x633c26, 1);
-    leftPanel.fillRect(16, 80, 40, 9);
-    this.add
-      .text(36, 84, 'BISCUIT', pixelTextStyle(5, '#ffe699', 1))
-      .setOrigin(0.5)
-      .setDepth(16);
+    leftPanel.fillRect(10, 82, 44, 9);
+    makePixelText(this, 32, 86, 'BISCUIT', {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#ffe699',
+      originX: 0.5,
+      originY: 0.5,
+      depth: 16,
+    });
 
-    // Warm parchment speech bubble with crisp pointer tail
-    drawWoodPanel(leftPanel, 62, 35, 96, 54, 0xf7ecd4, 0x8f5d38, 0.98);
+    // Warm cream parchment 9-slice speech bubble (dark espresso plain ink for crisp storybook legibility!)
+    makeNineSlicePanel(this, 59, 32, 102, 62, 1, 14);
     leftPanel.fillStyle(0x1c1420, 1);
-    leftPanel.fillRect(58, 53, 5, 7);
-    leftPanel.fillStyle(0xf7ecd4, 1);
-    leftPanel.fillRect(59, 54, 5, 5);
-    this.speechTxt = this.add
-      .text(110, 62, '', {
-        fontFamily: '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif',
-        fontSize: '8px',
-        fontStyle: 'bold',
-        color: '#2d1c19',
-        align: 'center',
-        wordWrap: { width: 88 },
-        resolution: 2,
-      })
-      .setOrigin(0.5)
-      .setDepth(16);
+    leftPanel.fillRect(55, 53, 5, 7);
+    leftPanel.fillStyle(0xf3e4c5, 1);
+    leftPanel.fillRect(56, 54, 5, 5);
+    this.speechTxt = makePixelText(this, 110, 63, '', {
+      font: 'pixel_sm_plain',
+      size: 13,
+      color: 0x3b2621,
+      originX: 0.5,
+      originY: 0.5,
+      maxWidth: 84,
+      align: 'center',
+      lineSpacing: -1,
+      depth: 16,
+    });
 
     // Subtle hanging kitchen ladle & towel under Grandpa portrait
     leftPanel.fillStyle(0x1c1218, 1);
-    leftPanel.fillRect(22, 97, 30, 3);
+    leftPanel.fillRect(18, 97, 30, 3);
     leftPanel.fillStyle(0x8a5b39, 1);
-    leftPanel.fillRect(23, 98, 28, 1);
+    leftPanel.fillRect(19, 98, 28, 1);
     leftPanel.fillStyle(0xd99e52, 1);
-    leftPanel.fillRect(28, 100, 2, 10);
-    leftPanel.fillCircle(29, 111, 3);
+    leftPanel.fillRect(24, 100, 2, 10);
+    leftPanel.fillCircle(25, 111, 3);
     leftPanel.fillStyle(0xe8d9be, 1);
-    leftPanel.fillRect(40, 100, 9, 12);
+    leftPanel.fillRect(36, 100, 9, 12);
     leftPanel.fillStyle(0xc95f55, 1);
-    leftPanel.fillRect(40, 108, 9, 2);
+    leftPanel.fillRect(36, 108, 9, 2);
 
     // 6. Rustic timber counter surface (y=114..186)
     const counter = this.add.graphics().setDepth(18);
@@ -587,26 +611,35 @@ export class GrillScene extends Phaser.Scene {
     });
 
     const title = lang === 'vi' ? 'BẾP NƯỚNG ÔNG BISCUIT' : "GRANDPA BISCUIT'S GRILL";
-    this.add
-      .text(226, 15, title, pixelTextStyle(8, '#ffe48f', 2))
-      .setOrigin(0.5)
-      .setDepth(95)
-      .setScrollFactor(0);
+    makePixelText(this, 226, 15, title, {
+      font: 'pixel_lg_outline',
+      size: 16,
+      color: '#ffe48f',
+      originX: 0.5,
+      originY: 0.5,
+      depth: 95,
+    }).setScrollFactor(0);
 
     if (this.textures.exists('icons')) {
       this.add.image(370, 15, 'icons', 0).setScale(0.7).setDepth(95).setScrollFactor(0);
       this.add.image(432, 15, 'icons', 1).setScale(0.7).setDepth(95).setScrollFactor(0);
     }
-    this.coinTxt = this.add
-      .text(379, 15, `${store.state.coins}g`, pixelTextStyle(7, '#ffd54a', 2))
-      .setOrigin(0, 0.5)
-      .setDepth(95)
-      .setScrollFactor(0);
-    this.bagTxt = this.add
-      .text(441, 15, `${totalBagFishCount(store.state)}`, pixelTextStyle(7, '#9ce8f0', 2))
-      .setOrigin(0, 0.5)
-      .setDepth(95)
-      .setScrollFactor(0);
+    this.coinTxt = makePixelText(this, 379, 15, `${store.state.coins}g`, {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#ffd54a',
+      originX: 0,
+      originY: 0.5,
+      depth: 95,
+    }).setScrollFactor(0);
+    this.bagTxt = makePixelText(this, 441, 15, `${totalBagFishCount(store.state)}`, {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#9ce8f0',
+      originX: 0,
+      originY: 0.5,
+      depth: 95,
+    }).setScrollFactor(0);
   }
 
   private buildTimingDeck(lang: 'en' | 'vi'): void {
@@ -614,18 +647,26 @@ export class GrillScene extends Phaser.Scene {
     drawWoodPanel(deck, 10, 178, GAME_W - 20, 46, 0x2b1c22, 0xb57c49, 0.97);
     drawWoodPanel(deck, 10, 227, GAME_W - 20, 39, 0x23171d, 0x7a4e32, 0.97);
 
-    this.roundTxt = this.add
-      .text(49, 187, lang === 'vi' ? 'LẬT 1/3' : 'FLIP 1/3', pixelTextStyle(6, '#ffe5a3', 1))
-      .setOrigin(0.5)
-      .setDepth(54);
+    this.roundTxt = makePixelText(this, 49, 187, lang === 'vi' ? 'LẬT 1/3' : 'FLIP 1/3', {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#ffe5a3',
+      originX: 0.5,
+      originY: 0.5,
+      depth: 54,
+    });
 
     this.pipsGfx = this.add.graphics().setDepth(54);
     for (let i = 0; i < 3; i++) {
       const px = 29 + i * 20;
-      const lbl = this.add
-        .text(px, 206, '', pixelTextStyle(7, '#fff6df', 1))
-        .setOrigin(0.5)
-        .setDepth(56);
+      const lbl = makePixelText(this, px, 206, '', {
+        font: 'pixel_sm_outline',
+        size: 13,
+        color: '#fff6df',
+        originX: 0.5,
+        originY: 0.5,
+        depth: 56,
+      });
       this.pipLabels.push(lbl);
     }
 
@@ -653,10 +694,14 @@ export class GrillScene extends Phaser.Scene {
       depth: 58,
       onClick: () => this.handleFlip(),
     });
-    this.add
-      .text(416, 215, '[SPACE]', pixelTextStyle(5, '#d9c7a8', 1))
-      .setOrigin(0.5)
-      .setDepth(58);
+    makePixelText(this, 416, 215, '[SPACE]', {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#d9c7a8',
+      originX: 0.5,
+      originY: 0.5,
+      depth: 58,
+    });
   }
 
   private rebuildFishSelector(): void {
@@ -665,9 +710,13 @@ export class GrillScene extends Phaser.Scene {
     const owned = this.getOwnedBagFish();
 
     this.selectorContainer.add(
-      this.add
-        .text(19, 247, lang === 'vi' ? 'CÁ:' : 'FISH:', pixelTextStyle(6, '#d9c6b0', 1))
-        .setOrigin(0, 0.5),
+      makePixelText(this, 19, 247, lang === 'vi' ? 'CÁ:' : 'FISH:', {
+        font: 'pixel_sm_outline',
+        size: 13,
+        color: '#d9c6b0',
+        originX: 0,
+        originY: 0.5,
+      }),
     );
 
     const slotW = 54;
@@ -704,7 +753,13 @@ export class GrillScene extends Phaser.Scene {
           ? 'Giỏ cá trống — đang dùng Cá Mòi tập nướng miễn phí!'
           : 'Bag empty — grilling a free Practice Sardine!';
       this.selectorContainer.add(
-        this.add.text(114, 247, note, pixelTextStyle(6, '#cfe3b8', 1)).setOrigin(0, 0.5),
+        makePixelText(this, 114, 247, note, {
+          font: 'pixel_sm_outline',
+          size: 13,
+          color: '#cfe3b8',
+          originX: 0,
+          originY: 0.5,
+        }),
       );
     }
   }
@@ -734,9 +789,13 @@ export class GrillScene extends Phaser.Scene {
       pill.add(this.add.image(-w / 2 + 15, 0, sheet, fish.frame).setScale(0.95));
     }
     pill.add(
-      this.add
-        .text(w / 2 - 5, 0, badge, pixelTextStyle(6, selected ? '#ffe780' : '#dce8ec', 1))
-        .setOrigin(1, 0.5),
+      makePixelText(this, w / 2 - 5, 0, badge, {
+        font: 'pixel_sm_outline',
+        size: 13,
+        color: selected ? '#ffe780' : '#dce8ec',
+        originX: 1,
+        originY: 0.5,
+      }),
     );
 
     const hit = this.add
@@ -778,10 +837,12 @@ export class GrillScene extends Phaser.Scene {
     // Update wall chalkboard
     const fishLabel = lang === 'vi' ? fish.nameVi : fish.name;
     const suffix = usingPractice ? (lang === 'vi' ? ' (Tập)' : ' (Free)') : '';
-    this.chalkFishTxt.setText(`${fishLabel}${suffix}`).setColor(RARITY_COLOR[fish.rarity]);
+    this.chalkFishTxt
+      .setText(sanitizePixelText(`${fishLabel}${suffix}`))
+      .setTint(cssColorToHex(RARITY_COLOR[fish.rarity]));
     const preview = buildBentoFromGrill(fish.rarity, 'good', usingPractice);
     const bentoMeta = BENTO_NAMES[preview.buff.kind];
-    this.chalkBentoTxt.setText(`→ ${lang === 'vi' ? bentoMeta.vi : bentoMeta.en}`);
+    this.chalkBentoTxt.setText(sanitizePixelText(`→ ${lang === 'vi' ? bentoMeta.vi : bentoMeta.en}`));
 
     this.setBiscuitQuote('idle');
     this.refreshHud();
@@ -794,7 +855,7 @@ export class GrillScene extends Phaser.Scene {
     const pool = BISCUIT_LINES[mood][lang];
     const text = pool[this.lineIdx % pool.length];
     this.lineIdx += 1;
-    this.speechTxt.setText(text);
+    this.speechTxt.setText(sanitizePixelText(text));
   }
 
   private handleFlip(): void {
@@ -1040,8 +1101,8 @@ export class GrillScene extends Phaser.Scene {
     );
 
     const card = this.add.container(GAME_W / 2, 137);
+    const cardFrame = makeNineSlicePanel(this, -152, -88, 304, 176, 2);
     const panel = this.add.graphics();
-    drawWoodPanel(panel, -152, -88, 304, 176, 0x2c1b22, 0xdba04b, 0.99);
     // Divider under title banner
     panel.fillStyle(0x8f5d38, 0.85);
     panel.fillRect(-136, -45, 272, 1);
@@ -1049,15 +1110,25 @@ export class GrillScene extends Phaser.Scene {
     drawWoodPanel(panel, -136, -37, 94, 78, 0x1c1218, gradeHex, 0.99);
     panel.fillStyle(gradeHex, 0.14);
     panel.fillCircle(-89, -2, 26);
-    card.add(panel);
+    card.add([cardFrame, panel]);
 
     card.add(
-      this.add
-        .text(0, -71, lang === 'vi' ? 'CƠM HỘP HOÀN TẤT!' : 'BENTO READY!', pixelTextStyle(11, '#ffe47a', 2))
-        .setOrigin(0.5),
+      makePixelText(this, 0, -71, lang === 'vi' ? 'CƠM HỘP HOÀN TẤT!' : 'BENTO READY!', {
+        font: 'pixel_lg_outline',
+        size: 16,
+        color: '#ffe47a',
+        originX: 0.5,
+        originY: 0.5,
+      }),
     );
     card.add(
-      this.add.text(0, -56, gradeTitle, pixelTextStyle(7, gradeColor, 1.5)).setOrigin(0.5),
+      makePixelText(this, 0, -55, gradeTitle, {
+        font: 'pixel_sm_outline',
+        size: 13,
+        color: gradeColor,
+        originX: 0.5,
+        originY: 0.5,
+      }),
     );
 
     // Lacquered bento_icons sprite when loaded, else crisp hand-pixelled bento box fallback
@@ -1076,19 +1147,16 @@ export class GrillScene extends Phaser.Scene {
     }
 
     card.add(
-      this.add
-        .text(-89, 28, lang === 'vi' ? meta.vi : meta.en, {
-          fontFamily: '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif',
-          fontSize: '7px',
-          fontStyle: 'bold',
-          color: meta.color,
-          stroke: '#160e16',
-          strokeThickness: 2,
-          align: 'center',
-          wordWrap: { width: 86 },
-          resolution: 2,
-        })
-        .setOrigin(0.5),
+      makePixelText(this, -89, 26, lang === 'vi' ? meta.vi : meta.en, {
+        font: 'pixel_sm_outline',
+        size: 13,
+        color: meta.color,
+        originX: 0.5,
+        originY: 0.5,
+        maxWidth: 86,
+        align: 'center',
+        lineSpacing: -1,
+      }),
     );
 
     // Buff stat rows on right
@@ -1116,8 +1184,24 @@ export class GrillScene extends Phaser.Scene {
     for (let i = 0; i < rows.length; i++) {
       const [label, value, color] = rows[i];
       const ry = -29 + i * 16;
-      card.add(this.add.text(-30, ry, label, pixelTextStyle(7, '#d6c5cf', 1)).setOrigin(0, 0.5));
-      card.add(this.add.text(136, ry, value, pixelTextStyle(7, color, 1.5)).setOrigin(1, 0.5));
+      card.add(
+        makePixelText(this, -32, ry, label, {
+          font: 'pixel_sm_outline',
+          size: 13,
+          color: '#d6c5cf',
+          originX: 0,
+          originY: 0.5,
+        }),
+      );
+      card.add(
+        makePixelText(this, 138, ry, value, {
+          font: 'pixel_sm_outline',
+          size: 13,
+          color,
+          originX: 1,
+          originY: 0.5,
+        }),
+      );
     }
 
     // Hilarious charred bonus quip or practice note
@@ -1134,7 +1218,15 @@ export class GrillScene extends Phaser.Scene {
             ? 'Buff cơm hộp sẵn sàng cho trận Đường Thành tiếp theo!'
             : 'Bento buff packed & ready for your next Castle Battle!';
     card.add(
-      this.add.text(0, 48, footnote, pixelTextStyle(5, '#e8dcc8', 1)).setOrigin(0.5),
+      makePixelText(this, 0, 48, footnote, {
+        font: 'pixel_sm_outline',
+        size: 13,
+        color: '#e8dcc8',
+        originX: 0.5,
+        originY: 0.5,
+        maxWidth: 282,
+        align: 'center',
+      }),
     );
 
     const cookAgainBtn = makeWoodButton(this, {
@@ -1411,7 +1503,7 @@ export class GrillScene extends Phaser.Scene {
   private renderPips(): void {
     const lang = store.state.settings.lang;
     const shownRound = Math.min(this.sim.totalRounds, this.sim.round);
-    this.roundTxt.setText(`${lang === 'vi' ? 'LẬT' : 'FLIP'} ${shownRound}/${this.sim.totalRounds}`);
+    this.roundTxt.setText(sanitizePixelText(`${lang === 'vi' ? 'LẬT' : 'FLIP'} ${shownRound}/${this.sim.totalRounds}`));
 
     const g = this.pipsGfx;
     g.clear();
@@ -1428,25 +1520,25 @@ export class GrillScene extends Phaser.Scene {
         g.fillCircle(px, py, 7);
         g.fillStyle(0x523910, 1);
         g.fillCircle(px, py, 5);
-        this.pipLabels[i].setText('★').setColor('#ffe45e');
+        this.pipLabels[i].setText(sanitizePixelText('★')).setTint(cssColorToHex('#ffe45e'));
       } else if (grade === 'good') {
         g.fillStyle(0x7fd96c, 1);
         g.fillCircle(px, py, 7);
         g.fillStyle(0x1f3d1c, 1);
         g.fillCircle(px, py, 5);
-        this.pipLabels[i].setText('✓').setColor('#a6f598');
+        this.pipLabels[i].setText(sanitizePixelText('✓')).setTint(cssColorToHex('#a6f598'));
       } else if (grade === 'charred') {
         g.fillStyle(0xe85a4f, 1);
         g.fillCircle(px, py, 7);
         g.fillStyle(0x451a1a, 1);
         g.fillCircle(px, py, 5);
-        this.pipLabels[i].setText('×').setColor('#ff9488');
+        this.pipLabels[i].setText(sanitizePixelText('×')).setTint(cssColorToHex('#ff9488'));
       } else {
         g.fillStyle(isCurrent ? 0xf5c242 : 0x5c4238, 1);
         g.fillCircle(px, py, 7);
         g.fillStyle(0x26181f, 1);
         g.fillCircle(px, py, 5);
-        this.pipLabels[i].setText(`${i + 1}`).setColor(isCurrent ? '#ffe594' : '#8f7d76');
+        this.pipLabels[i].setText(sanitizePixelText(`${i + 1}`)).setTint(cssColorToHex(isCurrent ? '#ffe594' : '#8f7d76'));
       }
     }
   }
@@ -1519,7 +1611,7 @@ export class GrillScene extends Phaser.Scene {
   }
 
   private refreshHud(): void {
-    this.coinTxt.setText(`${store.state.coins}g`);
-    this.bagTxt.setText(`${totalBagFishCount(store.state)}`);
+    this.coinTxt.setText(sanitizePixelText(`${store.state.coins}g`));
+    this.bagTxt.setText(sanitizePixelText(`${totalBagFishCount(store.state)}`));
   }
 }

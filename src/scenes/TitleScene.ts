@@ -4,7 +4,7 @@ import { sound } from '../audio/SoundEngine.ts';
 import { playSceneEnterTransition, transitionToScene } from '../fx/PixelTransition.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
 import { store } from '../systems/store.ts';
-import { makeWoodButton, pixelTextStyle } from '../ui/PixelUi.ts';
+import { makePixelText, makeWoodButton } from '../ui/PixelUi.ts';
 
 interface DriftLeaf {
   img: Phaser.GameObjects.Image;
@@ -62,15 +62,27 @@ export class TitleScene extends Phaser.Scene {
 
     // Stacked pixel game logo floating gently on the open sunset sky side
     const titleGroup = this.add.container(334, 42).setDepth(20);
-    const shadowTxt = this.add
-      .text(2, -5, 'KITTY GARDEN', pixelTextStyle(22, '#281322', 6))
-      .setOrigin(0.5);
-    const mainTxt = this.add
-      .text(0, -8, 'KITTY GARDEN', pixelTextStyle(22, '#ffe999', 5))
-      .setOrigin(0.5);
-    const subTxt = this.add
-      .text(0, 14, `~ ${t(lang, 'titleSub')} ~`, pixelTextStyle(9, '#fff0d8', 3))
-      .setOrigin(0.5);
+    const shadowTxt = makePixelText(this, 2, -6, 'KITTY GARDEN', {
+      font: 'pixel_lg_outline',
+      size: 32,
+      color: '#281322',
+      originX: 0.5,
+      originY: 0.5,
+    });
+    const mainTxt = makePixelText(this, 0, -8, 'KITTY GARDEN', {
+      font: 'pixel_lg_outline',
+      size: 32,
+      color: '#ffe999',
+      originX: 0.5,
+      originY: 0.5,
+    });
+    const subTxt = makePixelText(this, 0, 16, `~ ${t(lang, 'titleSub')} ~`, {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#fff0d8',
+      originX: 0.5,
+      originY: 0.5,
+    });
     titleGroup.add([shadowTxt, mainTxt, subTxt]);
 
     this.tweens.add({
@@ -132,14 +144,22 @@ export class TitleScene extends Phaser.Scene {
     });
 
     // Subtle version & hint footer bar
-    this.add
-      .text(8, 258, 'v0.1.0 • PIXEL COZY EDITION', pixelTextStyle(6, '#f5dec2', 2))
-      .setDepth(25)
-      .setAlpha(0.85);
-    this.add
-      .text(472, 258, 'ENTER / CLICK TO PLAY', pixelTextStyle(6, '#ffe599', 2))
-      .setOrigin(1, 0)
-      .setDepth(25);
+    makePixelText(this, 8, 260, 'v0.10.0 • PIXEL COZY EDITION', {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#f5dec2',
+      originX: 0,
+      originY: 0.5,
+      depth: 25,
+    }).setAlpha(0.88);
+    makePixelText(this, 472, 260, 'ENTER / CLICK TO PLAY', {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#ffe599',
+      originX: 1,
+      originY: 0.5,
+      depth: 25,
+    });
 
     this.input.keyboard?.once('keydown-ENTER', () => {
       sound.unlock();

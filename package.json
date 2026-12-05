@@ -1,6 +1,6 @@
 {
   "name": "kitty-garden",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "Kitty Garden: Whiskers & Waves — Cozy 2D pixel-art cat raising, sunset fishing, and lane-defense RPG",
   "type": "module",
@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "assets:generate": "py tools/generate_sprites.py",
+    "assets:generate": "py tools/generate_sprites.py; py tools/generate_font.py",
     "verify:visual": "py tools/verify_visual.py",
     "package:itch": "py tools/package_itch.py",
     "record:showcase": "py tools/record_showcase.py"

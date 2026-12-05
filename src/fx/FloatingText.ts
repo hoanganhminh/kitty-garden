@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { makePixelText, sanitizePixelText } from '../ui/PixelUi.ts';
 
 export function spawnFloatingText(
   scene: Phaser.Scene,
@@ -10,18 +11,36 @@ export function spawnFloatingText(
   risePx = 22,
   durationMs = 760,
 ): void {
-  const txt = scene.add
-    .text(Math.round(x), Math.round(y), label, {
-      fontFamily: '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif',
-      fontSize: `${Math.max(8, fontSize)}px`,
-      fontStyle: 'bold',
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const clean = sanitizePixelText(label);
+
+  let txt: Phaser.GameObjects.BitmapText | Phaser.GameObjects.Text;
+  if (scene.cache.bitmapFont.exists('pixel_sm_outline')) {
+    const useLarge = fontSize >= 11 && scene.cache.bitmapFont.exists('pixel_lg_outline');
+    txt = makePixelText(scene, rx, ry, clean, {
+      font: useLarge ? 'pixel_lg_outline' : 'pixel_sm_outline',
+      size: useLarge ? 16 : 13,
       color,
-      stroke: '#1c1420',
-      strokeThickness: 2,
-      resolution: 2,
-    })
-    .setOrigin(0.5)
-    .setDepth(500);
+      originX: 0.5,
+      originY: 0.5,
+      align: 'center',
+      depth: 500,
+    });
+  } else {
+    txt = scene.add
+      .text(rx, ry, clean, {
+        fontFamily: '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif',
+        fontSize: `${Math.max(8, fontSize)}px`,
+        fontStyle: 'bold',
+        color,
+        stroke: '#1c1420',
+        strokeThickness: 2,
+        resolution: 2,
+      })
+      .setOrigin(0.5)
+      .setDepth(500);
+  }
 
   scene.tweens.add({
     targets: txt,

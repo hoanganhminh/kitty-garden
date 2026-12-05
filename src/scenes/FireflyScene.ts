@@ -24,9 +24,12 @@ import { store } from '../systems/store.ts';
 import {
   bindAchievementToast,
   createCatRig,
+  cssColorToHex,
   drawWoodPanel,
+  makeNineSlicePanel,
+  makePixelText,
   makeWoodButton,
-  pixelTextStyle,
+  sanitizePixelText,
   type CatAvatarRig,
 } from '../ui/PixelUi.ts';
 
@@ -110,10 +113,10 @@ export class FireflyScene extends Phaser.Scene {
   private fgGrassGfx!: Phaser.GameObjects.Graphics;
   private timeBarGfx!: Phaser.GameObjects.Graphics;
 
-  private scoreTxt!: Phaser.GameObjects.Text;
-  private comboTxt!: Phaser.GameObjects.Text;
-  private timeTxt!: Phaser.GameObjects.Text;
-  private bestTxt!: Phaser.GameObjects.Text;
+  private scoreTxt!: Phaser.GameObjects.BitmapText;
+  private comboTxt!: Phaser.GameObjects.BitmapText;
+  private timeTxt!: Phaser.GameObjects.BitmapText;
+  private bestTxt!: Phaser.GameObjects.BitmapText;
 
   private stars: TwinkleStar[] = [];
   private bgMotes: BgMote[] = [];
@@ -426,40 +429,56 @@ export class FireflyScene extends Phaser.Scene {
       this.add.image(84, 15, 'icons', 6).setScale(0.68).setDepth(95).setScrollFactor(0);
     }
     const scoreLbl = lang === 'vi' ? 'ĐIỂM' : 'SCORE';
-    this.scoreTxt = this.add
-      .text(92, 15, `${scoreLbl} 0`, pixelTextStyle(7, '#fff4dc', 2))
-      .setOrigin(0, 0.5)
-      .setDepth(95)
-      .setScrollFactor(0);
+    this.scoreTxt = makePixelText(this, 93, 15, `${scoreLbl} 0`, {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#fff4dc',
+      originX: 0,
+      originY: 0.5,
+      depth: 95,
+    }).setScrollFactor(0);
 
-    this.comboTxt = this.add
-      .text(186, 15, 'COMBO x0', pixelTextStyle(7, '#cfc4d8', 2))
-      .setOrigin(0.5, 0.5)
-      .setDepth(95)
-      .setScrollFactor(0);
+    this.comboTxt = makePixelText(this, 186, 15, 'COMBO x0', {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#cfc4d8',
+      originX: 0.5,
+      originY: 0.5,
+      depth: 95,
+    }).setScrollFactor(0);
 
     this.timeBarGfx = this.add.graphics().setDepth(94).setScrollFactor(0);
-    this.timeTxt = this.add
-      .text(TIME_BAR_X + TIME_BAR_W + 5, 15, '30s', pixelTextStyle(7, '#ffd54a', 2))
-      .setOrigin(0, 0.5)
-      .setDepth(95)
-      .setScrollFactor(0);
+    this.timeTxt = makePixelText(this, TIME_BAR_X + TIME_BAR_W + 5, 15, '30s', {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#ffd54a',
+      originX: 0,
+      originY: 0.5,
+      depth: 95,
+    }).setScrollFactor(0);
 
     const bestLbl = lang === 'vi' ? 'KỶ LỤC' : 'BEST';
-    this.bestTxt = this.add
-      .text(466, 15, `${bestLbl} ${this.prevBest}`, pixelTextStyle(7, '#9ce8f0', 2))
-      .setOrigin(1, 0.5)
-      .setDepth(95)
-      .setScrollFactor(0);
+    this.bestTxt = makePixelText(this, 466, 15, `${bestLbl} ${this.prevBest}`, {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#9ce8f0',
+      originX: 1,
+      originY: 0.5,
+      depth: 95,
+    }).setScrollFactor(0);
 
     const hint =
       lang === 'vi'
         ? 'Chạm / Click hoặc [SPACE] bắt đom đóm • Né quả thông gai (-2s)!'
         : 'Click / Tap or [SPACE] to catch fireflies • Avoid spiky burrs (-2s)!';
-    this.add
-      .text(GAME_W / 2, 260, hint, pixelTextStyle(6, '#fff2d2', 2))
-      .setOrigin(0.5)
-      .setDepth(60)
+    makePixelText(this, GAME_W / 2, 260, hint, {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#fff2d2',
+      originX: 0.5,
+      originY: 0.5,
+      depth: 60,
+    })
       .setScrollFactor(0)
       .setAlpha(0.92);
   }
@@ -1044,30 +1063,30 @@ export class FireflyScene extends Phaser.Scene {
     const lang = store.state.settings.lang;
     const scoreLbl = lang === 'vi' ? 'ĐIỂM' : 'SCORE';
     const bestLbl = lang === 'vi' ? 'KỶ LỤC' : 'BEST';
-    this.scoreTxt.setText(`${scoreLbl} ${this.sim.score}`);
+    this.scoreTxt.setText(sanitizePixelText(`${scoreLbl} ${this.sim.score}`));
 
     if (this.sim.combo >= 12) {
-      this.comboTxt.setColor('#ff9ad5');
+      this.comboTxt.setTint(cssColorToHex('#ff9ad5'));
     } else if (this.sim.combo >= 8) {
-      this.comboTxt.setColor('#7efaff');
+      this.comboTxt.setTint(cssColorToHex('#7efaff'));
     } else if (this.sim.combo >= 4) {
-      this.comboTxt.setColor('#ffe45e');
+      this.comboTxt.setTint(cssColorToHex('#ffe45e'));
     } else if (this.sim.combo > 0) {
-      this.comboTxt.setColor('#fff4dc');
+      this.comboTxt.setTint(cssColorToHex('#fff4dc'));
     } else {
-      this.comboTxt.setColor('#a99cb5');
+      this.comboTxt.setTint(cssColorToHex('#a99cb5'));
     }
-    this.comboTxt.setText(`COMBO x${this.sim.combo}`);
+    this.comboTxt.setText(sanitizePixelText(`COMBO x${this.sim.combo}`));
 
     const displayBest = Math.max(this.prevBest, this.sim.score);
-    this.bestTxt.setText(`${bestLbl} ${displayBest}`);
-    this.bestTxt.setColor(this.sim.score > this.prevBest ? '#ffe45e' : '#9ce8f0');
+    this.bestTxt.setText(sanitizePixelText(`${bestLbl} ${displayBest}`));
+    this.bestTxt.setTint(cssColorToHex(this.sim.score > this.prevBest ? '#ffe45e' : '#9ce8f0'));
 
     const ratio = Phaser.Math.Clamp(this.sim.timeLeft / Math.max(1, this.sim.duration), 0, 1);
     const lowTime = this.sim.timeLeft <= 6;
     const secLabel = this.sim.timeLeft < 10 ? `${this.sim.timeLeft.toFixed(1)}s` : `${Math.ceil(this.sim.timeLeft)}s`;
-    this.timeTxt.setText(secLabel);
-    this.timeTxt.setColor(lowTime ? '#ff7c6e' : '#ffd54a');
+    this.timeTxt.setText(sanitizePixelText(secLabel));
+    this.timeTxt.setTint(cssColorToHex(lowTime ? '#ff7c6e' : '#ffd54a'));
 
     const g = this.timeBarGfx;
     g.clear();
@@ -1127,8 +1146,8 @@ export class FireflyScene extends Phaser.Scene {
     overlay.add(scrim);
 
     const card = this.add.container(GAME_W / 2, 140);
+    const cardFrame = makeNineSlicePanel(this, -138, -80, 276, 160, 2);
     const panel = this.add.graphics();
-    drawWoodPanel(panel, -138, -80, 276, 160, 0x2c1d2e, 0xd49b4b, 0.98);
 
     // Decorative left Rank medallion frame
     drawWoodPanel(panel, -120, -37, 74, 78, 0x1c1324, rankInfo.num, 0.98);
@@ -1138,29 +1157,53 @@ export class FireflyScene extends Phaser.Scene {
     // Subtle header divider line
     panel.fillStyle(0x8f5d38, 0.8);
     panel.fillRect(-122, -43, 244, 1);
-    card.add(panel);
+    card.add([cardFrame, panel]);
 
     const title = lang === 'vi' ? 'KẾT THÚC BẮT ĐOM ĐÓM!' : 'TWILIGHT CATCH COMPLETE!';
     card.add(
-      this.add.text(0, summary.isNewBest ? -65 : -59, title, pixelTextStyle(10, '#ffe47a', 2)).setOrigin(0.5),
+      makePixelText(this, 0, summary.isNewBest ? -65 : -59, title, {
+        font: 'pixel_lg_outline',
+        size: 16,
+        color: '#ffe47a',
+        originX: 0.5,
+        originY: 0.5,
+      }),
     );
 
     if (summary.isNewBest) {
-      const badge = this.add
-        .text(0, -52, lang === 'vi' ? '★ KỶ LỤC MỚI! ★' : '★ NEW BEST! ★', pixelTextStyle(7, '#7efaff', 2))
-        .setOrigin(0.5);
+      const badge = makePixelText(
+        this,
+        0,
+        -50,
+        lang === 'vi' ? '★ KỶ LỤC MỚI! ★' : '★ NEW BEST! ★',
+        {
+          font: 'pixel_sm_outline',
+          size: 13,
+          color: '#7efaff',
+          originX: 0.5,
+          originY: 0.5,
+        },
+      );
       card.add(badge);
     }
 
     card.add(
-      this.add
-        .text(-83, -21, lang === 'vi' ? 'HẠNG' : 'RANK', pixelTextStyle(7, '#d8cbe0', 1))
-        .setOrigin(0.5),
+      makePixelText(this, -83, -21, lang === 'vi' ? 'HẠNG' : 'RANK', {
+        font: 'pixel_sm_outline',
+        size: 13,
+        color: '#d8cbe0',
+        originX: 0.5,
+        originY: 0.5,
+      }),
     );
     card.add(
-      this.add
-        .text(-83, 9, summary.rank, pixelTextStyle(30, rankInfo.hex, 3))
-        .setOrigin(0.5),
+      makePixelText(this, -83, 9, summary.rank, {
+        font: 'pixel_lg_outline',
+        size: 32,
+        color: rankInfo.hex,
+        originX: 0.5,
+        originY: 0.5,
+      }),
     );
 
     const rows: readonly [string, string, string][] = [
@@ -1179,10 +1222,22 @@ export class FireflyScene extends Phaser.Scene {
       const [label, value, color] = rows[i];
       const ry = -28 + i * 16;
       card.add(
-        this.add.text(-32, ry, label, pixelTextStyle(7, '#d0c2d8', 1)).setOrigin(0, 0.5),
+        makePixelText(this, -32, ry, label, {
+          font: 'pixel_sm_outline',
+          size: 13,
+          color: '#d0c2d8',
+          originX: 0,
+          originY: 0.5,
+        }),
       );
       card.add(
-        this.add.text(120, ry, value, pixelTextStyle(8, color, 2)).setOrigin(1, 0.5),
+        makePixelText(this, 122, ry, value, {
+          font: 'pixel_sm_outline',
+          size: 13,
+          color,
+          originX: 1,
+          originY: 0.5,
+        }),
       );
     }
 

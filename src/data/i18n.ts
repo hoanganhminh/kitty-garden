@@ -84,11 +84,15 @@ const EN = {
   energyMax: 'ENERGY MAX!',
   mochiBack: 'MOCHI IS BACK!',
   weather: 'WEATHER',
-  // Weather modes
+  // Weather & Sky mood modes
   weatherClear: 'CLEAR',
   weatherBreeze: 'BREEZE',
   weatherPetals: 'PETALS',
   weatherDrizzle: 'DRIZZLE',
+  moodDay: 'DAY',
+  moodSunset: 'SUNSET',
+  moodNight: 'NIGHT',
+  moodAuto: 'AUTO',
   // Story chapter headers
   prologueHeader: 'PROLOGUE: THE GREAT SARDINE CROWN',
   storyTitle: 'THE SARDINE TALE',
@@ -157,7 +161,7 @@ const VI: Record<I18nKey, string> = {
   wardrobe: 'ĐỒ MÈO',
   cats: 'ĐỘI MÈO',
   dex: 'SỔ CÁ',
-  trophies: 'THÀNH TỰU',
+  trophies: 'THƯỞNG',
   settings: 'CÀI ĐẶT',
   petHint: 'WASD/Click di chuyển Mochi • Bấm vào mèo để nựng & cho ăn!',
   castHint: 'GIỮ [SPACE] hoặc CLICK để quăng cần • Kéo trong vùng xanh!',
@@ -225,21 +229,25 @@ const VI: Record<I18nKey, string> = {
   firstClear: 'LẦN ĐẦU QUA MÀN!',
   nextStage: 'MÀN SAU',
   retry: 'THỬ LẠI',
-  castleSign: 'ĐƯỜNG THÀNH ▶',
+  castleSign: 'THÀNH CỔ ▶',
   energyMax: 'MAX NĂNG LƯỢNG!',
   mochiBack: 'MOCHI TÁI XUẤT!',
   weather: 'THỜI TIẾT',
-  // Weather modes
+  // Weather & Sky mood modes
   weatherClear: 'TRỜI TRONG',
   weatherBreeze: 'GIÓ MÁT',
   weatherPetals: 'HOA ĐÀO',
   weatherDrizzle: 'MƯA PHÙN',
+  moodDay: 'SÁNG',
+  moodSunset: 'CHIỀU',
+  moodNight: 'ĐÊM',
+  moodAuto: 'TỰ ĐỘNG',
   // Story chapter headers
   prologueHeader: 'MỞ ĐẦU: VƯƠNG MIỆN CÁ MÒI',
   storyTitle: 'CHUYỆN VƯỜN MÈO',
   pressContinue: 'BẤM SPACE / CHẠM',
   // Garden decor, firefly mini-game & grass secrets
-  decor: 'TRANG TRÍ',
+  decor: 'VƯỜN',
   place: 'ĐẶT',
   placed: 'ĐÃ ĐẶT',
   hide: 'CẤT',
@@ -276,7 +284,7 @@ const VI: Record<I18nKey, string> = {
   campaignCleared: 'ĐÒI LẠI VƯƠNG MIỆN!',
   chapterLabel: 'CHƯƠNG',
   // Grandpa's Fish Grill & Bento buffs
-  grillBtn: 'NƯỚNG CÁ',
+  grillBtn: 'NƯỚNG',
   grillTitle: 'BẾP NƯỚNG ÔNG BÁNH QUY',
   grillHint: 'Lật cá đúng vùng vàng để ra hộp bento HOÀN HẢO!',
   flipBtn: 'LẬT CÁ!',

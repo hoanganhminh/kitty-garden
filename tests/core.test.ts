@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENTS } from '../src/data/achievements.ts';
 import { BENTO_CATALOG } from '../src/data/bento.ts';
@@ -27,6 +30,7 @@ import {
   workerUpgradeCost,
 } from '../src/systems/combatMath.ts';
 import {
+  DAILY_QUEST_POOL,
   claimQuestReward,
   countClaimableQuests,
   createDailyQuestBoard,
@@ -1265,5 +1269,139 @@ describe('Garden Camera Zoom & Prop Interaction Cooldowns', () => {
     expect(canTriggerInteract(Number.NaN, 12, 2)).toBe(false);
     expect(canTriggerInteract(10, Number.NaN, 2)).toBe(false);
     expect(canTriggerInteract(10, 12, Number.POSITIVE_INFINITY)).toBe(false);
+  });
+});
+
+describe('BMFont Glyph Coverage & Vietnamese Typography Integrity', () => {
+  const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const fontsDir = join(rootDir, 'public', 'assets', 'fonts');
+  const fontFiles = ['pixel_sm_outline.xml', 'pixel_sm_plain.xml', 'pixel_lg_outline.xml'] as const;
+
+  function parseBmFontIds(fileName: string): { declaredCount: number; ids: Set<number> } {
+    const xml = readFileSync(join(fontsDir, fileName), 'utf8');
+    const countMatch = xml.match(/<chars\s+count="(\d+)"/);
+    expect(countMatch, `${fileName} <chars count="...">`).not.toBeNull();
+    const declaredCount = Number(countMatch![1]);
+    const ids = new Set<number>();
+    for (const m of xml.matchAll(/<char\s+id="(\d+)"/g)) {
+      ids.add(Number(m[1]));
+    }
+    return { declaredCount, ids };
+  }
+
+  function collectStrings(value: unknown, out: string[]): void {
+    if (typeof value === 'string') {
+      out.push(value);
+      return;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) collectStrings(item, out);
+      return;
+    }
+    if (value && typeof value === 'object') {
+      for (const v of Object.values(value)) collectStrings(v, out);
+    }
+  }
+
+  it('parses all 3 BMFont XMLs with matching 254-glyph sets covering ASCII, 134 Vietnamese letters & BMP symbols', () => {
+    const parsed = fontFiles.map((f) => ({ name: f, ...parseBmFontIds(f) }));
+    for (const font of parsed) {
+      expect(font.declaredCount, `${font.name} declared count`).toBe(254);
+      expect(font.ids.size, `${font.name} unique char count`).toBe(font.declaredCount);
+    }
+
+    const baseIds = parsed[0].ids;
+    const baseSorted = Array.from(baseIds).sort((a, b) => a - b);
+    for (const font of parsed.slice(1)) {
+      expect(Array.from(font.ids).sort((a, b) => a - b), `${font.name} matches outline glyph set`).toEqual(
+        baseSorted,
+      );
+    }
+
+    // Printable ASCII 32..126
+    for (let cp = 32; cp <= 126; cp++) {
+      expect(baseIds.has(cp), `ASCII ${cp} (${String.fromCharCode(cp)})`).toBe(true);
+    }
+
+    // All 134 canonical precomposed Vietnamese accented letters (67 upper + 67 lower)
+    const vietUpper =
+      'ÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬ' +
+      'ÈÉẺẼẸÊỀẾỂỄỆ' +
+      'ÌÍỈĨỊ' +
+      'ÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢ' +
+      'ÙÚỦŨỤƯỪỨỬỮỰ' +
+      'ỲÝỶỸỴ' +
+      'Đ';
+    const vietLower = vietUpper.toLowerCase();
+    const allViet = Array.from(vietUpper + vietLower);
+    expect(new Set(allViet).size).toBe(134);
+    for (const ch of allViet) {
+      const cp = ch.codePointAt(0)!;
+      expect(baseIds.has(cp), `Vietnamese glyph U+${cp.toString(16).toUpperCase()} (${ch})`).toBe(true);
+    }
+
+    // Key BMP UI & typography symbols
+    const symbols = Array.from('★♥▶◀∞•×→⚡✓✨⚙–—');
+    for (const sym of symbols) {
+      const cp = sym.codePointAt(0)!;
+      expect(baseIds.has(cp), `Symbol U+${cp.toString(16).toUpperCase()} (${sym})`).toBe(true);
+    }
+  });
+
+  it('covers every BMP character used across EN/VI i18n and all game data catalogs with 0 missing glyphs', () => {
+    const { ids } = parseBmFontIds('pixel_sm_outline.xml');
+
+    // Extract every key from EN table in src/data/i18n.ts and exercise runtime t('en', k) & t('vi', k)
+    const i18nSrc = readFileSync(join(rootDir, 'src', 'data', 'i18n.ts'), 'utf8');
+    const enBlock = i18nSrc.match(/const EN = \{([\s\S]*?)\} as const;/);
+    expect(enBlock, 'EN table in src/data/i18n.ts').not.toBeNull();
+    const i18nKeys = Array.from(enBlock![1].matchAll(/^\s*([A-Za-z0-9_]+)\s*:/gm), (m) => m[1] as I18nKey);
+    expect(i18nKeys.length).toBeGreaterThan(80);
+
+    const corpus: string[] = [];
+    for (const key of i18nKeys) {
+      corpus.push(t('en', key), t('vi', key));
+    }
+
+    // Walk all gameplay data modules (EN & VI text, flavor, bios, story beats, quests, achievements, decor, stages, weather)
+    collectStrings(
+      [
+        FISHING_SPOTS,
+        FISH_CATALOG,
+        RODS,
+        BAITS,
+        HATS,
+        WEAPONS,
+        TRAILS,
+        PROLOGUE_BEATS,
+        BOSS_BANTER_CH1,
+        VICTORY_STORY_CH1,
+        ENDING_FEAST_BEATS,
+        CAT_BREEDS,
+        BENTO_CATALOG,
+        DECOR_CATALOG,
+        ACHIEVEMENTS,
+        CHAPTERS,
+        ENEMIES,
+        STAGES,
+        DAILY_QUEST_POOL,
+        WEATHER_ORDER.flatMap((w) => [getWeatherLabel(w, 'en'), getWeatherLabel(w, 'vi')]),
+      ],
+      corpus,
+    );
+
+    const missing = new Map<number, string>();
+    for (const str of corpus) {
+      for (const ch of str.normalize('NFC')) {
+        const cp = ch.codePointAt(0)!;
+        if (cp === 10 || cp === 13 || cp === 9) continue; // ignore \n \r \t
+        if (cp > 0xffff) continue; // skip non-BMP surrogate emojis if any
+        if (!ids.has(cp) && !missing.has(cp)) {
+          missing.set(cp, `${ch} (U+${cp.toString(16).toUpperCase().padStart(4, '0')})`);
+        }
+      }
+    }
+
+    expect(Array.from(missing.values()), 'missing BMP glyphs in pixel_sm_outline.xml').toEqual([]);
   });
 });

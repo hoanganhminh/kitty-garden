@@ -13,7 +13,14 @@ import { getCatCombatStats, totalBagFishCount, xpNeededForLevel, type SkyMood } 
 import { serializeState } from '../systems/saveSystem.ts';
 import { store } from '../systems/store.ts';
 import { getWeatherLabel, nextWeather } from '../systems/weather.ts';
-import { createCatRig, drawWoodPanel, makeWoodButton, pixelTextStyle } from './PixelUi.ts';
+import {
+  createCatRig,
+  drawWoodPanel,
+  fitPixelText,
+  makeNineSlicePanel,
+  makePixelText,
+  makeWoodButton,
+} from './PixelUi.ts';
 
 export type ModalKind = 'wardrobe' | 'cats' | 'decor' | 'fishdex' | 'achievements' | 'settings';
 
@@ -98,13 +105,25 @@ export class ModalController {
     const panelBlocker = s.add.rectangle(240, py + ph / 2, pw, ph, 0x000000, 0).setInteractive();
     root.add(panelBlocker);
 
+    const shadowG = s.add.graphics();
+    shadowG.fillStyle(0x0c0712, 0.52);
+    shadowG.fillRect(px + 3, py + 3, pw, ph);
+    root.add(shadowG);
+
+    if (s.textures.exists('ui_frames') && s.game.renderer.type === Phaser.WEBGL) {
+      root.add(makeNineSlicePanel(s, px, py, pw, ph, 0));
+    } else {
+      const fallbackBg = s.add.graphics();
+      drawWoodPanel(fallbackBg, px, py, pw, ph, 0x2f2027, 0x9b663d, 0.98);
+      root.add(fallbackBg);
+    }
+
     const g = s.add.graphics();
-    drawWoodPanel(g, px, py, pw, ph, 0x2f2027, 0x9b663d, 0.98);
-    // Header ribbon
-    g.fillStyle(0x472d2d, 1);
-    g.fillRect(px + 4, py + 4, pw - 8, 22);
+    // Recessed dark-walnut header ribbon inset neatly inside 8px 9-slice border
+    g.fillStyle(0x472d2d, 0.94);
+    g.fillRect(px + 5, py + 5, pw - 10, 21);
     g.fillStyle(0x1c1420, 1);
-    g.fillRect(px + 4, py + 26, pw - 8, 1);
+    g.fillRect(px + 5, py + 26, pw - 10, 1);
     root.add(g);
 
     // Top modal tabs (6 crisp tabs fitting comfortably left of coin badge!)
@@ -137,9 +156,15 @@ export class ModalController {
     });
 
     // Coin badge + close X
-    const coinTxt = s.add
-      .text(px + pw - 26, py + 15, `${store.state.coins}g`, pixelTextStyle(7, '#ffd54a', 2))
-      .setOrigin(1, 0.5);
+    const coinTxt = fitPixelText(
+      makePixelText(s, px + pw - 26, py + 15, `${store.state.coins}g`, {
+        color: '#ffd54a',
+        originX: 1,
+        originY: 0.5,
+      }),
+      46,
+      9,
+    );
     root.add(coinTxt);
 
     root.add(
@@ -170,11 +195,16 @@ export class ModalController {
     const placedCount = store.state.placedDecor.length;
 
     root.add(
-      s.add.text(
-        x + 2,
-        y + 2,
-        `${t(lang, 'decor')}: ${store.state.ownedDecor.length}/${DECOR_CATALOG.length}  •  ${t(lang, 'placed')}: ${placedCount}  •  ${t(lang, 'decorHint')}`,
-        pixelTextStyle(6, '#f5dec2', 1.5),
+      fitPixelText(
+        makePixelText(
+          s,
+          x + 2,
+          y + 6,
+          `${t(lang, 'decor')}: ${store.state.ownedDecor.length}/${DECOR_CATALOG.length}  •  ${t(lang, 'placed')}: ${placedCount}  •  ${t(lang, 'decorHint')}`,
+          { color: '#ffe28a', originX: 0, originY: 0.5 },
+        ),
+        400,
+        9,
       ),
     );
 
@@ -206,14 +236,27 @@ export class ModalController {
       root.add(spr);
 
       root.add(
-        s.add.text(cx + 38, cy + 5, lang === 'vi' ? d.nameVi : d.name, pixelTextStyle(7, isPlaced ? '#ffe794' : '#fff2d8', 1.5)),
+        fitPixelText(
+          makePixelText(s, cx + 38, cy + 10, lang === 'vi' ? d.nameVi : d.name, {
+            color: isPlaced ? '#ffe794' : '#fff2d8',
+            originX: 0,
+            originY: 0.5,
+          }),
+          104,
+          9,
+        ),
       );
       root.add(
-        s.add.text(
-          cx + 38,
-          cy + 16,
-          `+${d.moodBonus} ♥ • ${d.interaction.toUpperCase()}${d.hasGlow ? ' ✨' : ''}`,
-          pixelTextStyle(5, '#c4e3b8', 1.5),
+        fitPixelText(
+          makePixelText(
+            s,
+            cx + 38,
+            cy + 24,
+            `+${d.moodBonus} ♥ • ${d.interaction.toUpperCase()}${d.hasGlow ? ' ✨' : ''}`,
+            { color: '#c4e3b8', originX: 0, originY: 0.5 },
+          ),
+          104,
+          9,
         ),
       );
 
@@ -263,11 +306,35 @@ export class ModalController {
     box.fillRect(x + 8, y + 84, 98, 22);
     root.add(box);
 
-    root.add(
-      s.add
-        .text(x + 57, y + 14, `${lang === 'vi' ? breed.nameVi : breed.name} Lv.${cat.level}`, pixelTextStyle(8, '#ffe794', 2))
-        .setOrigin(0.5),
-    );
+    const heroLabel = `${lang === 'vi' ? breed.nameVi : breed.name} Lv.${cat.level}`;
+    const heroLg = makePixelText(s, x + 57, y + 14, heroLabel, {
+      font: 'pixel_lg_outline',
+      color: '#ffe28a',
+      originX: 0.5,
+      originY: 0.5,
+      align: 'center',
+    });
+    if (heroLg.getTextBounds(false).local.width > 104) {
+      heroLg.setLetterSpacing(-1);
+      if (heroLg.getTextBounds(false).local.width > 104) {
+        heroLg.destroy();
+        root.add(
+          fitPixelText(
+            makePixelText(s, x + 57, y + 14, heroLabel, {
+              color: '#ffe28a',
+              originX: 0.5,
+              originY: 0.5,
+              align: 'center',
+            }),
+            104,
+          ),
+        );
+      } else {
+        root.add(heroLg);
+      }
+    } else {
+      root.add(heroLg);
+    }
 
     const rig = createCatRig(s, x + 57, y + 96, cat, 2.2);
     rig.setFrame(0);
@@ -289,14 +356,26 @@ export class ModalController {
     root.once('destroy', () => timer.remove());
 
     root.add(
-      s.add
-        .text(x + 57, y + 118, `HP ${stats.maxHp}  ATK ${stats.atk}`, pixelTextStyle(7, '#fff2d6', 2))
-        .setOrigin(0.5),
+      fitPixelText(
+        makePixelText(s, x + 57, y + 118, `HP ${stats.maxHp}  ATK ${stats.atk}`, {
+          color: '#fff2d6',
+          originX: 0.5,
+          originY: 0.5,
+        }),
+        102,
+        9,
+      ),
     );
     root.add(
-      s.add
-        .text(x + 57, y + 129, `CRIT ${Math.round(stats.critChance * 100)}%  ♥ ${cat.bond}`, pixelTextStyle(6, '#ffbfd0', 2))
-        .setOrigin(0.5),
+      fitPixelText(
+        makePixelText(s, x + 57, y + 131, `CRIT ${Math.round(stats.critChance * 100)}%  ♥ ${cat.bond}`, {
+          color: '#ffbfd0',
+          originX: 0.5,
+          originY: 0.5,
+        }),
+        102,
+        9,
+      ),
     );
 
     // Owned cat switcher arrows
@@ -310,12 +389,24 @@ export class ModalController {
       };
       root.add(makeWoodButton(s, { x: x + 22, y: y + 154, w: 28, h: 18, label: '◀', fontSize: 8, onClick: () => cycle(-1) }));
       root.add(
-        s.add.text(x + 57, y + 154, `${idx + 1}/${store.state.ownedCats.length}`, pixelTextStyle(7, '#f5e4c3', 2)).setOrigin(0.5),
+        makePixelText(s, x + 57, y + 154, `${idx + 1}/${store.state.ownedCats.length}`, {
+          color: '#f5e4c3',
+          originX: 0.5,
+          originY: 0.5,
+        }),
       );
       root.add(makeWoodButton(s, { x: x + 92, y: y + 154, w: 28, h: 18, label: '▶', fontSize: 8, onClick: () => cycle(1) }));
     } else {
       root.add(
-        s.add.text(x + 57, y + 154, t(lang, 'recruitMore'), pixelTextStyle(5, '#d5c9b0', 2)).setOrigin(0.5),
+        fitPixelText(
+          makePixelText(s, x + 57, y + 154, t(lang, 'recruitMore'), {
+            color: '#d5c9b0',
+            originX: 0.5,
+            originY: 0.5,
+          }),
+          102,
+          9,
+        ),
       );
     }
 
@@ -402,7 +493,13 @@ export class ModalController {
           },
         }),
       );
-      root.add(s.add.text(rx + 254, y + 10, `${this.wardrobePage + 1}/${totalPages}`, pixelTextStyle(5, '#ffe794', 1.5)).setOrigin(0.5));
+      root.add(
+        makePixelText(s, rx + 254, y + 10, `${this.wardrobePage + 1}/${totalPages}`, {
+          color: '#ffe794',
+          originX: 0.5,
+          originY: 0.5,
+        }),
+      );
       root.add(
         makeWoodButton(s, {
           x: rx + 271,
@@ -447,8 +544,28 @@ export class ModalController {
         root.add(icon);
       }
 
-      root.add(s.add.text(cx + 28, cy + 6, it.name, pixelTextStyle(6, '#fff5dc', 2)));
-      root.add(s.add.text(cx + 28, cy + 16, it.sub, pixelTextStyle(5, '#c7e3b1', 2)));
+      root.add(
+        fitPixelText(
+          makePixelText(s, cx + 27, cy + 8, it.name, {
+            color: '#fff5dc',
+            originX: 0,
+            originY: 0.5,
+          }),
+          70,
+          8,
+        ),
+      );
+      root.add(
+        fitPixelText(
+          makePixelText(s, cx + 27, cy + 20, it.sub, {
+            color: '#c7e3b1',
+            originX: 0,
+            originY: 0.5,
+          }),
+          70,
+          8,
+        ),
+      );
 
       const canAfford = it.owned || store.state.coins >= it.cost;
       const btnLabel = it.equipped ? '✓' : it.owned ? t(lang, 'equip') : `${it.cost}g`;
@@ -486,13 +603,18 @@ export class ModalController {
     const bagCount = totalBagFishCount(store.state);
 
     root.add(
-      s.add.text(
-        x + 2,
-        y + 2,
-        lang === 'vi'
-          ? `Đội mèo: ${store.state.ownedCats.length}/${CAT_BREEDS.length}   •   Cá trong túi: ${bagCount} (bấm CHO ĂN để tăng cấp!)`
-          : `Squad: ${store.state.ownedCats.length}/${CAT_BREEDS.length}   •   Fish in Bag: ${bagCount} (click FEED to level up!)`,
-        pixelTextStyle(6, '#f5dec2', 2),
+      fitPixelText(
+        makePixelText(
+          s,
+          x + 2,
+          y + 6,
+          lang === 'vi'
+            ? `Đội mèo: ${store.state.ownedCats.length}/${CAT_BREEDS.length} • Cá: ${bagCount} (bấm CHO ĂN để tăng cấp!)`
+            : `Squad: ${store.state.ownedCats.length}/${CAT_BREEDS.length} • Fish in Bag: ${bagCount} (FEED to level up!)`,
+          { color: '#ffe28a', originX: 0, originY: 0.5 },
+        ),
+        324,
+        9,
       ),
     );
 
@@ -516,7 +638,13 @@ export class ModalController {
           },
         }),
       );
-      root.add(s.add.text(x + 364, y + 6, `${this.catsPage + 1}/${totalPages}`, pixelTextStyle(5, '#ffe794', 1.5)).setOrigin(0.5));
+      root.add(
+        makePixelText(s, x + 364, y + 6, `${this.catsPage + 1}/${totalPages}`, {
+          color: '#ffe794',
+          originX: 0.5,
+          originY: 0.5,
+        }),
+      );
       root.add(
         makeWoodButton(s, {
           x: x + 388,
@@ -561,11 +689,16 @@ export class ModalController {
 
       const title = lang === 'vi' ? breed.nameVi : breed.name;
       root.add(
-        s.add.text(
-          cx + 38,
-          cy + 5,
-          owned ? `${title}  Lv.${inst.level}` : `${title} (${breed.roleLabel})`,
-          pixelTextStyle(7, owned ? '#ffe794' : '#b8a9bd', 2),
+        fitPixelText(
+          makePixelText(
+            s,
+            cx + 38,
+            cy + 8,
+            owned ? `${title} Lv.${inst.level}` : `${title} (${breed.roleLabel})`,
+            { color: owned ? '#ffe794' : '#b8a9bd', originX: 0, originY: 0.5 },
+          ),
+          owned ? 76 : 94,
+          8,
         ),
       );
 
@@ -573,7 +706,15 @@ export class ModalController {
         const st = getCatCombatStats(inst);
         const need = xpNeededForLevel(inst.level);
         root.add(
-          s.add.text(cx + 38, cy + 15, `HP ${st.maxHp} ATK ${st.atk} • Cost ${st.deployCost}⚡`, pixelTextStyle(5, '#e8e0cf', 2)),
+          fitPixelText(
+            makePixelText(s, cx + 38, cy + 19, `HP${st.maxHp} ATK${st.atk} • ${st.deployCost}⚡`, {
+              color: '#e8e0cf',
+              originX: 0,
+              originY: 0.5,
+            }),
+            76,
+            8,
+          ),
         );
         // Tiny XP bar
         const xg = s.add.graphics();
@@ -632,7 +773,15 @@ export class ModalController {
         );
       } else {
         root.add(
-          s.add.text(cx + 38, cy + 16, `HP ${breed.baseHp} ATK ${breed.baseAtk} • ${breed.deployCost}⚡`, pixelTextStyle(5, '#9d8fa3', 2)),
+          fitPixelText(
+            makePixelText(s, cx + 38, cy + 21, `HP ${breed.baseHp} ATK ${breed.baseAtk} • ${breed.deployCost}⚡`, {
+              color: '#9d8fa3',
+              originX: 0,
+              originY: 0.5,
+            }),
+            94,
+            8,
+          ),
         );
         const canBuy = store.state.coins >= breed.cost;
         root.add(
@@ -671,11 +820,16 @@ export class ModalController {
     }
 
     root.add(
-      s.add.text(
-        x + 2,
-        y + 5,
-        `${t(lang, 'discovered')}: ${found}/${FISH_CATALOG.length}  •  ${t(lang, 'bag')}: ${bagCount}`,
-        pixelTextStyle(6, '#f5dec2', 1.5),
+      fitPixelText(
+        makePixelText(
+          s,
+          x + 2,
+          y + 8,
+          `${t(lang, 'discovered')}: ${found}/${FISH_CATALOG.length}  •  ${t(lang, 'bag')}: ${bagCount}`,
+          { color: '#ffe28a', originX: 0, originY: 0.5 },
+        ),
+        208,
+        9,
       ),
     );
 
@@ -698,9 +852,11 @@ export class ModalController {
       }),
     );
     root.add(
-      s.add
-        .text(x + 248, y + 8, `${this.fishPage + 1}/${totalPages}`, pixelTextStyle(6, '#ffe794', 1.5))
-        .setOrigin(0.5),
+      makePixelText(s, x + 248, y + 8, `${this.fishPage + 1}/${totalPages}`, {
+        color: '#ffe794',
+        originX: 0.5,
+        originY: 0.5,
+      }),
     );
     root.add(
       makeWoodButton(s, {
@@ -742,13 +898,13 @@ export class ModalController {
 
     const cols = 3;
     const cw = 130;
-    const ch = 35;
+    const ch = 36;
     const slice = FISH_CATALOG.slice(this.fishPage * perPage, (this.fishPage + 1) * perPage);
     slice.forEach((f, idx) => {
       const col = idx % cols;
       const row = Math.floor(idx / cols);
       const cx = x + col * (cw + 7);
-      const cy = y + 22 + row * (ch + 4);
+      const cy = y + 21 + row * (ch + 3);
       const entry = store.state.fishDex[f.id];
       const inBag = store.state.fishBag[f.id] ?? 0;
 
@@ -771,22 +927,41 @@ export class ModalController {
 
       const badge = entry?.hasShiny ? '★ ' : '';
       const name = entry ? `${badge}${lang === 'vi' ? f.nameVi : f.name}` : '???';
-      root.add(s.add.text(cx + 35, cy + 4, name, pixelTextStyle(5, entry ? RARITY_COLOR[f.rarity] : '#6f7885', 1.5)));
-      const crownTag = entry?.bestCrown === 'KING' ? ' 👑' : entry?.bestCrown ? ` [${entry.bestCrown}]` : '';
       root.add(
-        s.add.text(
-          cx + 35,
-          cy + 15,
-          entry ? `x${entry.caughtCount} • ${entry.bestWeight}kg${crownTag}` : f.rarity.toUpperCase(),
-          pixelTextStyle(5, '#c4d8e0', 1.5),
+        fitPixelText(
+          makePixelText(s, cx + 35, cy + 7, name, {
+            color: entry ? RARITY_COLOR[f.rarity] : '#6f7885',
+            originX: 0,
+            originY: 0.5,
+          }),
+          91,
+          8,
+        ),
+      );
+      const crownTag = entry?.bestCrown === 'KING' ? ' ★KING' : entry?.bestCrown ? ` [${entry.bestCrown}]` : '';
+      root.add(
+        fitPixelText(
+          makePixelText(
+            s,
+            cx + 35,
+            cy + 18,
+            entry ? `x${entry.caughtCount} • ${entry.bestWeight}kg${crownTag}` : f.rarity.toUpperCase(),
+            { color: '#c4d8e0', originX: 0, originY: 0.5 },
+          ),
+          91,
+          8,
         ),
       );
       root.add(
-        s.add.text(
-          cx + 35,
-          cy + 24,
-          entry ? `${f.sellValue}g/+${f.xpValue}XP${inBag > 0 ? ` [${inBag}]` : ''}` : t(lang, 'catchToUnlock'),
-          pixelTextStyle(5, inBag > 0 ? '#ffe57f' : '#8aa5b0', 1.5),
+        fitPixelText(
+          makePixelText(
+            s,
+            cx + 35,
+            cy + 29,
+            entry ? `${f.sellValue}g/+${f.xpValue}XP${inBag > 0 ? ` [${inBag}]` : ''}` : t(lang, 'catchToUnlock'),
+            { color: inBag > 0 ? '#ffe57f' : '#8aa5b0', originX: 0, originY: 0.5 },
+          ),
+          91,
         ),
       );
     });
@@ -846,14 +1021,11 @@ export class ModalController {
     if (isQuests) {
       const claimedCount = board.quests.filter((q) => q.claimed).length;
       root.add(
-        s.add
-          .text(
-            x + 402,
-            y + 6,
-            `${board.dateKey}  •  ${claimedCount}/${board.quests.length}`,
-            pixelTextStyle(6, '#ffe794', 1.5),
-          )
-          .setOrigin(1, 0.5),
+        makePixelText(s, x + 402, y + 6, `${board.dateKey}  •  ${claimedCount}/${board.quests.length}`, {
+          color: '#ffe794',
+          originX: 1,
+          originY: 0.5,
+        }),
       );
 
       const metricIcons: Record<QuestMetric, number> = {
@@ -874,28 +1046,44 @@ export class ModalController {
         const ready = prog.done && !q.claimed;
         const pct = Math.max(0, Math.min(1, prog.current / prog.goal));
 
-        // Cozy parchment-accented noticeboard card
+        // Cozy 9-slice parchment noticeboard card (frame 1) with dark espresso pixel_sm_plain text!
+        const sh = s.add.graphics();
+        sh.fillStyle(0x140d18, 0.45);
+        sh.fillRect(x + 2, cy + 2, cw, ch);
+        root.add(sh);
+
+        const useNs = s.textures.exists('ui_frames') && s.game.renderer.type === Phaser.WEBGL;
+        if (useNs) {
+          const nsCard = makeNineSlicePanel(s, x, cy, cw, ch, 1);
+          if (q.claimed) nsCard.setTint(0xd7e6cc);
+          else if (ready) nsCard.setTint(0xfff6dc);
+          root.add(nsCard);
+        }
+
         const cg = s.add.graphics();
-        cg.fillStyle(0x140d18, 0.45);
-        cg.fillRect(x + 2, cy + 2, cw, ch);
-        cg.fillStyle(0x1c1420, 1);
-        cg.fillRect(x, cy, cw, ch);
-        cg.fillStyle(ready ? 0xf5c242 : q.claimed ? 0x6f9468 : 0x8f5d38, 1);
-        cg.fillRect(x + 1, cy + 1, cw - 2, ch - 2);
-        cg.fillStyle(q.claimed ? 0xd2dec4 : ready ? 0xfff3d4 : 0xf2e3c4, 1);
-        cg.fillRect(x + 3, cy + 3, cw - 6, ch - 6);
+        if (!useNs) {
+          cg.fillStyle(0x1c1420, 1);
+          cg.fillRect(x, cy, cw, ch);
+          cg.fillStyle(ready ? 0xf5c242 : q.claimed ? 0x6f9468 : 0x8f5d38, 1);
+          cg.fillRect(x + 1, cy + 1, cw - 2, ch - 2);
+          cg.fillStyle(q.claimed ? 0xd2dec4 : ready ? 0xfff3d4 : 0xf2e3c4, 1);
+          cg.fillRect(x + 3, cy + 3, cw - 6, ch - 6);
+        } else if (ready) {
+          cg.lineStyle(1, 0xf5c242, 0.95);
+          cg.strokeRect(x + 1.5, cy + 1.5, cw - 3, ch - 3);
+        }
         // Subtle warm parchment inner accent bar on left
-        cg.fillStyle(ready ? 0xf5b942 : q.claimed ? 0x7da372 : 0xb57c49, 0.4);
-        cg.fillRect(x + 3, cy + 3, 34, ch - 6);
+        cg.fillStyle(ready ? 0xf5b942 : q.claimed ? 0x7da372 : 0xb57c49, 0.34);
+        cg.fillRect(x + 5, cy + 5, 32, ch - 10);
         // Medallion socket
         cg.fillStyle(0x2c1d24, 1);
-        cg.fillCircle(x + 20, cy + ch / 2, 11);
+        cg.fillCircle(x + 21, cy + ch / 2, 11);
         cg.fillStyle(ready ? 0x4f3b18 : q.claimed ? 0x2f4530 : 0x3b2a26, 1);
-        cg.fillCircle(x + 20, cy + ch / 2, 9);
+        cg.fillCircle(x + 21, cy + ch / 2, 9);
         // Progress bar trough
         const barX = x + 46;
         const barY = cy + 25;
-        const barW = 216;
+        const barW = 212;
         const barH = 9;
         cg.fillStyle(0x2c1d24, 1);
         cg.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
@@ -911,42 +1099,42 @@ export class ModalController {
         root.add(cg);
 
         if (s.textures.exists('icons')) {
-          const ic = s.add.image(x + 20, cy + ch / 2, 'icons', metricIcons[q.metric]).setScale(0.85);
+          const ic = s.add.image(x + 21, cy + ch / 2, 'icons', metricIcons[q.metric]).setScale(0.85);
           if (q.claimed) ic.setAlpha(0.75);
           root.add(ic);
         }
 
-        // Quest title (dark espresso ink on crisp parchment!)
+        // Quest title (razor-sharp dark espresso pixel_sm_plain on cream parchment!)
         root.add(
-          s.add
-            .text(x + 46, cy + 12, lang === 'vi' ? q.titleVi : q.title, {
-              fontFamily: '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif',
-              fontSize: '9px',
-              fontStyle: 'bold',
-              color: q.claimed ? '#3b5239' : '#2d1c17',
-              resolution: 2,
-            })
-            .setOrigin(0, 0.5),
+          fitPixelText(
+            makePixelText(s, x + 46, cy + 12, lang === 'vi' ? q.titleVi : q.title, {
+              font: 'pixel_sm_plain',
+              color: q.claimed ? 0x2f4d30 : 0x3b2621,
+              originX: 0,
+              originY: 0.5,
+            }),
+            214,
+            9,
+          ),
         );
 
         // Reward pill text
         root.add(
-          s.add
-            .text(x + 306, cy + 12, `+${q.rewardCoins}g`, pixelTextStyle(7, q.claimed ? '#a8d9a4' : '#ffd54a', 1.5))
-            .setOrigin(1, 0.5),
+          makePixelText(s, x + 306, cy + 12, `+${q.rewardCoins}g`, {
+            color: q.claimed ? '#a8d9a4' : '#ffd54a',
+            originX: 1,
+            originY: 0.5,
+          }),
         );
 
-        // Progress counter beside bar
+        // Progress counter beside bar (pixel_sm_plain dark ink on parchment!)
         root.add(
-          s.add
-            .text(barX + barW + 6, barY + 4, `${prog.current} / ${prog.goal}`, {
-              fontFamily: '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif',
-              fontSize: '7px',
-              fontStyle: 'bold',
-              color: q.claimed ? '#355c37' : '#4a2f22',
-              resolution: 2,
-            })
-            .setOrigin(0, 0.5),
+          makePixelText(s, barX + barW + 6, barY + 4, `${prog.current}/${prog.goal}`, {
+            font: 'pixel_sm_plain',
+            color: q.claimed ? 0x2f4d30 : 0x3b2621,
+            originX: 0,
+            originY: 0.5,
+          }),
         );
 
         // Right status / CLAIM button
@@ -984,48 +1172,52 @@ export class ModalController {
           pillG.fillRect(x + 318, cy + ch / 2 - 9, 76, 18);
           root.add(pillG);
           root.add(
-            s.add
-              .text(
+            fitPixelText(
+              makePixelText(
+                s,
                 x + 356,
-                cy + ch / 2,
+                cy + ch / 2 - 1,
                 q.claimed
                   ? lang === 'vi' ? '✓ XONG' : '✓ DONE'
                   : lang === 'vi' ? 'ĐANG LÀM' : 'IN PROGRESS',
-                pixelTextStyle(5.5, q.claimed ? '#a8f5a6' : '#e6d8c3', 1),
-              )
-              .setOrigin(0.5),
+                { color: q.claimed ? '#a8f5a6' : '#e6d8c3', originX: 0.5, originY: 0.5 },
+              ),
+              70,
+              8,
+            ),
           );
         }
       });
 
       root.add(
-        s.add
-          .text(
+        fitPixelText(
+          makePixelText(
+            s,
             x + 202,
             y + 170,
             lang === 'vi'
               ? 'Nhiệm vụ tự động làm mới mỗi ngày • Hoàn thành mọi nơi trong Vườn Mèo!'
               : 'Quests refresh automatically each day • Complete anywhere in Kitty Garden!',
-            pixelTextStyle(5.5, '#e8dcc8', 1.5),
-          )
-          .setOrigin(0.5),
+            { color: '#e8dcc8', originX: 0.5, originY: 0.5 },
+          ),
+          398,
+          9,
+        ),
       );
       return;
     }
 
     const done = store.state.unlockedAchievements.length;
     root.add(
-      s.add
-        .text(
-          x + 250,
-          y + 6,
-          `${done} / ${ACHIEVEMENTS.length}`,
-          pixelTextStyle(6.5, '#ffd54a', 1.5),
-        )
-        .setOrigin(0.5),
+      makePixelText(s, x + 250, y + 6, `${done} / ${ACHIEVEMENTS.length}`, {
+        color: '#ffd54a',
+        originX: 0.5,
+        originY: 0.5,
+      }),
     );
 
-    const perPage = 12;
+    // Single-column wide cards (6/page, 404x24) so every EN & VI description stays 1:1 native 13px with zero clipping!
+    const perPage = 6;
     const totalPages = Math.max(1, Math.ceil(ACHIEVEMENTS.length / perPage));
     this.achPage = Phaser.Math.Clamp(this.achPage, 0, totalPages - 1);
 
@@ -1045,7 +1237,11 @@ export class ModalController {
         }),
       );
       root.add(
-        s.add.text(x + 358, y + 6, `${this.achPage + 1}/${totalPages}`, pixelTextStyle(6, '#ffe794', 1.5)).setOrigin(0.5),
+        makePixelText(s, x + 358, y + 6, `${this.achPage + 1}/${totalPages}`, {
+          color: '#ffe794',
+          originX: 0.5,
+          originY: 0.5,
+        }),
       );
       root.add(
         makeWoodButton(s, {
@@ -1063,15 +1259,12 @@ export class ModalController {
       );
     }
 
-    const cols = 2;
-    const cw = 198;
-    const ch = 23;
+    const cw = 404;
+    const ch = 24;
     const pageList = ACHIEVEMENTS.slice(this.achPage * perPage, (this.achPage + 1) * perPage);
     pageList.forEach((a, idx) => {
-      const col = idx % cols;
-      const row = Math.floor(idx / cols);
-      const cx = x + col * (cw + 8);
-      const cy = y + 17 + row * (ch + 3);
+      const cx = x;
+      const cy = y + 19 + idx * (ch + 3);
       const unlocked = store.state.unlockedAchievements.includes(a.id);
 
       const cg = s.add.graphics();
@@ -1085,20 +1278,36 @@ export class ModalController {
       }
       root.add(cg);
 
-      const ic = s.add.image(cx + 12, cy + 11, 'icons', a.iconFrame).setScale(0.75);
+      const ic = s.add.image(cx + 14, cy + 12, 'icons', a.iconFrame).setScale(0.85);
       if (!unlocked) ic.setTint(0x564c5c);
       root.add(ic);
 
       root.add(
-        s.add.text(cx + 24, cy + 3, lang === 'vi' ? a.titleVi : a.title, pixelTextStyle(6, unlocked ? '#ffe794' : '#9c90a6', 1.5)),
+        fitPixelText(
+          makePixelText(s, cx + 28, cy + 7, lang === 'vi' ? a.titleVi : a.title, {
+            color: unlocked ? '#ffe794' : '#b2a6bd',
+            originX: 0,
+            originY: 0.5,
+          }),
+          320,
+        ),
       );
       root.add(
-        s.add.text(cx + 24, cy + 12, lang === 'vi' ? a.descVi : a.desc, pixelTextStyle(5, unlocked ? '#d4e8c4' : '#73687c', 1.5)),
+        fitPixelText(
+          makePixelText(s, cx + 28, cy + 17, lang === 'vi' ? a.descVi : a.desc, {
+            color: unlocked ? '#d4e8c4' : '#897e94',
+            originX: 0,
+            originY: 0.5,
+          }),
+          320,
+        ),
       );
       root.add(
-        s.add
-          .text(cx + cw - 5, cy + 11, unlocked ? '✓' : `+${a.rewardCoins}g`, pixelTextStyle(5, unlocked ? '#8ef08e' : '#f5c242', 1.5))
-          .setOrigin(1, 0.5),
+        makePixelText(s, cx + cw - 8, cy + 12, unlocked ? '✓' : `+${a.rewardCoins}g`, {
+          color: unlocked ? '#8ef08e' : '#f5c242',
+          originX: 1,
+          originY: 0.5,
+        }),
       );
     });
   }
@@ -1110,7 +1319,17 @@ export class ModalController {
 
     const addRow = (rowIdx: number, label: string, valueText: string, onMinus?: () => void, onPlus?: () => void, onToggle?: () => void) => {
       const ry = y + 11 + rowIdx * 20;
-      root.add(s.add.text(x + 22, ry, label, pixelTextStyle(7, '#fff4dc', 2)).setOrigin(0, 0.5));
+      root.add(
+        fitPixelText(
+          makePixelText(s, x + 22, ry, label, {
+            color: '#fff4dc',
+            originX: 0,
+            originY: 0.5,
+          }),
+          184,
+          9,
+        ),
+      );
       if (onToggle) {
         root.add(
           makeWoodButton(s, {
@@ -1143,7 +1362,17 @@ export class ModalController {
             },
           }),
         );
-        root.add(s.add.text(x + 280, ry, valueText, pixelTextStyle(7, '#ffd54a', 2)).setOrigin(0.5));
+        root.add(
+          fitPixelText(
+            makePixelText(s, x + 280, ry, valueText, {
+              color: '#ffd54a',
+              originX: 0.5,
+              originY: 0.5,
+            }),
+            62,
+            9,
+          ),
+        );
         root.add(
           makeWoodButton(s, {
             x: x + 326,
@@ -1183,7 +1412,15 @@ export class ModalController {
     );
 
     const moods: SkyMood[] = ['sunset', 'day', 'night', 'auto'];
-    addRow(4, t(lang, 'time'), cfg.skyMood.toUpperCase(), undefined, undefined, () => {
+    const moodText =
+      cfg.skyMood === 'day'
+        ? t(lang, 'moodDay')
+        : cfg.skyMood === 'night'
+          ? t(lang, 'moodNight')
+          : cfg.skyMood === 'auto'
+            ? t(lang, 'moodAuto')
+            : t(lang, 'moodSunset');
+    addRow(4, t(lang, 'time'), moodText, undefined, undefined, () => {
       const next = moods[(moods.indexOf(cfg.skyMood) + 1) % moods.length];
       store.updateSettings({ skyMood: next });
     });
@@ -1194,7 +1431,17 @@ export class ModalController {
 
     // Row 6: split side-by-side Language (EN/VI) and GLSL Shader toggle
     const row6Y = y + 11 + 6 * 20;
-    root.add(s.add.text(x + 22, row6Y, `${t(lang, 'lang')} / FX`, pixelTextStyle(7, '#fff4dc', 2)).setOrigin(0, 0.5));
+    root.add(
+      fitPixelText(
+        makePixelText(s, x + 22, row6Y, `${t(lang, 'lang')} / FX`, {
+          color: '#fff4dc',
+          originX: 0,
+          originY: 0.5,
+        }),
+        184,
+        9,
+      ),
+    );
     root.add(
       makeWoodButton(s, {
         x: x + 247,

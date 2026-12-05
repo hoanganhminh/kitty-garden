@@ -22,7 +22,17 @@ import { spawnGrassSecret, stepGrassSecrets, tryCollectGrassSecret, type GrassSe
 import { store } from '../systems/store.ts';
 import { getWeatherLabel, getWeatherMist, getWeatherWindMultiplier, nextWeather, type WeatherKind } from '../systems/weather.ts';
 import { ModalController, type ModalKind } from '../ui/Modals.ts';
-import { bindAchievementToast, createCatRig, drawWoodPanel, makeWoodButton, pixelTextStyle, setAchievementToastsVisible, type CatAvatarRig } from '../ui/PixelUi.ts';
+import {
+  bindAchievementToast,
+  createCatRig,
+  drawWoodPanel,
+  fitPixelText,
+  makeNineSlicePanel,
+  makePixelText,
+  makeWoodButton,
+  setAchievementToastsVisible,
+  type CatAvatarRig,
+} from '../ui/PixelUi.ts';
 
 interface GardenCatActor {
   breedId: CatBreedId;
@@ -43,7 +53,7 @@ interface GardenCatActor {
   emoteTimer: number;
   idleEmoteCd: number;
   hopPhase: number;
-  zzzTxt: Phaser.GameObjects.Text;
+  zzzTxt: Phaser.GameObjects.BitmapText;
 }
 
 interface PlacedDecorNode {
@@ -121,6 +131,7 @@ export class GardenScene extends Phaser.Scene {
   private ripples: Ripple[] = [];
   private rippleTimer = 0.8;
   private lilyPads: { img: Phaser.GameObjects.Image; baseY: number; phase: number }[] = [];
+  private pondFoams: { img: Phaser.GameObjects.Image; baseY: number; phase: number }[] = [];
   private cattails: { img: Phaser.GameObjects.Image; phase: number }[] = [];
   private leaves: { img: Phaser.GameObjects.Image; vx: number; vy: number; phase: number }[] = [];
   private fireflies: { gfx: Phaser.GameObjects.Rectangle; baseX: number; baseY: number; phase: number }[] = [];
@@ -136,13 +147,14 @@ export class GardenScene extends Phaser.Scene {
   private modals!: ModalController;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd!: Record<string, Phaser.Input.Keyboard.Key>;
-  private coinTxt!: Phaser.GameObjects.Text;
-  private fishTxt!: Phaser.GameObjects.Text;
-  private squadTxt!: Phaser.GameObjects.Text;
-  private hintTxt!: Phaser.GameObjects.Text;
-  private weatherBtnTxt!: Phaser.GameObjects.Text;
-  private moodBtnTxt!: Phaser.GameObjects.Text;
-  private zoomBtnTxt!: Phaser.GameObjects.Text;
+  private coinTxt!: Phaser.GameObjects.BitmapText;
+  private fishTxt!: Phaser.GameObjects.BitmapText;
+  private squadTxt!: Phaser.GameObjects.BitmapText;
+  private hintTxt!: Phaser.GameObjects.BitmapText;
+  private hintRibbon!: Phaser.GameObjects.Graphics;
+  private weatherBtnTxt!: Phaser.GameObjects.BitmapText;
+  private moodBtnTxt!: Phaser.GameObjects.BitmapText;
+  private zoomBtnTxt!: Phaser.GameObjects.BitmapText;
   private uiCam!: Phaser.Cameras.Scene2D.Camera;
   private zoomLevel = 1;
   private targetZoom = 1;
@@ -178,6 +190,7 @@ export class GardenScene extends Phaser.Scene {
     this.actors = [];
     this.ripples = [];
     this.lilyPads = [];
+    this.pondFoams = [];
     this.cattails = [];
     this.leaves = [];
     this.fireflies = [];
@@ -352,43 +365,83 @@ export class GardenScene extends Phaser.Scene {
   }
 
   private buildMeadowBackground(): void {
-    const key = 'garden_meadow_ground';
+    const key = 'garden_meadow_ground_hd';
     if (!this.textures.exists(key)) {
       const tex = this.textures.createCanvas(key, 480, 270);
       if (tex) {
         const ctx = tex.getContext();
-        // Rich earthy olive meadow base matching Ref #2 & #4
-        ctx.fillStyle = '#5c7432';
-        ctx.fillRect(0, 0, 480, 270);
+        ctx.imageSmoothingEnabled = false;
 
-        // Deterministic pixel grass patches & dappled woodland sunlight
+        // Deterministic hash RNG for organic woodland tile variation
         const rand = (n: number) => {
           const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
           return v - Math.floor(v);
         };
 
-        for (let i = 0; i < 160; i++) {
-          const px = Math.floor(rand(i * 3) * 240) * 2;
-          const py = Math.floor(rand(i * 3 + 1) * 135) * 2;
-          const rw = 8 + Math.floor(rand(i * 3 + 2) * 20) * 2;
-          const rh = 4 + Math.floor(rand(i * 5 + 2) * 10) * 2;
-          ctx.fillStyle = i % 3 === 0 ? '#69833a' : i % 3 === 1 ? '#4d652c' : '#749041';
-          ctx.fillRect(px, py, rw, rh);
+        // 4x4 ordered Bayer matrix for crisp 1x1 pixel path edge dithering at 2x zoom!
+        const BAYER_4 = [
+          0, 8, 2, 10,
+          12, 4, 14, 6,
+          3, 11, 1, 9,
+          15, 7, 13, 5,
+        ];
+
+        const canopyAnchors: readonly [number, number][] = [
+          [34, 62], [78, 46], [272, 58], [444, 58], [22, 128], [12, 84], [464, 82], [460, 212],
+        ];
+
+        // KG-102: Tile the full 480x270 ground with seamless 32x32 HD olive meadow tiles!
+        if (this.textures.exists('meadow_tiles_hd')) {
+          const src = this.textures.get('meadow_tiles_hd').getSourceImage() as CanvasImageSource;
+          for (let row = 0; row < 9; row++) {
+            for (let col = 0; col < 15; col++) {
+              const x = col * 32;
+              const y = row * 32;
+              const cx = x + 16;
+              const cy = y + 16;
+              const r = rand(row * 31 + col * 17 + 5);
+              const nearTree = canopyAnchors.some(([tx, ty]) => Math.hypot(cx - tx, cy - ty) < 42);
+              const nearPond = this.isInsidePond(cx, cy, 24);
+              let frame: number;
+              if (row === 0 || row >= 7 || nearTree || nearPond) {
+                frame = 3; // moss_shade around canopy edges, trees & pond rim
+              } else if (r < 0.17) {
+                frame = 2; // sparse wildflower pockets across sunlit lawn
+              } else if (r < 0.56) {
+                frame = 1; // clover variation
+              } else {
+                frame = 0; // clean olive lawn
+              }
+              ctx.drawImage(src, frame * 32, 0, 32, 32, x, y, 32, 32);
+            }
+          }
+        } else {
+          ctx.fillStyle = '#5c7432';
+          ctx.fillRect(0, 0, 480, 270);
+          for (let i = 0; i < 160; i++) {
+            const px = Math.floor(rand(i * 3) * 240) * 2;
+            const py = Math.floor(rand(i * 3 + 1) * 135) * 2;
+            const rw = 8 + Math.floor(rand(i * 3 + 2) * 20) * 2;
+            const rh = 4 + Math.floor(rand(i * 5 + 2) * 10) * 2;
+            ctx.fillStyle = i % 3 === 0 ? '#69833a' : i % 3 === 1 ? '#4d652c' : '#749041';
+            ctx.fillRect(px, py, rw, rh);
+          }
         }
 
-        // Darker forest canopy shade hugging top & far edges (Ref #4 moody depth!)
-        ctx.fillStyle = '#2d4125';
-        ctx.fillRect(0, 0, 480, 34);
-        ctx.fillStyle = '#3b512a';
-        for (let x = 0; x < 480; x += 6) {
-          const drop = 10 + Math.floor(Math.sin(x * 0.07) * 7 + rand(x) * 8);
-          ctx.fillRect(x, 28, 6, drop);
+        // Soft organic dithered forest shade along far northern rim (zero boxy bands!)
+        for (let y = 0; y < 38; y++) {
+          const strength = Math.max(0, 1 - y / 38);
+          for (let x = 0; x < 480; x++) {
+            const wav = Math.sin(x * 0.045) * 0.16 + Math.cos(x * 0.11) * 0.08;
+            const threshold = (BAYER_4[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+            if (strength * 0.72 + wav > threshold) {
+              ctx.fillStyle = y < 18 ? 'rgba(26, 40, 22, 0.42)' : 'rgba(34, 50, 26, 0.24)';
+              ctx.fillRect(x, y, 1, 1);
+            }
+          }
         }
-        // Bottom cozy edge shade
-        ctx.fillStyle = '#344727';
-        ctx.fillRect(0, 224, 480, 46);
 
-        // Smooth continuous winding dirt footpath (interpolated waypoints — natural woodland trail!)
+        // Smooth continuous winding dirt footpath w/ ordered 1x1 Bayer-dithered edges & pebbles
         const mainTrail: [number, number, number][] = [
           [104, 22, 16], [116, 48, 17], [136, 74, 17], [168, 92, 17], [206, 102, 16],
           [248, 92, 15], [296, 80, 15], [348, 76, 15], [402, 92, 15], [448, 114, 16], [482, 126, 16],
@@ -403,57 +456,84 @@ export class GardenScene extends Phaser.Scene {
             const [x1, y1, r1] = chain[i + 1];
             const steps = 6;
             for (let s = 0; s <= steps; s++) {
-              const t = s / steps;
-              const wob = Math.sin((i + t) * 4.1) * 1.6;
-              pathPts.push([x0 + (x1 - x0) * t + wob, y0 + (y1 - y0) * t, r0 + (r1 - r0) * t]);
+              const frac = s / steps;
+              const wob = Math.sin((i + frac) * 4.1) * 1.6;
+              pathPts.push([x0 + (x1 - x0) * frac + wob, y0 + (y1 - y0) * frac, r0 + (r1 - r0) * frac]);
             }
           }
         }
-        for (const [px, py, r] of pathPts) {
-          drawPixelOval(ctx, px, py, Math.round(r + 3), Math.round(r * 0.68) + 2, '#4a5527');
+
+        // Ordered 1x1 Bayer-dithered moss-to-dirt outer transitional feathering (crisp at 2x zoom!)
+        for (let y = 10; y < 236; y++) {
+          for (let x = 80; x < 480; x++) {
+            let bestNorm = 99;
+            for (let i = 0; i < pathPts.length; i++) {
+              const [px, py, r] = pathPts[i];
+              const dx = x - px;
+              const dy = (y - py) / 0.65;
+              if (Math.abs(dx) > r + 6 || Math.abs(dy) > r + 6) continue;
+              const n = Math.hypot(dx, dy) / r;
+              if (n < bestNorm) bestNorm = n;
+            }
+            if (bestNorm > 1.32) continue;
+            const bayer = (BAYER_4[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+            if (bestNorm <= 0.66) {
+              ctx.fillStyle = bestNorm > 0.52 && (bestNorm - 0.52) / 0.14 > bayer ? '#7d5f3e' : '#95754e';
+              ctx.fillRect(x, y, 1, 1);
+            } else if (bestNorm <= 0.98) {
+              const edgeT = (bestNorm - 0.84) / 0.14;
+              ctx.fillStyle = edgeT > bayer ? '#5d532d' : '#7d5f3e';
+              ctx.fillRect(x, y, 1, 1);
+            } else if (bestNorm <= 1.24) {
+              const fade = 1 - (bestNorm - 0.98) / 0.26;
+              if (fade * 0.78 > bayer) {
+                ctx.fillStyle = fade > 0.45 ? '#555129' : '#465827';
+                ctx.fillRect(x, y, 1, 1);
+              }
+            }
+          }
         }
-        for (const [px, py, r] of pathPts) {
-          drawPixelOval(ctx, px, py, Math.round(r), Math.round(r * 0.64), '#7d5f3e');
-        }
-        for (const [px, py, r] of pathPts) {
-          drawPixelOval(ctx, px - 1, py - 1, Math.round(r * 0.68), Math.round(r * 0.44), '#94744c');
-        }
-        // Subtle organic grass edge tufts breaking up dirt borders & tiny pixel pebbles
-        ctx.fillStyle = '#684e32';
-        for (let i = 0; i < 80; i++) {
+
+        // Warm scattered pixel pebbles & sunlit sand specks along the trail
+        for (let i = 0; i < 115; i++) {
           const p = pathPts[(i * 7) % pathPts.length];
-          const ox = Math.floor((rand(i * 11) - 0.5) * p[2] * 1.4);
-          const oy = Math.floor((rand(i * 13) - 0.5) * p[2] * 0.8);
-          ctx.fillRect(Math.round(p[0] + ox), Math.round(p[1] + oy), 2, 1);
+          const ox = Math.floor((rand(i * 11) - 0.5) * p[2] * 1.55);
+          const oy = Math.floor((rand(i * 13) - 0.5) * p[2] * 0.88);
+          const rx = Math.round(p[0] + ox);
+          const ry = Math.round(p[1] + oy);
+          if (i % 4 === 0) {
+            ctx.fillStyle = '#b99d73';
+            ctx.fillRect(rx, ry, 2, 1);
+            ctx.fillStyle = '#5f472d';
+            ctx.fillRect(rx, ry + 1, 2, 1);
+          } else {
+            ctx.fillStyle = i % 2 === 0 ? '#684e32' : '#ab8d62';
+            ctx.fillRect(rx, ry, i % 3 === 0 ? 2 : 1, 1);
+          }
         }
 
-        // Tiny scattered micro grass blades across the whole meadow
-        for (let i = 0; i < 240; i++) {
-          const gx = Math.floor(rand(i * 17) * 476);
-          const gy = 34 + Math.floor(rand(i * 19) * 192);
-          ctx.fillStyle = i % 2 === 0 ? '#415726' : '#89a34c';
-          ctx.fillRect(gx, gy, 1, 2);
-          ctx.fillRect(gx + 2, gy + 1, 1, 2);
-        }
-
-        // Recessed earthen woodland pond bank & dark pixel rim (Ref #4!)
-        for (let y = POND_CY - POND_RY - 12; y <= POND_CY + POND_RY + 12; y += 2) {
-          for (let x = POND_CX - POND_RX - 14; x <= POND_CX + POND_RX + 14; x += 2) {
+        // Crisp 1x1 recessed earthen woodland pond bank & dark pixel rim (Ref #4!)
+        for (let y = POND_CY - POND_RY - 12; y <= POND_CY + POND_RY + 12; y += 1) {
+          for (let x = POND_CX - POND_RX - 14; x <= POND_CX + POND_RX + 14; x += 1) {
             const dx = (x - POND_CX) / POND_RX;
             const dy = (y - POND_CY) / POND_RY;
             const ang = Math.atan2(dy, dx);
             const wob = 1 + Math.sin(ang * 3 + 0.6) * 0.08 + Math.cos(ang * 2 - 0.5) * 0.06;
             const d = Math.hypot(dx, dy) / wob;
-            if (d <= 1.14 && d > 1.05) {
-              ctx.fillStyle = y < POND_CY ? '#3c5024' : '#7b9745';
-              ctx.fillRect(x, y, 2, 2);
+            if (d <= 1.15 && d > 1.05) {
+              const bayer = (BAYER_4[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+              const fade = 1 - (d - 1.05) / 0.1;
+              if (fade > bayer * 0.85) {
+                ctx.fillStyle = y < POND_CY ? '#364b22' : '#749240';
+                ctx.fillRect(x, y, 1, 1);
+              }
             } else if (d <= 1.05 && d > 0.99) {
               ctx.fillStyle = '#1c1420';
-              ctx.fillRect(x, y, 2, 2);
-            } else if (d <= 0.99 && d > 0.90 && y < POND_CY + 8) {
-              // Exposed warm earthen northern cliff lip under grass
-              ctx.fillStyle = ((x + y) & 4) === 0 ? '#5c402c' : '#4a3223';
-              ctx.fillRect(x, y, 2, 2);
+              ctx.fillRect(x, y, 1, 1);
+            } else if (d <= 0.99 && d > 0.89 && y < POND_CY + 10) {
+              // Exposed warm earthen northern cliff lip under mossy grass
+              ctx.fillStyle = ((x + y) & 2) === 0 ? '#62442f' : '#4a3223';
+              ctx.fillRect(x, y, 1, 1);
             }
           }
         }
@@ -462,19 +542,46 @@ export class GardenScene extends Phaser.Scene {
     }
     this.add.image(240, 135, key).setDepth(0);
 
-    // Subtle interactive Castle Road signpost at right exit
-    const gateSign = this.add.container(434, 108).setDepth(108);
+    // Subtle dark-olive dappled canopy shadow ellipses under big oak & pine trees (NO boxy rects!)
+    const canopyG = this.add.graphics().setDepth(1);
+    canopyG.fillStyle(0x1a2b14, 0.14);
+    const canopyDrops: readonly [number, number, number, number][] = [
+      [34, 64, 72, 26],
+      [78, 49, 62, 22],
+      [272, 60, 68, 24],
+      [444, 60, 66, 24],
+      [22, 130, 58, 22],
+      [12, 86, 44, 18],
+      [464, 84, 44, 18],
+      [460, 212, 46, 16],
+    ];
+    for (const [cx, cy, w, h] of canopyDrops) {
+      canopyG.fillEllipse(cx, cy, w, h);
+    }
+
+    // Subtle interactive Castle Road signpost at right exit (wide enough for crisp 1:1 native 13px EN & VI!)
+    const gateSign = this.add.container(432, 108).setDepth(108);
     const sg = this.add.graphics();
     sg.fillStyle(0x1c1420, 1);
     sg.fillRect(-2, -16, 4, 18);
     sg.fillStyle(0x6b442a, 1);
     sg.fillRect(-1, -15, 2, 16);
-    drawWoodPanel(sg, -22, -26, 44, 14, 0x7a4d2f, 0xc78f54, 1);
+    drawWoodPanel(sg, -40, -28, 80, 17, 0x7a4d2f, 0xc78f54, 1);
     gateSign.add(sg);
-    gateSign.add(this.add.text(0, -19, t(store.state.settings.lang, 'castleSign'), pixelTextStyle(5, '#ffe794', 2)).setOrigin(0.5));
-    const gateHit = this.add.rectangle(0, -12, 48, 28, 0, 0).setInteractive({ useHandCursor: true });
+    gateSign.add(
+      fitPixelText(
+        makePixelText(this, 0, -20, t(store.state.settings.lang, 'castleSign'), {
+          color: '#ffe794',
+          originX: 0.5,
+          originY: 0.5,
+          align: 'center',
+        }),
+        72,
+      ),
+    );
+    const gateHit = this.add.rectangle(0, -14, 82, 30, 0, 0).setInteractive({ useHandCursor: true });
     gateHit.on('pointerup', () => {
-      if (this.modals.isOpen()) return;
+      if (this.photoModeActive || this.modals.isOpen()) return;
       sound.uiClick();
       transitionToScene(this, 'BattleScene', {}, 'bayer');
     });
@@ -515,14 +622,66 @@ export class GardenScene extends Phaser.Scene {
       this.cattails.push({ img, phase: i * 0.9 });
     });
 
-    // Subtle floating "FISH" hover cue beside pond (hidden cleanly during Cozy Photo Mode!)
-    const badge = this.add
-      .text(POND_CX, POND_CY + POND_RY + 8, t(store.state.settings.lang, 'clickPondHint'), pixelTextStyle(5, '#c7f0f2', 2))
-      .setOrigin(0.5)
-      .setDepth(18)
-      .setAlpha(0.86);
+    // KG-103: Richer reflective pond rim details (`pond_rim_details`: 0 pebbles, 1 grass_l, 2 grass_r, 3 foam, 4 stone, 5 lotus)
+    if (this.textures.exists('pond_rim_details')) {
+      const stones: readonly [number, number][] = [
+        [244, 188],
+        [264, 198],
+        [282, 199],
+      ];
+      for (const [sx, sy] of stones) {
+        this.add.image(sx, sy, 'pond_rim_details', 4).setDepth(3);
+      }
+
+      const pebbles: readonly [number, number][] = [
+        [258, 162],
+        [316, 194],
+        [392, 178],
+        [306, 102],
+      ];
+      for (const [px, py] of pebbles) {
+        this.add.image(px, py, 'pond_rim_details', 0).setDepth(5);
+      }
+
+      const drapes: readonly [number, number, number][] = [
+        [256, 134, 1],
+        [274, 112, 1],
+        [409, 152, 2],
+        [388, 114, 2],
+        [340, 194, 2],
+      ];
+      for (const [gx, gy, fr] of drapes) {
+        this.add.image(gx, gy, 'pond_rim_details', fr).setDepth(6);
+      }
+
+      // Gently pulsing shoreline water foam arcs along inner water rim
+      const foams: readonly [number, number][] = [
+        [292, 113],
+        [374, 121],
+        [328, 183],
+      ];
+      foams.forEach(([fx, fy], idx) => {
+        const img = this.add.image(fx, fy, 'pond_rim_details', 3).setDepth(7).setAlpha(0.55);
+        this.pondFoams.push({ img, baseY: fy, phase: idx * 2.1 });
+      });
+
+      // Tiny floating lotus buds nestled near lily pads (strictly below frog/duck/koi)
+      for (const [lx, ly] of [[363, 154], [297, 170]] as const) {
+        const bud = this.add.image(lx, ly, 'pond_rim_details', 5).setDepth(9);
+        this.lilyPads.push({ img: bud, baseY: ly, phase: lx * 0.07 });
+      }
+    }
+
+    // Subtle floating "FISH" hover cue beside pond (crisp BitmapText, hidden in Photo Mode!)
+    const badge = makePixelText(
+      this,
+      POND_CX,
+      POND_CY + POND_RY + 10,
+      t(store.state.settings.lang, 'clickPondHint'),
+      { color: '#c7f0f2', originX: 0.5, originY: 0.5, depth: 18 },
+    ).setAlpha(0.88);
     this.hudLayer.push(badge);
-    this.tweens.add({ targets: badge, alpha: 0.45, duration: 1400, yoyo: true, repeat: -1 });
+    this.tweens.add({ targets: badge, alpha: 0.48, duration: 1400, yoyo: true, repeat: -1 });
   }
 
   private buildTallGrassPatches(): void {
@@ -946,29 +1105,31 @@ export class GardenScene extends Phaser.Scene {
       targetY: 128,
     });
 
-    // 1 cute white pond duckling (col 5) paddling lazily inside the pond ellipse, clickable!
+    // 1 cute white pond duckling (col 5) paddling in open northern-center teal water (clear of rock at 344,164!)
+    const duckStartX = POND_CX + 26;
+    const duckStartY = POND_CY - 10;
     const duckImg = this.add
-      .image(POND_CX + 26, POND_CY + 8, 'critters_sheet', 5)
+      .image(duckStartX, duckStartY, 'critters_sheet', 5)
       .setOrigin(0.5, 0.75)
-      .setDepth(POND_CY + 8)
+      .setDepth(duckStartY + 2)
       .setInteractive({ useHandCursor: true });
     const duckCritter: WildlifeCritter = {
       kind: 'duck',
       col: 5,
       img: duckImg,
-      baseX: POND_CX + 4,
-      baseY: POND_CY + 4,
-      x: POND_CX + 26,
-      y: POND_CY + 8,
+      baseX: POND_CX + 2,
+      baseY: POND_CY - 12,
+      x: duckStartX,
+      y: duckStartY,
       phase: 0.4,
       speed: 0.42,
       animRate: 3.2,
-      orbitRx: 38,
-      orbitRy: 17,
+      orbitRx: 34,
+      orbitRy: 11,
       rippleTimer: 0.6,
       zipTimer: 0,
       targetX: POND_CX,
-      targetY: POND_CY,
+      targetY: POND_CY - 12,
     };
     duckImg.on('pointerup', () => {
       if (this.photoModeActive || this.modals.isOpen()) return;
@@ -1241,7 +1402,12 @@ export class GardenScene extends Phaser.Scene {
           .setOrigin(0.5, 1)
           .setVisible(false)
           .setDepth(360);
-        const zzzTxt = this.add.text(spawnX + 6, spawnY - 22, 'zZz', pixelTextStyle(5, '#d6ecff', 2)).setVisible(false).setDepth(350);
+        const zzzTxt = makePixelText(this, spawnX + 6, spawnY - 22, 'zZz', {
+          color: '#d6ecff',
+          originX: 0,
+          originY: 0.5,
+          depth: 350,
+        }).setVisible(false);
 
         actor = {
           breedId,
@@ -1424,18 +1590,44 @@ export class GardenScene extends Phaser.Scene {
       return obj;
     };
 
-    // Top compact cozy wooden pill bar (6..220; leaves room for active bento icon at x=206!)
-    const topG = track(this.add.graphics().setDepth(900));
-    drawWoodPanel(topG, 6, 4, 214, 20, 0x2c1d24, 0x8f5d38, 0.94);
+    // KG-104: Top compact 9-slice walnut brass resource pill (6..220; bento icon at x=206!)
+    const useNs = this.textures.exists('ui_frames') && this.game.renderer.type === Phaser.WEBGL;
+    if (useNs) {
+      track(makeNineSlicePanel(this, 6, 4, 214, 20, 0, 900));
+    } else {
+      const topG = track(this.add.graphics().setDepth(900));
+      drawWoodPanel(topG, 6, 4, 214, 20, 0x2c1d24, 0x8f5d38, 0.94);
+    }
 
     track(this.add.image(18, 14, 'icons', 0).setDepth(905).setScale(0.78));
-    this.coinTxt = track(this.add.text(27, 14, '0g', pixelTextStyle(8, '#ffd54a', 2)).setOrigin(0, 0.5).setDepth(905));
+    this.coinTxt = track(
+      makePixelText(this, 27, 13, '0g', {
+        color: '#ffd54a',
+        originX: 0,
+        originY: 0.5,
+        depth: 905,
+      }),
+    );
 
     track(this.add.image(86, 14, 'icons', 1).setDepth(905).setScale(0.78));
-    this.fishTxt = track(this.add.text(96, 14, '0', pixelTextStyle(8, '#9ce8f0', 2)).setOrigin(0, 0.5).setDepth(905));
+    this.fishTxt = track(
+      makePixelText(this, 96, 13, '0', {
+        color: '#9ce8f0',
+        originX: 0,
+        originY: 0.5,
+        depth: 905,
+      }),
+    );
 
     track(this.add.image(140, 14, 'icons', 2).setDepth(905).setScale(0.78));
-    this.squadTxt = track(this.add.text(150, 14, '1/7', pixelTextStyle(8, '#ffb8d0', 2)).setOrigin(0, 0.5).setDepth(905));
+    this.squadTxt = track(
+      makePixelText(this, 150, 13, '1/7', {
+        color: '#ffb8d0',
+        originX: 0,
+        originY: 0.5,
+        depth: 905,
+      }),
+    );
 
     if (store.state.activeBento && this.textures.exists('bento_icons')) {
       const bFrame =
@@ -1505,10 +1697,13 @@ export class GardenScene extends Phaser.Scene {
       }),
     );
     this.weatherBtnTxt = track(
-      this.add
-        .text(334, 14, getWeatherLabel(store.state.settings.weather, lang).toUpperCase(), pixelTextStyle(5, '#fff5db', 1.5))
-        .setOrigin(0.5)
-        .setDepth(906),
+      makePixelText(this, 334, 13, getWeatherLabel(store.state.settings.weather, lang).toUpperCase(), {
+        color: '#fff5db',
+        originX: 0.5,
+        originY: 0.5,
+        align: 'center',
+        depth: 906,
+      }),
     );
 
     track(
@@ -1531,10 +1726,13 @@ export class GardenScene extends Phaser.Scene {
       }),
     );
     this.moodBtnTxt = track(
-      this.add
-        .text(392, 14, store.state.settings.skyMood.toUpperCase(), pixelTextStyle(5, '#ffe794', 1.5))
-        .setOrigin(0.5)
-        .setDepth(906),
+      makePixelText(this, 392, 13, this.getMoodLabel(lang), {
+        color: '#ffe794',
+        originX: 0.5,
+        originY: 0.5,
+        align: 'center',
+        depth: 906,
+      }),
     );
 
     track(
@@ -1563,13 +1761,16 @@ export class GardenScene extends Phaser.Scene {
       }),
     );
 
-    // Subtle helper prompt above bottom dock
+    // Sprint 9 P2 Fix #2: Dark semi-transparent ribbon behind bottom garden hint for crisp 2x readability!
+    this.hintRibbon = track(this.add.graphics().setDepth(899));
     this.hintTxt = track(
-      this.add
-        .text(240, 232, t(lang, 'petHint'), pixelTextStyle(6, '#f4e6c8', 2))
-        .setOrigin(0.5)
-        .setDepth(900)
-        .setAlpha(0.92),
+      makePixelText(this, 224, 230, t(lang, 'petHint'), {
+        color: '#f4e6c8',
+        originX: 0.5,
+        originY: 0.5,
+        align: 'center',
+        depth: 901,
+      }).setAlpha(0.95),
     );
 
     // Compact bottom-right zoom toggle badge (1× / 1.5× / 2× — keeps top bar airy!)
@@ -1588,25 +1789,33 @@ export class GardenScene extends Phaser.Scene {
       }),
     );
     this.zoomBtnTxt = track(
-      this.add
-        .text(456, 229, `${this.targetZoom}×`, pixelTextStyle(5, '#ffe794', 1.5))
-        .setOrigin(0.5)
-        .setDepth(907),
+      makePixelText(this, 456, 228, `${this.targetZoom}×`, {
+        color: '#ffe794',
+        originX: 0.5,
+        originY: 0.5,
+        align: 'center',
+        depth: 907,
+      }),
     );
 
-    // Bottom cozy wooden action dock (8 crisp buttons incl. Firefly mini-game & Decor shop!)
-    const dockG = track(this.add.graphics().setDepth(900));
-    drawWoodPanel(dockG, 6, 240, 468, 26, 0x2c1d24, 0x99643c, 0.96);
+    // Bottom cozy 9-slice wooden action dock (8 crisp buttons incl. Firefly mini-game & Decor shop!)
+    if (useNs) {
+      track(makeNineSlicePanel(this, 6, 240, 468, 26, 0, 900));
+    } else {
+      const dockG = track(this.add.graphics().setDepth(900));
+      drawWoodPanel(dockG, 6, 240, 468, 26, 0x2c1d24, 0x99643c, 0.96);
+    }
 
+    // Measured exact native 13px letterSpacing=0 widths across BOTH EN & VI (sum = 440 + 7*2 gaps = 454px -> 13..467!)
     const buttons: { label: string; icon: number; fill: number; border?: number; w: number; onClick: () => void }[] = [
-      { label: t(lang, 'fish'), icon: 4, fill: 0x2c6e7d, border: 0x8adce3, w: 54, onClick: () => transitionToScene(this, 'FishingScene', {}, 'bayer') },
-      { label: t(lang, 'battle'), icon: 3, fill: 0x8c3a32, border: 0xf5c242, w: 60, onClick: () => transitionToScene(this, 'BattleScene', {}, 'bayer') },
-      { label: t(lang, 'fireflyBtn'), icon: 9, fill: 0x3b3570, border: 0xffe478, w: 59, onClick: () => transitionToScene(this, 'FireflyScene', {}, 'iris') },
-      { label: t(lang, 'wardrobe'), icon: 5, fill: 0x62457a, w: 52, onClick: () => this.modals.open('wardrobe') },
-      { label: t(lang, 'cats'), icon: 2, fill: 0x5c3e2e, w: 50, onClick: () => this.modals.open('cats') },
-      { label: t(lang, 'decor'), icon: 0, fill: 0x5a6b32, w: 54, onClick: () => this.modals.open('decor') },
-      { label: t(lang, 'dex'), icon: 7, fill: 0x3a5a44, w: 60, onClick: () => this.modals.open('fishdex') },
-      { label: t(lang, 'trophies'), icon: 6, fill: 0x705626, w: 55, onClick: () => this.modals.open('achievements') },
+      { label: t(lang, 'fish'), icon: 4, fill: 0x2c6e7d, border: 0x8adce3, w: 50, onClick: () => transitionToScene(this, 'FishingScene', {}, 'bayer') },
+      { label: t(lang, 'battle'), icon: 3, fill: 0x8c3a32, border: 0xf5c242, w: 68, onClick: () => transitionToScene(this, 'BattleScene', {}, 'bayer') },
+      { label: t(lang, 'fireflyBtn'), icon: 9, fill: 0x3b3570, border: 0xffe478, w: 63, onClick: () => transitionToScene(this, 'FireflyScene', {}, 'iris') },
+      { label: t(lang, 'wardrobe'), icon: 5, fill: 0x62457a, w: 50, onClick: () => this.modals.open('wardrobe') },
+      { label: t(lang, 'cats'), icon: 2, fill: 0x5c3e2e, w: 53, onClick: () => this.modals.open('cats') },
+      { label: t(lang, 'decor'), icon: 0, fill: 0x5a6b32, w: 45, onClick: () => this.modals.open('decor') },
+      { label: t(lang, 'dex'), icon: 7, fill: 0x3a5a44, w: 54, onClick: () => this.modals.open('fishdex') },
+      { label: t(lang, 'trophies'), icon: 6, fill: 0x705626, w: 57, onClick: () => this.modals.open('achievements') },
     ];
 
     let bx = 13;
@@ -1659,15 +1868,16 @@ export class GardenScene extends Phaser.Scene {
     bg.fillRect(-1, 7, 2, 1);
     tag.add(bg);
     tag.add(
-      this.add
-        .text(0, -1, lang === 'vi' ? '♥ NỰNG ĐI!' : '♥ PET ME!', {
-          fontFamily: '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif',
-          fontSize: '7px',
-          fontStyle: 'bold',
-          color: '#7a2244',
-          resolution: 2,
-        })
-        .setOrigin(0.5),
+      fitPixelText(
+        makePixelText(this, 0, -2, lang === 'vi' ? '♥ NỰNG ĐI!' : '♥ PET ME!', {
+          font: 'pixel_sm_plain',
+          color: 0x7a2244,
+          originX: 0.5,
+          originY: 0.5,
+          align: 'center',
+        }),
+        48,
+      ),
     );
     this.petMeTag = tag;
   }
@@ -1741,30 +1951,24 @@ export class GardenScene extends Phaser.Scene {
     frame.fillRect(467, 238, 2, 2);
     overlay.add(frame);
 
-    // Nostalgic warm bottom-left Polaroid stamp
-    const moodLbl = store.state.settings.skyMood.toUpperCase();
+    // Nostalgic warm bottom-left Polaroid stamp (crisp pixel_sm_plain dark espresso ink on cream!)
+    const moodLbl = this.getMoodLabel(lang);
     const weatherLbl = getWeatherLabel(store.state.settings.weather, lang).toUpperCase();
     overlay.add(
-      this.add
-        .text(16, 252, '★ KITTY GARDEN • WHISKERS & WAVES', {
-          fontFamily: '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif',
-          fontSize: '8px',
-          fontStyle: 'bold',
-          color: '#4a2f22',
-          resolution: 2,
-        })
-        .setOrigin(0, 0.5),
+      makePixelText(this, 16, 250, '★ KITTY GARDEN • WHISKERS & WAVES', {
+        font: 'pixel_sm_plain',
+        color: 0x3b2621,
+        originX: 0,
+        originY: 0.5,
+      }),
     );
     overlay.add(
-      this.add
-        .text(16, 262, `${moodLbl} • ${weatherLbl}`, {
-          fontFamily: '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif',
-          fontSize: '6px',
-          fontStyle: 'bold',
-          color: '#8a684d',
-          resolution: 2,
-        })
-        .setOrigin(0, 0.5),
+      makePixelText(this, 16, 262, `${moodLbl} • ${weatherLbl}`, {
+        font: 'pixel_sm_plain',
+        color: 0x6f513d,
+        originX: 0,
+        originY: 0.5,
+      }),
     );
 
     // Separate action pills group so PNG snapshots capture the pure Polaroid without buttons!
@@ -1853,15 +2057,44 @@ export class GardenScene extends Phaser.Scene {
     }
   }
 
+  private getMoodLabel(lang: 'en' | 'vi'): string {
+    const m = store.state.settings.skyMood;
+    if (m === 'day') return t(lang, 'moodDay');
+    if (m === 'night') return t(lang, 'moodNight');
+    if (m === 'auto') return t(lang, 'moodAuto');
+    return t(lang, 'moodSunset');
+  }
+
   private refreshHud(): void {
     if (!this.coinTxt?.active) return;
     const lang = store.state.settings.lang;
     this.coinTxt.setText(`${store.state.coins}g`);
+    fitPixelText(this.coinTxt, 50);
     this.fishTxt.setText(`${totalBagFishCount(store.state)}`);
     this.squadTxt.setText(`${store.state.ownedCats.length}/${CAT_BREEDS.length}`);
+
     this.hintTxt.setText(t(lang, 'petHint'));
-    this.weatherBtnTxt?.setText(getWeatherLabel(store.state.settings.weather, lang).toUpperCase());
-    this.moodBtnTxt?.setText(store.state.settings.skyMood.toUpperCase());
+    fitPixelText(this.hintTxt, 404);
+    if (this.hintRibbon?.active) {
+      const hw = Math.round(this.hintTxt.getTextBounds(false).local.width);
+      const rw = Math.min(420, hw + 14);
+      const rx = Math.round(this.hintTxt.x - rw / 2);
+      this.hintRibbon.clear();
+      this.hintRibbon.fillStyle(0x18101c, 0.55);
+      this.hintRibbon.fillRect(rx, 224, rw, 13);
+      this.hintRibbon.fillStyle(0x18101c, 0.32);
+      this.hintRibbon.fillRect(rx - 1, 225, 1, 11);
+      this.hintRibbon.fillRect(rx + rw, 225, 1, 11);
+    }
+
+    if (this.weatherBtnTxt?.active) {
+      this.weatherBtnTxt.setText(getWeatherLabel(store.state.settings.weather, lang).toUpperCase());
+      fitPixelText(this.weatherBtnTxt, 52);
+    }
+    if (this.moodBtnTxt?.active) {
+      this.moodBtnTxt.setText(this.getMoodLabel(lang));
+      fitPixelText(this.moodBtnTxt, 46);
+    }
   }
 
   private drawAnimatedPond(tSec: number, dt: number): void {
@@ -1872,9 +2105,10 @@ export class GardenScene extends Phaser.Scene {
     const isNight = mood === 'night';
     const isSunset = mood === 'sunset';
 
-    // Stepped teal water tiers (SpriteCook multi-layer pond recipe matching Ref #4!)
+    // Stepped teal water tiers + subtle emerald-to-teal shoreline shelf (KG-103!)
     const deepCol = isNight ? 0x132b3d : 0x1e4e61;
     const midCol = isNight ? 0x1f455e : 0x2d6f82;
+    const shelfCol = isNight ? 0x245666 : 0x3b8a82;
     const shallowCol = isNight ? 0x2e607a : 0x438e9e;
     const reflCol = isSunset ? 0xf5c892 : isNight ? 0x7398c2 : 0x99d6db;
 
@@ -1890,9 +2124,16 @@ export class GardenScene extends Phaser.Scene {
       const w = rx - lx;
       if (w <= 4) continue;
 
-      // Base mid teal
-      g.fillStyle(midCol, 1);
+      // Subtle emerald-to-teal outer shallow shelf hugging recessed bank
+      g.fillStyle(shelfCol, 1);
       g.fillRect(lx, y, w, 2);
+
+      // Base mid teal inset inside the emerald rim shelf
+      const shelfInset = Math.abs(dy) > 0.78 ? 2 : 6;
+      if (w > shelfInset * 2 + 2) {
+        g.fillStyle(midCol, 1);
+        g.fillRect(lx + shelfInset, y, w - shelfInset * 2, 2);
+      }
 
       // Northern shore overhanging tree reflection shadow band
       if (y < POND_CY - 22) {
@@ -1982,9 +2223,13 @@ export class GardenScene extends Phaser.Scene {
       g.strokeEllipse(Math.round(rp.x), Math.round(rp.y), Math.round(rp.r * 2), Math.round(rp.r * 1.1));
     }
 
-    // Bobbing lily pads & swaying cattails
+    // Bobbing lily pads, gentle shoreline foam arcs & swaying cattails
     for (const lp of this.lilyPads) {
       lp.img.y = Math.round(lp.baseY + Math.sin(tSec * 2.0 + lp.phase) * 1.2);
+    }
+    for (const fm of this.pondFoams) {
+      fm.img.y = Math.round(fm.baseY + Math.sin(tSec * 1.8 + fm.phase) * 0.6);
+      fm.img.setAlpha(0.42 + 0.26 * Math.sin(tSec * 2.3 + fm.phase));
     }
     for (const ct of this.cattails) {
       ct.img.angle = Math.sin(tSec * 2.2 + ct.phase) * 4.5;
@@ -2346,24 +2591,5 @@ export class GardenScene extends Phaser.Scene {
     this.cameras.main.setZoom(this.zoomLevel);
     const { scrollX, scrollY } = computeZoomScroll(this.camFocusX, this.camFocusY, this.zoomLevel);
     this.cameras.main.setScroll(scrollX, scrollY);
-  }
-}
-
-function drawPixelOval(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  rx: number,
-  ry: number,
-  fill: string,
-): void {
-  ctx.fillStyle = fill;
-  const step = 2;
-  for (let dy = -ry; dy <= ry; dy += step) {
-    for (let dx = -rx; dx <= rx; dx += step) {
-      if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) {
-        ctx.fillRect(Math.round(cx + dx), Math.round(cy + dy), step, step);
-      }
-    }
   }
 }

@@ -21,10 +21,19 @@ export class BootScene extends Phaser.Scene {
       barFill.destroy();
     });
 
+    // Crisp 1-bit pixel bitmap fonts (ASCII + full 134 Vietnamese + game glyphs)
+    this.load.bitmapFont('pixel_sm_outline', './assets/fonts/pixel_sm_outline.png', './assets/fonts/pixel_sm_outline.xml');
+    this.load.bitmapFont('pixel_sm_plain', './assets/fonts/pixel_sm_plain.png', './assets/fonts/pixel_sm_plain.xml');
+    this.load.bitmapFont('pixel_lg_outline', './assets/fonts/pixel_lg_outline.png', './assets/fonts/pixel_lg_outline.xml');
+
     // Relative `./assets/...` paths for Web, itch.io, Discord Activity & Electron portability
     this.load.image('art_title_hero', './assets/art/title_hero.png');
     this.load.image('art_story_crow', './assets/art/story_crow_crown.png');
     this.load.image('art_ending_feast', './assets/art/story_ending_feast.png');
+
+    this.load.spritesheet('meadow_tiles_hd', './assets/sprites/meadow_tiles_hd.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('pond_rim_details', './assets/sprites/pond_rim_details.png', { frameWidth: 16, frameHeight: 16 });
+    this.load.spritesheet('ui_frames', './assets/sprites/ui_frames.png', { frameWidth: 32, frameHeight: 32 });
 
     this.load.spritesheet('cats_sheet', './assets/sprites/cats_sheet.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('hats_sheet', './assets/sprites/hats_sheet.png', { frameWidth: 32, frameHeight: 32 });

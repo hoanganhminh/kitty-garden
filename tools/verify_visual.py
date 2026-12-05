@@ -207,6 +207,20 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "09b_grill_done.png"))
             print("Saved 09b_grill_done.png")
 
+            # Switch to GardenScene in Vietnamese (VI) to verify crisp BMFont diacritics live!
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('GardenScene')")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.setLang)", timeout=10000)
+            page.wait_for_timeout(450)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.setLang('vi')")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.setLang)", timeout=10000)
+            page.wait_for_timeout(750)
+            page.screenshot(path=str(OUT_DIR / "13_garden_vi.png"))
+            print("Saved 13_garden_vi.png")
+            # Restore English before capturing ending story scene
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.setLang('en')")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.go)", timeout=10000)
+            page.wait_for_timeout(450)
+
             # Switch to Sunset Sardine Feast Ending StoryScene (advance to beat 2 Mochi & reveal full text!)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.go('StoryScene', { mode: 'ending', nextScene: 'GardenScene' })")
             page.wait_for_timeout(1600)
@@ -231,7 +245,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 18 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 19 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

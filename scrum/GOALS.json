@@ -2,8 +2,8 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.9.0",
-  "currentSprint": 10,
+  "version": "0.10.0",
+  "currentSprint": 11,
   "totalSprintsPlanned": 18,
   "autoEvolveThreshold": 25,
   "goals": [
@@ -135,7 +135,7 @@
       "id": "GOAL-10",
       "sprint": 10,
       "name": "True Crisp Pixel Bitmap Font & High-Detail Texture Upgrade Pass (Meadow/Pond/UI 9-Slice)",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "Custom deterministic bitmap pixel font atlas (small HUD + bold header) supporting full ASCII & Vietnamese diacritics with zero blurry/spindly system canvas strokes",
         "All primary HUD, modal headers, dialogue & floating popups migrated to integer-snapped crisp pixel BitmapText",

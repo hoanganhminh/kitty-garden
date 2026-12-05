@@ -38,10 +38,23 @@
   - *Win*: Polaroid Photo Mode PNG export, touch battle pads, first-time `♥ PET ME!` signifier, JSON Save Export, GitHub Pages CI, `3.32 MB` itch.io zip, and crisp `917 KB` 60-frame gameplay GIF in `README.md`.
   - *Lesson*: Bind custom pixel cursors via runtime canvas data URLs instead of CSS static URLs to eliminate Vite relative-base build warnings (`0` warnings achieved). Polaroid capture revealed that transient toasts/helpers must be explicitly suppressed during snapshots (tracked in Sprint 8 `KG-083`).
 
-## Golden Technical Playbook (Carry Forward into Sprints 8–12)
+- **Sprint 8 (Daily Quests, Save Import, Story Viewer & Clean Photo Mode — `v0.8.0`, `9.5/10`)**:
+  - *Win*: Deterministic date-seeded `dailyQuests.ts`, safe JSON Save Import w/ migration guards, quick Prologue/Ending replay buttons, spotless Polaroid Photo Mode suppressing toasts & floating pond hints (`10_photo_mode.png`: `9.6/10`), **38/38** Vitest tests, **17/17** scenes @ 0 errors.
+  - *Lesson*: Suppressing transient UI overlays explicitly during snapshot capture eliminates accidental toast clutter in souvenir exports. Pure delta-based quest tracking keeps daily resets deterministic and trivial to unit-test.
+- **Sprint 9 (Camera Zoom, Deep World Objects, Critters & Crowned Mochi — `v0.9.0`, `8369ec6`, `9.7/10`)**:
+  - *Win*: Nearest-neighbor `1×/1.5×/2×` camera zoom (`cameraZoom.ts`), 11+ interactive woodland objects & living pond/meadow critters, `portrait_mochi_crown.png` (`08_ending.png`: **`9.9/10`**, `10_photo_mode.png`: **`9.8/10`**), mega-roadmap expanded through `GOAL-18` (49 open `[ ]` tasks), **41/41** Vitest tests, **18/18** scenes @ 0 errors.
+  - *Lessons*:
+    - **`uiCam` layer isolation for zoom & modals**: A dedicated `POST_UPDATE` `syncCameraLayers()` split (world `depth < 850` on `cameras.main`, UI/modals/toasts/Polaroid `depth >= 850` on un-zoomed `uiCam`) paired with `cameras.main.getWorldPoint()` pointer projection keeps HUD elements locked razor-sharp `1:1` with zero doubling, distortion, or edge clipping across zoom levels.
+    - **Binary-alpha MD5 preservation checks**: Verifying strict `[0, 255]` alpha across all `36/36` sheets *plus* checking byte-identical MD5 hashes on untouched sheets (`33/33` preserved) prevents accidental sprite regressions whenever `tools/generate_sprites.py` grows.
+    - **Anti-stop `/goal` v2 discipline**: Never emit a premature completion tag (`<!-- GOAL_COMPLETE -->`) before reaching the full milestone target — codified in `docs/OVERNIGHT_GOAL_PROMPT.md` so autonomous multi-sprint loops stay relentless.
+    - **Why true bitmap pixel fonts matter at `480×270`**: System canvas `Phaser.GameObjects.Text` introduces sub-pixel anti-aliasing, gray halo fringes, and spindly 1px strokes at tiny virtual resolutions (exposed even more sharply at `2×` zoom). Custom deterministic binary-alpha BMFont atlases lock every glyph pixel—including stacked Vietnamese diacritics—cleanly onto the integer pixel grid (Sprint 10 `KG-100..101`).
+
+## Golden Technical Playbook (Carry Forward into Sprints 10–18)
 1. **Un-shaded `uiCam` separation**: Any scene with GLSL refraction, snowfall distortion, or fog post-FX keeps HUD, gauges, and modals on an un-shaded pixel-locked camera.
 2. **Binary-alpha contact-sheet gate**: Every `tools/generate_sprites.py` change enforces strict `[0, 255]` alpha, dark outlines (`#1c1420` / `#1e1722`), shared baseline grounding, and 2×/4× visual inspection.
 3. **Organic circular glow halos**: Lamps, fireflies, hibachi embers, moon-lanterns, and spooky wisps use concentric low-alpha `fillCircle` / `fillEllipse` steps — never flat boxes.
 4. **Integer `1:1` portraits & crisp bounds**: Render `32×32` dialogue busts at integer scale with generous padded frames (`h >= 46`) and readable contrast.
 5. **Single-source frame-index maps**: Export named constants (e.g., `PORTRAIT_INDEX`, `DECOR_FRAME`, `HAT_SHEET_MAP`) agreed between `art-agent` and `po-agent` before implementing dialogue or new cosmetic packs (`KG-092`, `KG-100`, `KG-114`).
-6. **Pure systems + safe save migration**: Every new mini-game or mechanic (`dailyQuests`, `lilyHopSim`, `pairBonds`, `bossRushSim`) begins as pure TypeScript under `src/systems/` with deterministic Vitest coverage and additive save-schema migration.
+6. **Pure systems + safe save migration**: Every new mini-game or mechanic (`dailyQuests`, `cameraZoom`, `lilyHopSim`, `pairBonds`, `bossRushSim`) begins as pure TypeScript under `src/systems/` with deterministic Vitest coverage and additive save-schema migration.
+7. **Deterministic asset regression guard**: Check byte-identical MD5 hashes on untouched sprite sheets after `npm run assets:generate` to confirm zero unintended pixel drift.
+8. **Grid-locked bitmap typography**: Prefer deterministic binary-alpha `BitmapText` atlases over system canvas `Text` at `480×270` to eliminate sub-pixel aliasing and guarantee crisp `EN`/`VI` readability at both `1×` and `2×` zoom.

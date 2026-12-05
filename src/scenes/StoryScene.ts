@@ -5,7 +5,7 @@ import { sound } from '../audio/SoundEngine.ts';
 import { playSceneEnterTransition, transitionToScene } from '../fx/PixelTransition.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
 import { store } from '../systems/store.ts';
-import { drawWoodPanel, makeWoodButton, pixelTextStyle } from '../ui/PixelUi.ts';
+import { cssColorToHex, makeNineSlicePanel, makePixelText, makeWoodButton, sanitizePixelText } from '../ui/PixelUi.ts';
 
 export class StoryScene extends Phaser.Scene {
   private beatIdx = 0;
@@ -14,9 +14,9 @@ export class StoryScene extends Phaser.Scene {
   private mode: 'prologue' | 'ch1_win' | 'ending' = 'prologue';
   private artImg!: Phaser.GameObjects.Image;
   private portraitImg!: Phaser.GameObjects.Image;
-  private speakerTxt!: Phaser.GameObjects.Text;
-  private bodyTxt!: Phaser.GameObjects.Text;
-  private pageTxt!: Phaser.GameObjects.Text;
+  private speakerTxt!: Phaser.GameObjects.BitmapText;
+  private bodyTxt!: Phaser.GameObjects.BitmapText;
+  private pageTxt!: Phaser.GameObjects.BitmapText;
   private fullText = '';
   private revealIdx = 0;
   private typeTimer?: Phaser.Time.TimerEvent;
@@ -63,34 +63,51 @@ export class StoryScene extends Phaser.Scene {
             ? 'CHƯƠNG 1 HOÀN THÀNH: ĐUỔI ĐƯỢC NAM TƯỚC QUẠ!'
             : 'CHAPTER 1 CLEAR: FEATHERS SCATTERED!'
           : t(lang, 'prologueHeader');
-    this.add
-      .text(12, 8, header, pixelTextStyle(7, '#ffd57a', 2))
-      .setOrigin(0, 0.5)
-      .setDepth(12);
+    makePixelText(this, 12, 8, header, {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#ffd57a',
+      originX: 0,
+      originY: 0.5,
+      depth: 12,
+    });
 
-    this.pageTxt = this.add
-      .text(468, 8, `1 / ${this.beats.length}`, pixelTextStyle(7, '#d8c5b4', 2))
-      .setOrigin(1, 0.5)
-      .setDepth(12);
+    this.pageTxt = makePixelText(this, 468, 8, `1 / ${this.beats.length}`, {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#d8c5b4',
+      originX: 1,
+      originY: 0.5,
+      depth: 12,
+    });
 
-    // Dialogue wooden frame + warm parchment portrait box!
-    const panel = this.add.graphics().setDepth(15);
-    drawWoodPanel(panel, 10, 194, 460, 70, 0x2d1d26, 0xa86f42, 0.98);
-    drawWoodPanel(panel, 17, 200, 58, 58, 0xf2e2c4, 0xc78f54, 1);
+    // Dialogue 9-slice walnut brass frame + warm cream parchment portrait mat!
+    makeNineSlicePanel(this, 10, 192, 460, 74, 0, 15);
+    makeNineSlicePanel(this, 20, 202, 54, 54, 1, 16);
 
     this.portraitImg = this.add
-      .image(46, 229, 'portraits_sheet', 4)
-      .setScale(1.55)
+      .image(47, 229, 'portraits_sheet', 4)
+      .setScale(1)
       .setDepth(20);
 
-    this.speakerTxt = this.add.text(84, 203, '', pixelTextStyle(9, '#ffd57a', 2)).setDepth(20);
-    this.bodyTxt = this.add
-      .text(84, 217, '', {
-        ...pixelTextStyle(8, '#fff4dc', 1.5),
-        wordWrap: { width: 298 },
-        lineSpacing: 3,
-      })
-      .setDepth(20);
+    this.speakerTxt = makePixelText(this, 82, 200, '', {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#ffd36e',
+      originX: 0,
+      originY: 0,
+      depth: 20,
+    });
+    this.bodyTxt = makePixelText(this, 82, 214, '', {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#fff4dc',
+      originX: 0,
+      originY: 0,
+      maxWidth: 300,
+      lineSpacing: 1,
+      depth: 20,
+    });
 
     makeWoodButton(this, {
       x: 426,
@@ -147,20 +164,20 @@ export class StoryScene extends Phaser.Scene {
     } else {
       this.portraitImg.setFrame(beat.portraitFrame ?? 4);
     }
-    this.portraitImg.setScale(1.35);
+    this.portraitImg.setScale(0.86);
     this.tweens.killTweensOf(this.portraitImg);
     this.tweens.add({
       targets: this.portraitImg,
-      scale: 1.55,
+      scale: 1,
       duration: 220,
       ease: 'Back.Out',
     });
 
-    this.speakerTxt.setText(lang === 'vi' ? beat.speakerVi : beat.speaker);
-    this.speakerTxt.setColor(beat.color);
-    this.pageTxt.setText(`${this.beatIdx + 1} / ${this.beats.length}`);
+    this.speakerTxt.setText(sanitizePixelText(lang === 'vi' ? beat.speakerVi : beat.speaker));
+    this.speakerTxt.setTint(cssColorToHex(beat.color || '#ffd36e'));
+    this.pageTxt.setText(sanitizePixelText(`${this.beatIdx + 1} / ${this.beats.length}`));
 
-    this.fullText = lang === 'vi' ? beat.textVi : beat.text;
+    this.fullText = sanitizePixelText(lang === 'vi' ? beat.textVi : beat.text);
     this.typeTimer?.remove(false);
     // Show first line briskly via cozy typewriter effect
     this.revealIdx = Math.min(this.fullText.length, 2);

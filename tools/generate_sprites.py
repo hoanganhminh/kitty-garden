@@ -8102,6 +8102,424 @@ def build_portrait_mochi_crown() -> Image.Image:
 
 
 # =============================================================================
+# 37. MEADOW TILES HD — 128 x 32 (4 seamless 32x32 earthy-olive ground tiles)
+# Palette matched to ref_04_woodland_pond_water.jpg (opaque alpha 255, zero seams!)
+# 0:olive lawn, 1:clover cluster, 2:wildflower pocket, 3:mossy shade tile
+# =============================================================================
+def _meadow_base_tile(seed_phase: float = 0.0) -> PixelCanvas:
+    """Shared periodic toroidal 32x32 earthy-olive base so ANY two tiles meet seamlessly!"""
+    c = PixelCanvas(32, 32)
+    c_mid = hx("#5b6e2f")
+    c_sh = hx("#4e6127")
+    c_hi = hx("#687c37")
+    c_dp = hx("#425321")
+    for y in range(32):
+        # Smooth periodic torus coordinates (matches cleanly at x=0/31 and y=0/31!)
+        sy = 2.0 * math.pi * y / 32.0
+        for x in range(32):
+            sx = 2.0 * math.pi * x / 32.0
+            # Edge-locked shared wave (independent of tile variant on border, subtle blend inside!)
+            ex = min(x, 31 - x) / 6.0
+            ey = min(y, 31 - y) / 6.0
+            interior = min(1.0, max(0.0, min(ex, ey)))
+            shared = (
+                0.48 * math.sin(sx + sy)
+                + 0.32 * math.cos(2.0 * sx - sy)
+                + 0.20 * math.sin(sx - 2.0 * sy)
+            )
+            local = 0.42 * math.sin(2.0 * sx + seed_phase) * math.cos(2.0 * sy - seed_phase)
+            val = shared * (1.0 - 0.45 * interior) + (shared * 0.55 + local) * interior
+            dith = (BAYER_4X4[y & 3, x & 3] - 0.5) * 0.46
+            v = val + dith
+            if v > 0.36:
+                col = c_hi
+            elif v > -0.28:
+                col = c_mid
+            elif v > -0.78:
+                col = c_sh
+            else:
+                col = c_dp
+            c.px(x, y, col)
+    return c
+
+
+def build_meadow_tiles_hd() -> Image.Image:
+    """128 x 32 (4 seamless 32x32 opaque earthy-olive woodland meadow tiles)."""
+    sheet = Image.new("RGBA", (128, 32), hx("#5b6e2f"))
+    c_mid = hx("#5b6e2f")
+    c_sh = hx("#4e6127")
+    c_hi = hx("#687c37")
+    c_lit = hx("#758c3e")
+    c_dp = hx("#425321")
+    c_clv_d = hx("#3c4e1e")
+    c_clv_l = hx("#728a3d")
+
+    # Tile 0: soft textured olive lawn w/ delicate 2px angled grass blades & warm moss mottling
+    t0 = _meadow_base_tile(0.0)
+    blades_0 = [
+        (5, 6, -1), (14, 9, 1), (24, 5, -1), (9, 16, 1), (19, 14, -1),
+        (26, 18, 1), (6, 25, 1), (15, 24, -1), (23, 27, -1), (11, 12, -1),
+    ]
+    for bx, by, lean in blades_0:
+        t0.px(bx, by, c_dp)
+        t0.px(bx, by - 1, c_sh)
+        t0.px(bx + lean, by - 2, c_hi if (bx + by) % 2 == 0 else c_lit)
+        if (bx + by) % 3 == 0:
+            t0.px(bx + 1, by, c_sh)
+            t0.px(bx + 1, by - 1, c_hi)
+    paste_frame(sheet, t0.to_image(), 0, 0, 32, 32)
+
+    # Tile 1: clover-cluster meadow tile w/ 3-leaf pixel clovers (#3c4e1e / #728a3d)
+    t1 = _meadow_base_tile(1.4)
+    for cx, cy in [(8, 9), (12, 12), (22, 8), (19, 21), (24, 24), (8, 24), (15, 17)]:
+        t1.px(cx, cy + 1, c_clv_d)
+        t1.px(cx - 1, cy, c_clv_l)
+        t1.px(cx + 1, cy, c_hi)
+        t1.px(cx, cy - 1, c_clv_l)
+        t1.px(cx, cy, c_clv_d)
+        if (cx + cy) % 2 == 0:
+            t1.px(cx - 1, cy + 1, c_dp)
+            t1.px(cx + 1, cy + 1, c_clv_d)
+    # Soft balancing tiny grass ticks
+    for bx, by in [(5, 17), (26, 14), (16, 6)]:
+        t1.px(bx, by, c_dp); t1.px(bx, by - 1, c_hi)
+    paste_frame(sheet, t1.to_image(), 1, 0, 32, 32)
+
+    # Tile 2: dappled wildflower pocket w/ tiny cream daisies & golden buttercup flecks
+    t2 = _meadow_base_tile(2.7)
+    d_w = hx("#f2e8ce")
+    d_s = hx("#d4c4a1")
+    y_h = hx("#f0ca54")
+    y_m = hx("#c99930")
+    # Tiny cream woodland daisies nestled in soft dark-olive leaves
+    for fx, fy in [(9, 10), (22, 14), (12, 23)]:
+        t2.px(fx - 1, fy + 1, c_clv_d); t2.px(fx + 1, fy + 1, c_clv_d); t2.px(fx, fy + 1, c_dp)
+        t2.px(fx, fy - 1, d_w); t2.px(fx - 1, fy, d_w); t2.px(fx + 1, fy, d_s)
+        t2.px(fx, fy, y_h)
+    # Delicate golden buttercup flecks!
+    for fx, fy in [(16, 8), (24, 24), (6, 19), (18, 20), (13, 14)]:
+        t2.px(fx, fy + 1, c_clv_d)
+        t2.px(fx, fy, y_h if (fx + fy) % 2 == 0 else y_m)
+        if fx in (16, 24):
+            t2.px(fx + 1, fy, y_m)
+            t2.px(fx - 1, fy + 1, c_sh)
+    for bx, by in [(5, 7), (26, 8), (8, 27), (20, 27)]:
+        t2.px(bx, by, c_dp); t2.px(bx + 1, by - 1, c_lit)
+    paste_frame(sheet, t2.to_image(), 2, 0, 32, 32)
+
+    # Tile 3: lush mossy shade tile near trees/pond w/ velvety organic shade + damp specks (zero harsh checker!)
+    t3 = _meadow_base_tile(4.1)
+    c_moss_d = hx("#39491d")
+    for y in range(32):
+        for x in range(32):
+            nx = (x - 15.5) / 14.0
+            ny = (y - 15.5) / 13.5
+            wob = 0.14 * math.sin(nx * 4.0 + ny * 3.0) + 0.10 * math.cos(nx * 3.0 - ny * 5.0)
+            dist = math.hypot(nx, ny) + wob
+            b = BAYER_4X4[y & 3, x & 3]
+            if dist < 0.44:
+                t3.px(x, y, c_moss_d if ((x * 5 + y * 11) % 7 == 0) else c_dp)
+            elif dist < 0.68:
+                t3.px(x, y, c_dp if b < (0.68 - dist) / 0.24 else c_sh)
+            elif dist < 0.90 and b < (0.90 - dist) / 0.28:
+                t3.px(x, y, c_sh)
+    # Soft velvety moss cushion highlights & damp specks
+    for mx, my in [(10, 11), (19, 10), (13, 17), (21, 19), (11, 22), (17, 24)]:
+        t3.px(mx, my, c_hi); t3.px(mx + 1, my, c_mid)
+        t3.px(mx, my + 1, c_moss_d); t3.px(mx + 1, my + 1, c_dp)
+    paste_frame(sheet, t3.to_image(), 3, 0, 32, 32)
+
+    return sheet
+
+
+# =============================================================================
+# 38. POND RIM DETAILS — 96 x 16 (6 x 16x16 shoreline embellishments, binary alpha)
+# 0:pebble pair, 1:grass left-draped, 2:grass right-draped,
+# 3:water-foam arc, 4:stepping stone, 5:mini pink lotus bud on pad
+# =============================================================================
+def build_pond_rim_details() -> Image.Image:
+    """96 x 16 (16x16, 6 cols x 1 row) crisp dark-outlined pond shoreline embellishments."""
+    sheet = Image.new("RGBA", (96, 16), TRANSPARENT)
+    r_sp = hx("#b0bab8")
+    r_hi = hx("#8f9c9a")
+    r_md = hx("#636e70")
+    r_dk = hx("#40484d")
+    r_dp = hx("#282f36")
+    g0 = hx("#293d26")
+    g1 = hx("#46612d")
+    g2 = hx("#69873d")
+    g3 = hx("#95b254")
+    g4 = hx("#b8cc6e")
+
+    # 0: mossy shore pebble pair
+    c0 = PixelCanvas(16, 16)
+    c0.ellipse_shaded(6.0, 9.5, 4.2, 3.0, r_hi, r_md, r_dk, spec=r_sp, lx=-0.35, ly=-0.65)
+    c0.hline(3, 9, 12, r_dp)
+    c0.ellipse(5.5, 7.2, 2.8, 1.1, g2); c0.hline(4, 6, 6, g3); c0.px(7, 8, g1)
+    c0.ellipse_shaded(11.8, 11.0, 2.4, 1.9, r_hi, r_md, r_dp, lx=-0.3, ly=-0.6)
+    c0.px(11, 9, g3)
+    paste_frame(sheet, c0.outlined(INK), 0, 0, 16, 16)
+
+    # 1: overhanging olive grass tuft (left-draped over pond rim!)
+    c1 = PixelCanvas(16, 16)
+    c1.ellipse(10.5, 9.0, 3.2, 2.2, g0)
+    c1.hline(8, 13, 8, g1)
+    blades_l = [
+        (12, 5, 3), (11, 3, 5), (10, 2, 8), (9, 3, 12), (11, 6, 13), (13, 9, 4), (12, 10, 12),
+    ]
+    for bx, tx, ty in blades_l:
+        steps = 8
+        for s in range(steps + 1):
+            t = s / steps
+            px = bx + (tx - bx) * (t ** 1.15)
+            py = 8.5 + (ty - 8.5) * (t ** 1.25)
+            col = g0 if t < 0.25 else (g1 if t < 0.5 else (g2 if t < 0.78 else (g3 if t < 0.94 else g4)))
+            c1.px(int(round(px)), int(round(py)), col)
+    paste_frame(sheet, c1.outlined(INK), 1, 0, 16, 16)
+
+    # 2: overhanging olive grass tuft (right-draped over pond rim!)
+    c2 = PixelCanvas(16, 16)
+    c2.ellipse(5.2, 9.0, 3.2, 2.2, g0)
+    c2.hline(3, 7, 8, g1)
+    blades_r = [
+        (4, 11, 3), (5, 13, 6), (6, 14, 9), (7, 12, 12), (5, 9, 13), (3, 7, 4), (4, 6, 12),
+    ]
+    for bx, tx, ty in blades_r:
+        steps = 8
+        for s in range(steps + 1):
+            t = s / steps
+            px = bx + (tx - bx) * (t ** 1.15)
+            py = 8.5 + (ty - 8.5) * (t ** 1.25)
+            col = g0 if t < 0.25 else (g1 if t < 0.5 else (g2 if t < 0.78 else (g3 if t < 0.94 else g4)))
+            c2.px(int(round(px)), int(round(py)), col)
+    c2.px(11, 3, hx("#fff5c2"))  # Tiny sunny sprout bud!
+    paste_frame(sheet, c2.outlined(INK), 2, 0, 16, 16)
+
+    # 3: subtle shoreline pixel water-foam arc (#b8e8ea / #72bac4 + crisp #e8f5ee crest)
+    c3 = PixelCanvas(16, 16)
+    fm_w = hx("#e8f5ee")
+    fm_l = hx("#b8e8ea")
+    fm_m = hx("#72bac4")
+    fm_d = hx("#235d6e")
+    arc_pts = [(2, 10), (3, 9), (4, 8), (5, 8), (6, 7), (7, 7), (8, 7), (9, 7), (10, 8), (11, 8), (12, 9), (13, 10)]
+    for i, (ax, ay) in enumerate(arc_pts):
+        c3.px(ax, ay + 1, fm_m)
+        c3.px(ax, ay, fm_w if i in (2, 4, 5, 6, 8, 9) else fm_l)
+        if 3 <= i <= 8:
+            c3.px(ax, ay + 2, fm_d if i % 2 == 0 else fm_m)
+    # Tiny crisp drifting foam dots near arc tips
+    c3.px(4, 11, fm_l); c3.px(11, 11, fm_l); c3.px(7, 10, fm_w); c3.px(14, 11, fm_m); c3.px(1, 11, fm_m)
+    paste_frame(sheet, c3.to_image(), 3, 0, 16, 16)
+
+    # 4: flat warm stepping stone w/ moss corner
+    c4 = PixelCanvas(16, 16)
+    st_sp = hx("#c7bfb0")
+    st_hi = hx("#aba293")
+    st_md = hx("#80786c")
+    st_dk = hx("#524d47")
+    c4.ellipse(7.5, 9.2, 5.8, 3.6, st_dk)
+    c4.ellipse(7.5, 8.2, 5.6, 3.2, st_md)
+    c4.ellipse(7.2, 7.8, 4.6, 2.3, st_hi)
+    c4.hline(5, 9, 6, st_sp); c4.px(4, 7, st_sp)
+    # Subtle weathered stone fissure
+    c4.px(9, 8, st_dk); c4.px(10, 9, st_dk); c4.px(8, 9, st_md)
+    # Cozy olive moss corner draping top-left!
+    for mx, my, mc in [(3, 6, g3), (4, 6, g4), (5, 6, g3), (3, 7, g2), (4, 7, g2), (5, 7, g1), (3, 8, g1)]:
+        c4.px(mx, my, mc)
+    paste_frame(sheet, c4.outlined(INK), 4, 0, 16, 16)
+
+    # 5: blooming mini pink lotus bud on dark-green pad highlight
+    c5 = PixelCanvas(16, 16)
+    c5.ellipse_shaded(7.5, 9.6, 5.6, 3.4, g2, g1, g0, lx=-0.3, ly=-0.6)
+    c5.hline(4, 8, 7, g3)
+    c5.erase(11, 10); c5.erase(12, 10); c5.erase(13, 10)  # Cute lily notch!
+    # Plump blooming pink lotus bud centered atop pad!
+    p_sp = hx("#ffe6f0")
+    p_hi = hx("#ff9ec0")
+    p_md = hx("#e36292")
+    p_dk = hx("#9e2c59")
+    c5.poly([(4, 8), (6, 5), (8, 9)], p_md)
+    c5.poly([(11, 8), (9, 5), (7, 9)], p_dk)
+    c5.poly([(5, 9), (7, 3), (8, 3), (10, 9)], p_hi)
+    c5.vline(7, 3, 7, p_sp); c5.px(8, 4, p_sp)
+    c5.hline(5, 10, 9, p_dk)
+    c5.px(8, 6, hx("#ffe166"))  # Tiny golden stamen peek!
+    paste_frame(sheet, c5.outlined(INK), 5, 0, 16, 16)
+
+    return sheet
+
+
+# =============================================================================
+# 39. UI FRAMES (9-SLICE) — 96 x 32 (3 x 32x32 panels for 8px corner insets!)
+# Strict binary alpha [0, 255], crisp #1c1420 1px outer border
+# 0: Walnut Wood & Brass, 1: Warm Parchment Card, 2: Dark Twilight Gold Badge
+# =============================================================================
+def build_ui_frames() -> Image.Image:
+    """96 x 32 (32x32, 3 cols x 1 row) hand-pixelled 9-slice UI panels for 8px corner insets."""
+    sheet = Image.new("RGBA", (96, 32), TRANSPARENT)
+
+    def _draw_rounded_frame(c: PixelCanvas, fill: RGBA) -> None:
+        """Chamfered 32x32 inner shape (leaves 1px corner notches so #1c1420 outer rim looks cozy!)."""
+        c.rect(2, 1, 29, 30, fill)
+        c.rect(1, 2, 30, 29, fill)
+
+    # --- COL 0: WALNUT WOOD & BRASS ---
+    w0 = PixelCanvas(32, 32)
+    wd_sp = hx("#c78d57")  # Top inner highlight bevel
+    wd_hi = hx("#9e673f")  # Lit walnut edge
+    wd_md = hx("#7a4c2f")  # Primary walnut rim
+    wd_dk = hx("#5a3622")  # Shaded walnut edge
+    wd_in = hx("#24161d")  # Crisp inner hairline
+    wd_bg = hx("#352226")  # Deep cozy panel fill
+    gd_sp = hx("#fff2a8")  # Brass rivet specular glint
+    gd_hi = hx("#f5c242")  # Brass highlight
+    gd_md = hx("#c48823")  # Brass body
+    gd_dk = hx("#6e4312")  # Brass shadow
+
+    _draw_rounded_frame(w0, wd_md)
+    # Clean horizontal & vertical bevels (uniform across x=8..23 & y=8..23 for seamless 9-slice!)
+    w0.hline(2, 29, 1, wd_hi)
+    w0.hline(1, 30, 2, wd_sp)  # Bright sunlit top edge
+    w0.hline(1, 30, 3, wd_hi)
+    w0.hline(1, 30, 4, wd_md)
+    w0.hline(1, 30, 27, wd_md)
+    w0.hline(1, 30, 28, wd_dk)
+    w0.hline(1, 30, 29, wd_dk)
+    w0.hline(2, 29, 30, hx("#422518"))
+    w0.vline(1, 2, 29, wd_hi)
+    w0.vline(2, 3, 28, wd_hi)
+    w0.vline(3, 3, 28, wd_md)
+    w0.vline(4, 4, 27, wd_md)
+    w0.vline(27, 4, 27, wd_dk)
+    w0.vline(28, 3, 28, wd_dk)
+    w0.vline(29, 3, 28, wd_dk)
+    w0.vline(30, 2, 29, hx("#422518"))
+    # Subtle horizontal wood-grain highlight along top inner bevel & side ribs (cleanly stretchable!)
+    w0.hline(5, 26, 5, wd_sp)
+    w0.hline(5, 26, 26, wd_dk)
+    w0.vline(5, 5, 26, wd_hi)
+    w0.vline(26, 5, 26, wd_dk)
+    # Crisp inner hairline #24161d + deep cozy fill #352226
+    w0.rect(6, 6, 25, 25, wd_in)
+    w0.rect(7, 7, 24, 24, wd_bg)
+    # Subtle inner top shadow strip inside panel for cozy recessed depth
+    w0.hline(7, 24, 7, hx("#2b1b1f"))
+    # Tiny repeating subtle wood-grain tone bands strictly inside 8..23? Keep pure for smooth linear stretch;
+    # rich wood grain ticks tucked inside the 8x8 corners!
+    for gx, gy in [(6, 3), (25, 3), (6, 28), (25, 28)]:
+        w0.px(gx, gy, wd_dk)
+    # Ornate chamfered brass corner brackets + gleaming gold brass rivets (strictly inside 0..7 & 24..31!)
+    corners = [(2, 2, 1, 1), (29, 2, -1, 1), (2, 29, 1, -1), (29, 29, -1, -1)]
+    for cx, cy, sx, sy in corners:
+        # L-shaped brass corner strap rim
+        for k in range(5):
+            w0.px(cx + sx * k, cy, gd_md if (sx > 0 and sy > 0) else gd_dk)
+            w0.px(cx, cy + sy * k, gd_md if sx > 0 else gd_dk)
+        w0.px(cx + sx, cy, gd_hi); w0.px(cx, cy + sy, gd_hi)
+        # 2x2 gleaming round brass rivet stud!
+        rx = min(cx + sx, cx + sx * 2)
+        ry = min(cy + sy, cy + sy * 2)
+        w0.rect(rx, ry, rx + 1, ry + 1, gd_hi)
+        w0.px(rx, ry, gd_sp)
+        w0.px(rx + 1, ry + 1, gd_dk)
+        # Crisp dark rivet-bracket corner pin
+        w0.px(cx + sx * 4, cy + sy * 4, gd_md)
+    # Clean crisp #1c1420 1px outer frame border
+    paste_frame(sheet, w0.outlined(INK), 0, 0, 32, 32)
+
+    # --- COL 1: WARM PARCHMENT CARD ---
+    p1 = PixelCanvas(32, 32)
+    pc_sp = hx("#fff9eb")  # Top cream sheen
+    pc_hi = hx("#efe0be")  # Warm parchment highlight
+    pc_md = hx("#d6be91")  # Shaded parchment edge
+    pc_dk = hx("#b09464")  # Deep antique rim
+    pc_st = hx("#9e7c51")  # Stitched cream border thread
+    pc_tr = hx("#5e412c")  # Dark walnut inner trim
+    pc_bg = hx("#f5e8cc")  # Clean cozy parchment interior fill
+
+    _draw_rounded_frame(p1, pc_hi)
+    # Outer antique beveled rim
+    p1.hline(2, 29, 1, pc_sp)
+    p1.hline(1, 30, 2, pc_hi)
+    p1.hline(1, 30, 29, pc_md)
+    p1.hline(2, 29, 30, pc_dk)
+    p1.vline(1, 2, 29, pc_hi)
+    p1.vline(30, 2, 29, pc_md)
+    # Dark walnut crisp inner trim line (#5e412c) at inset 3
+    p1.rect(3, 3, 28, 28, pc_tr)
+    p1.rect(4, 4, 27, 27, pc_md)
+    p1.rect(5, 5, 26, 26, pc_bg)
+    p1.hline(5, 26, 5, pc_sp)
+    p1.hline(5, 26, 26, pc_hi)
+    # Subtle antique corner notches & crisp hand-stitched corner accents (strictly inside 8x8 corners!)
+    for cx, cy, sx, sy in corners:
+        p1.px(cx + sx * 2, cy + sy * 2, pc_dk)
+        p1.px(cx + sx * 3, cy + sy * 3, pc_tr)
+        p1.px(cx + sx * 4, cy + sy * 4, pc_st)
+        p1.px(cx + sx * 5, cy + sy * 4, pc_md)
+        p1.px(cx + sx * 4, cy + sy * 5, pc_md)
+        p1.px(cx + sx * 4, cy + sy * 2, pc_sp)
+        p1.px(cx + sx * 2, cy + sy * 4, pc_sp)
+    # Clean stretch-safe delicate inner parchment rule along x=8..23 & y=8..23 (zero dash wobble!)
+    pc_rule = hx("#e3d0ab")
+    p1.hline(8, 23, 6, pc_rule); p1.hline(8, 23, 25, pc_rule)
+    p1.vline(6, 8, 23, pc_rule); p1.vline(25, 8, 23, pc_rule)
+    # Tiny antique corner notch cutouts on outer perimeter
+    p1.erase(2, 1); p1.erase(1, 2)
+    p1.erase(29, 1); p1.erase(30, 2)
+    p1.erase(2, 30); p1.erase(1, 29)
+    p1.erase(29, 30); p1.erase(30, 29)
+    paste_frame(sheet, p1.outlined(INK), 1, 0, 32, 32)
+
+    # --- COL 2: DARK TWILIGHT GOLD BADGE ---
+    t2 = PixelCanvas(32, 32)
+    pl_bg = hx("#271a2b")  # Deep twilight plum fill
+    pl_hi = hx("#3b2842")  # Subtle inner plum rim glow
+    pl_dk = hx("#1c1120")  # Deep groove between double gold rails
+    fg_w = hx("#fffbe0")   # Filigree star specular
+    fg_hi = hx("#ffe07d")  # Bright gold filigree
+    fg_md = hx("#d99f2b")  # Royal gold rail
+    fg_dk = hx("#8c5911")  # Antique bronze lower shade
+
+    _draw_rounded_frame(t2, pl_bg)
+    # Outer royal gold rail (inset 1..2)
+    t2.hline(2, 29, 1, fg_hi)
+    t2.hline(1, 30, 2, fg_md)
+    t2.hline(1, 30, 29, fg_md)
+    t2.hline(2, 29, 30, fg_dk)
+    t2.vline(1, 2, 29, fg_hi)
+    t2.vline(2, 2, 29, fg_md)
+    t2.vline(29, 2, 29, fg_md)
+    t2.vline(30, 2, 29, fg_dk)
+    # Deep twilight plum groove separating DOUBLE gold rim (inset 3)
+    t2.rect(3, 3, 28, 28, pl_dk)
+    # Inner fine gold filigree rail (inset 4)
+    t2.rect(4, 4, 27, 27, fg_md)
+    t2.hline(4, 27, 4, fg_hi)
+    t2.hline(4, 27, 27, fg_dk)
+    t2.vline(4, 4, 27, fg_hi)
+    t2.vline(27, 4, 27, fg_dk)
+    # Deep twilight plum interior w/ soft inner rim sheen at inset 5
+    t2.rect(5, 5, 26, 26, pl_hi)
+    t2.rect(6, 6, 25, 25, pl_bg)
+    # Ornate diamond-tipped golden filigree corner flourishes (inside 8x8 corners!)
+    for cx, cy, sx, sy in corners:
+        t2.px(cx, cy, fg_w)
+        t2.px(cx + sx, cy + sy, fg_hi)
+        t2.px(cx + sx * 2, cy + sy * 2, fg_w)
+        t2.px(cx + sx * 3, cy + sy * 2, fg_hi)
+        t2.px(cx + sx * 2, cy + sy * 3, fg_hi)
+        t2.px(cx + sx * 4, cy + sy * 4, fg_md)
+        t2.px(cx + sx * 3, cy + sy * 4, fg_hi)
+        t2.px(cx + sx * 4, cy + sy * 3, fg_hi)
+        t2.px(cx + sx * 5, cy + sy * 2, fg_hi)
+        t2.px(cx + sx * 2, cy + sy * 5, fg_hi)
+    paste_frame(sheet, t2.outlined(INK), 2, 0, 32, 32)
+
+    return sheet
+
+
+# =============================================================================
 # VERIFICATION & CONTACT SHEET GENERATOR
 # =============================================================================
 EXPECTED_FILES: List[Tuple[Path, int, int]] = [
@@ -8127,6 +8545,9 @@ EXPECTED_FILES: List[Tuple[Path, int, int]] = [
     (SPRITES_DIR / "flowers.png", 48, 12),
     (SPRITES_DIR / "props_extra.png", 192, 32),
     (SPRITES_DIR / "critters_sheet.png", 96, 32),
+    (SPRITES_DIR / "meadow_tiles_hd.png", 128, 32),
+    (SPRITES_DIR / "pond_rim_details.png", 96, 16),
+    (SPRITES_DIR / "ui_frames.png", 96, 32),
     (SPRITES_DIR / "cat_wagon.png", 64, 56),
     (SPRITES_DIR / "crow_tower.png", 64, 68),
     (SPRITES_DIR / "slash_arc.png", 84, 28),
@@ -8355,6 +8776,9 @@ def generate_all(make_contact: bool = False) -> None:
         (SPRITES_DIR / "flowers.png", build_flowers()),
         (SPRITES_DIR / "props_extra.png", build_props_extra()),
         (SPRITES_DIR / "critters_sheet.png", build_critters_sheet()),
+        (SPRITES_DIR / "meadow_tiles_hd.png", build_meadow_tiles_hd()),
+        (SPRITES_DIR / "pond_rim_details.png", build_pond_rim_details()),
+        (SPRITES_DIR / "ui_frames.png", build_ui_frames()),
         (SPRITES_DIR / "cat_wagon.png", build_cat_wagon()),
         (SPRITES_DIR / "crow_tower.png", build_crow_tower()),
         (SPRITES_DIR / "slash_arc.png", build_slash_arc()),
