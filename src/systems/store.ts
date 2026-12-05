@@ -5,10 +5,15 @@ import type { SizeCrown } from './fishingSim.ts';
 import type { ActiveBentoBuff } from './grillSim.ts';
 import {
   AMBIENT_CHANNELS,
-  isValidJukeboxTrack,
+  musicLibraryPickId,
+  removeMusicLibraryTrack,
   sanitizeAmbientMix,
+  sanitizeMusicLibrary,
+  sanitizeMusicPick,
+  upsertMusicLibrary,
   type AmbientChannelId,
-  type JukeboxTrackId,
+  type MusicLibraryTrack,
+  type MusicPickId,
 } from './jukebox.ts';
 import { isValidSeason, type SeasonId } from './seasons.ts';
 import type { TouchMode } from './touchInput.ts';
@@ -347,9 +352,8 @@ class GameStore {
 
   updateSettings(patch: Partial<SettingsState>): void {
     const next: SettingsState = { ...this.state.settings, ...patch };
-    if (patch.jukeboxTrack !== undefined && !isValidJukeboxTrack(patch.jukeboxTrack)) {
-      next.jukeboxTrack = this.state.settings.jukeboxTrack;
-    }
+    next.musicLibrary = sanitizeMusicLibrary(next.musicLibrary);
+    next.jukeboxTrack = sanitizeMusicPick(next.jukeboxTrack, next.musicLibrary);
     if (patch.ambientMix !== undefined) {
       next.ambientMix = sanitizeAmbientMix(patch.ambientMix);
     }
@@ -358,9 +362,26 @@ class GameStore {
     this.emit(true);
   }
 
-  setJukeboxTrack(id: JukeboxTrackId): void {
-    if (!isValidJukeboxTrack(id)) return;
-    this.state.settings.jukeboxTrack = id;
+  setJukeboxTrack(id: MusicPickId): void {
+    const pick = sanitizeMusicPick(id, this.state.settings.musicLibrary);
+    if (pick !== id) return;
+    this.state.settings.jukeboxTrack = pick;
+    sound.applySettings(this.state.settings);
+    this.emit(true);
+  }
+
+  addLibraryTrack(track: MusicLibraryTrack): void {
+    const library = upsertMusicLibrary(this.state.settings.musicLibrary, track);
+    if (!library.some((item) => item.videoId === track.videoId)) return;
+    this.state.settings.musicLibrary = library;
+    this.state.settings.jukeboxTrack = musicLibraryPickId(track.videoId);
+    sound.applySettings(this.state.settings);
+    this.emit(true);
+  }
+
+  removeLibraryTrack(videoId: string): void {
+    this.state.settings.musicLibrary = removeMusicLibraryTrack(this.state.settings.musicLibrary, videoId);
+    this.state.settings.jukeboxTrack = sanitizeMusicPick(this.state.settings.jukeboxTrack, this.state.settings.musicLibrary);
     sound.applySettings(this.state.settings);
     this.emit(true);
   }

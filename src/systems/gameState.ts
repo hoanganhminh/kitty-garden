@@ -13,7 +13,12 @@ import { createDefaultWeeklyArenaState, type WeeklyArenaSaveState } from './week
 import type { DailyQuestBoard } from './dailyQuests.ts';
 import type { SizeCrown } from './fishingSim.ts';
 import type { ActiveBentoBuff } from './grillSim.ts';
-import { defaultAmbientMix, type AmbientMixState, type JukeboxTrackId } from './jukebox.ts';
+import {
+  defaultAmbientMix,
+  type AmbientMixState,
+  type MusicLibraryTrack,
+  type MusicPickId,
+} from './jukebox.ts';
 import type { SeasonId } from './seasons.ts';
 import type { TouchMode } from './touchInput.ts';
 
@@ -51,7 +56,8 @@ export interface SettingsState {
   autoBattle: boolean;
   touchControls: TouchMode;
   season: SeasonId;
-  jukeboxTrack: JukeboxTrackId;
+  jukeboxTrack: MusicPickId;
+  musicLibrary: MusicLibraryTrack[];
   ambientMix: AmbientMixState;
   captainTitle?: string;
   reducedMotion?: boolean;
@@ -197,6 +203,7 @@ export function createInitialGameState(): GameStateData {
       touchControls: 'auto',
       season: 'summer',
       jukeboxTrack: 'auto',
+      musicLibrary: [],
       ambientMix: defaultAmbientMix(),
       captainTitle: 'meadow_squire',
       reducedMotion: false,

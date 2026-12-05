@@ -13,6 +13,7 @@ import { LilyHopScene } from './scenes/LilyHopScene.ts';
 import { RegattaScene } from './scenes/RegattaScene.ts';
 import { StoryScene } from './scenes/StoryScene.ts';
 import { TitleScene } from './scenes/TitleScene.ts';
+import { initMusicLibrary } from './ui/MusicLibrary.ts';
 import { initPortraitDeck } from './ui/PortraitDeck.ts';
 
 async function bootstrap(): Promise<void> {
@@ -38,6 +39,7 @@ async function bootstrap(): Promise<void> {
 
   const game = new Phaser.Game(config);
   const portraitDeck = initPortraitDeck(game);
+  initMusicLibrary();
   const applyPawCursor = () => {
     if (game.canvas) {
       game.canvas.style.cursor = "url('./assets/sprites/cursor_paw.png') 1 1, auto";

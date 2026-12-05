@@ -3,7 +3,10 @@ import {
   AMBIENT_CHANNELS,
   defaultAmbientMix,
   isValidJukeboxTrack,
+  libraryVideoId,
   sanitizeAmbientMix,
+  sanitizeMusicLibrary,
+  sanitizeMusicPick,
   type AmbientChannelId,
 } from '../systems/jukebox.ts';
 
@@ -137,13 +140,16 @@ export class SoundEngine {
     touchControls: 'auto',
     season: 'summer',
     jukeboxTrack: 'auto',
+    musicLibrary: [],
     ambientMix: defaultAmbientMix(),
   };
 
   applySettings(s: SettingsState): void {
+    const musicLibrary = sanitizeMusicLibrary(s.musicLibrary);
     this.settings = {
       ...s,
-      jukeboxTrack: isValidJukeboxTrack(s.jukeboxTrack) ? s.jukeboxTrack : 'auto',
+      musicLibrary,
+      jukeboxTrack: sanitizeMusicPick(s.jukeboxTrack, musicLibrary),
       ambientMix: sanitizeAmbientMix(s.ambientMix),
     };
     this.applyEffectiveBgm();
@@ -378,8 +384,9 @@ export class SoundEngine {
   }
 
   private resolveEffectiveTrack(): BgmTrack {
+    if (libraryVideoId(this.settings.jukeboxTrack)) return 'none';
     const locked = this.settings.jukeboxTrack;
-    if (locked && locked !== 'auto') {
+    if (isValidJukeboxTrack(locked) && locked !== 'auto') {
       return locked;
     }
     return this.requestedTrack;
