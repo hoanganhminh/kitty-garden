@@ -254,6 +254,18 @@ const EN = {
   portraitFlip: 'FLIP FISH!',
   portraitNet: 'NET ★',
   portraitClose: 'CLOSE',
+  // Cozy Cat Cottage Interior Decorator
+  cottageBtn: 'COTTAGE',
+  cottageTitle: 'CAT COTTAGE',
+  cottageDecor: 'DECORATE',
+  cottageExit: 'GARDEN',
+  cottageCozy: 'COZY',
+  cottageWall: 'WALL',
+  cottageFloor: 'FLOOR',
+  cottageRug: 'RUG',
+  cottageFurn: 'FURNITURE',
+  cottageEnterHint: 'ENTER COTTAGE',
+  cottageDragHint: 'Drag furniture • Right-click to flip • [P] Photo',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -512,6 +524,18 @@ const VI: Record<I18nKey, string> = {
   portraitFlip: 'LẬT CÁ!',
   portraitNet: 'VỢT ★',
   portraitClose: 'ĐÓNG',
+  // Cozy Cat Cottage Interior Decorator
+  cottageBtn: 'NHÀ MÈO',
+  cottageTitle: 'NHÀ MÈO ẤM',
+  cottageDecor: 'TRANG TRÍ',
+  cottageExit: 'RA VƯỜN',
+  cottageCozy: 'ẤM CÚNG',
+  cottageWall: 'TƯỜNG',
+  cottageFloor: 'SÀN',
+  cottageRug: 'THẢM',
+  cottageFurn: 'NỘI THẤT',
+  cottageEnterHint: 'VÀO NHÀ',
+  cottageDragHint: 'Kéo đồ để xếp • Chuột phải để lật • [P] Chụp',
 };
 
 export function t(lang: Lang, key: I18nKey): string {

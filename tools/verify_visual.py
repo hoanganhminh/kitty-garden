@@ -524,6 +524,24 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "45_mobile_portrait_fishing.png"))
             print("Saved 45_mobile_portrait_fishing.png")
 
+            # Sprint 20 (GOAL-19): Cozy Cat Cottage Interior Decorator — Mobile Portrait + Desktop Full Room + Decorator Drawer
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('CottageScene')")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.demoFullRoom)", timeout=10000)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.demoFullRoom()")
+            page.wait_for_timeout(480)
+            page.screenshot(path=str(OUT_DIR / "48_cottage_portrait.png"))
+            print("Saved 48_cottage_portrait.png")
+
+            page.set_viewport_size({"width": 960, "height": 540})
+            page.wait_for_timeout(420)
+            page.screenshot(path=str(OUT_DIR / "46_cottage_interior.png"))
+            print("Saved 46_cottage_interior.png")
+
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.openDecor('furniture', 0)")
+            page.wait_for_timeout(300)
+            page.screenshot(path=str(OUT_DIR / "47_cottage_decorator.png"))
+            print("Saved 47_cottage_decorator.png")
+
             browser.close()
     finally:
         server.terminate()
@@ -538,7 +556,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 53 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 56 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

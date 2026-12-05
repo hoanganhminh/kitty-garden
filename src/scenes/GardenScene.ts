@@ -298,7 +298,12 @@ export class GardenScene extends Phaser.Scene {
     super('GardenScene');
   }
 
-  create(data?: { __transStyle?: TransitionStyle; openModal?: ModalKind }): void {
+  create(data?: {
+    __transStyle?: TransitionStyle;
+    openModal?: ModalKind;
+    zone?: GardenZoneId;
+    openMap?: boolean;
+  }): void {
     platform.setPresence('Cozy Woodland Garden');
     playSceneEnterTransition(this, data?.__transStyle ?? 'iris', 260);
     sound.playBgm('garden');
@@ -745,7 +750,20 @@ export class GardenScene extends Phaser.Scene {
       }
     });
 
-    if (data?.openModal) {
+    if (data?.zone) {
+      this.jumpToZone(data.zone, true);
+      if (data.zone === 'cottage') {
+        const hero = this.actors.find((a) => a.isHero);
+        if (hero) {
+          hero.x = COTTAGE_X;
+          hero.y = COTTAGE_Y + 26;
+          hero.rig.container.setPosition(Math.round(hero.x), Math.round(hero.y)).setDepth(Math.round(hero.y));
+        }
+      }
+    }
+    if (data?.openMap) {
+      this.openMapOverlay('sanctuary');
+    } else if (data?.openModal) {
       this.modals.open(data.openModal);
     }
 
@@ -2245,12 +2263,21 @@ export class GardenScene extends Phaser.Scene {
       // Concentric soft circular amber window & porch aura graphics (drawn cleanly when lit!)
       this.cottageGlowGfx = this.add.graphics().setDepth(COTTAGE_Y + 1);
 
-      const triggerCottage = () => {
-        if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
+      const enterCottage = () => {
+        if (this.photoModeActive || this.isAnyOverlayOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
+        sound.unlock();
+        sound.doorChime();
+        this.shakeProp(cottage, 1);
+        spawnParticleBurst(this, COTTAGE_X, COTTAGE_Y - 14, 2, 7, 0xffe482, 24, COTTAGE_Y + 6);
+        this.time.delayedCall(120, () => {
+          transitionToScene(this, 'CottageScene', {}, 'iris');
+        });
+      };
+      const toggleCottageLight = () => {
+        if (this.photoModeActive || this.isAnyOverlayOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
         this.setCottageLit();
         this.shakeProp(cottage, 1);
         sound.comboChime(6, true);
-        // Burst warm soft circular chimney smoke puffs + sparkles!
         for (let i = 0; i < 4; i++) {
           this.spawnSmokePuff(COTTAGE_X + 21 + (i - 1.5) * 2, COTTAGE_Y - 56 - i * 3, true);
         }
@@ -2268,8 +2295,25 @@ export class GardenScene extends Phaser.Scene {
           spawnFloatingText(this, COTTAGE_X, COTTAGE_Y - 56, lbl, isLitNow ? '#ffe89a' : '#d5cde0', 7, 18, 1100);
         }
       };
-      cottage.on('pointerup', triggerCottage);
-      this.interactiveProps.push({ x: COTTAGE_X, y: COTTAGE_Y, trigger: triggerCottage });
+      const doorHint = makePixelText(
+        this,
+        COTTAGE_X,
+        COTTAGE_Y - 58,
+        t(store.state.settings.lang, 'cottageEnterHint'),
+        { color: '#ffe994', originX: 0.5, originY: 1, depth: COTTAGE_Y + 20 },
+      ).setVisible(false);
+      cottage.on('pointerover', () => {
+        if (!this.photoModeActive && !this.isAnyOverlayOpen()) doorHint.setVisible(true);
+      });
+      cottage.on('pointerout', () => doorHint.setVisible(false));
+      cottage.on('pointerup', (ptr: Phaser.Input.Pointer) => {
+        if (ptr.rightButtonReleased()) {
+          toggleCottageLight();
+        } else {
+          enterCottage();
+        }
+      });
+      this.interactiveProps.push({ x: COTTAGE_X, y: COTTAGE_Y, trigger: enterCottage });
 
       // Seed 3 gentle starting chimney smoke puffs so SW screenshots immediately feel cozy!
       for (let i = 0; i < 3; i++) {

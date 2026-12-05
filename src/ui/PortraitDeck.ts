@@ -988,6 +988,10 @@ export class PortraitDeck {
         return { text: t(lang, 'grillTitle'), alert: false };
       case 'FireflyScene':
         return { text: t(lang, 'fireflyTitle'), alert: false };
+      case 'CottageScene': {
+        const sub = s.seasonLabel ? ` • ${s.seasonLabel}` : '';
+        return { text: `★ ${t(lang, 'cottageTitle')}${sub}`, alert: false };
+      }
       case 'BootScene':
         return { text: `KITTY GARDEN • ${t(lang, 'titleSub')}`, alert: false };
       default:
@@ -1056,6 +1060,9 @@ export class PortraitDeck {
         break;
       case 'FireflyScene':
         this.buildFireflyDeck(lang);
+        break;
+      case 'CottageScene':
+        this.buildCottageDeck(lang);
         break;
       default:
         this.buildFallbackDeck(lang);
@@ -2169,6 +2176,79 @@ export class PortraitDeck {
     this.bindUiClick(home.btn, () => mobileBridge.getActions().onGoScene?.('GardenScene'));
 
     this.bodyEl.append(mid, rule, home.btn);
+  }
+
+  private buildCottageDeck(lang: Lang): void {
+    const padTray = document.createElement('div');
+    padTray.className = 'kg-tray kg-play-row kg-play-row--tall';
+
+    const stickWrap = this.createThumbstick();
+
+    const cluster = document.createElement('div');
+    cluster.className = 'kg-action-cluster';
+
+    const petBtn = this.createButton({
+      label: this.snap.actionLabel || (lang === 'vi' ? 'NỰNG ♥' : 'PET ♥'),
+      tone: 'gold',
+      icon: 'heart',
+      iconSize: 15,
+      className: 'kg-btn--pet',
+      actionAttr: 'cottage-pet',
+    });
+    this.bindInstant(petBtn.btn, () => {
+      mobileBridge.getActions().onAction?.();
+    });
+    this.bodyRefs.actionLabelEl = petBtn.labelEl;
+
+    const launchPair = document.createElement('div');
+    launchPair.className = 'kg-launch-pair';
+
+    const decorBtn = this.createButton({
+      label: t(lang, 'cottageDecor'),
+      tone: 'amber',
+      icon: 'decor',
+      iconSize: 13,
+      actionAttr: 'cottage-decor',
+    });
+    this.bindUiClick(decorBtn.btn, () => {
+      mobileBridge.getActions().onOpenModal?.('decor');
+    });
+
+    const camBtn = this.createButton({
+      label: lang === 'vi' ? 'ẢNH' : 'CAM',
+      tone: 'slate',
+      icon: 'cam',
+      iconSize: 13,
+      actionAttr: 'cottage-photo',
+    });
+    this.bindUiClick(camBtn.btn, () => {
+      mobileBridge.getActions().onTogglePhoto?.();
+    });
+
+    launchPair.append(decorBtn.btn, camBtn.btn);
+    cluster.append(petBtn.btn, launchPair);
+    padTray.append(stickWrap, cluster);
+
+    const mid = document.createElement('div');
+    mid.className = 'kg-deck-center';
+    mid.append(padTray);
+
+    const rule = document.createElement('div');
+    rule.className = 'kg-brand-rule';
+    rule.textContent = lang === 'vi' ? '★ NHÀ MÈO ẤM ★' : '★ CAT COTTAGE ★';
+
+    const exitBtn = this.createButton({
+      label: `◀ ${t(lang, 'cottageExit')}`,
+      tone: 'emerald',
+      icon: 'home',
+      className: 'kg-btn--home',
+      actionAttr: 'exit-cottage',
+    });
+    this.bindUiClick(exitBtn.btn, () => {
+      mobileBridge.getActions().onGoScene?.('GardenScene', { zone: 'cottage' });
+    });
+
+    this.bodyEl.append(mid, rule, exitBtn.btn);
   }
 
   private buildFallbackDeck(lang: Lang): void {

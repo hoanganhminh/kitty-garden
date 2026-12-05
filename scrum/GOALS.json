@@ -2,9 +2,9 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.19.0",
-  "currentSprint": 20,
-  "totalSprintsPlanned": 25,
+  "version": "0.20.0",
+  "currentSprint": 21,
+  "totalSprintsPlanned": 28,
   "autoEvolveThreshold": 25,
   "goals": [
     {
@@ -261,7 +261,7 @@
       "id": "GOAL-19",
       "sprint": 20,
       "name": "Cozy Cat Cottage Interior Decorator",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "Walkable glowing cat cottage door in GardenScene transitioning via PixelTransition into a warm timber-framed indoor CottageScene (480x270) and back cleanly",
         "Swappable wallpapers, wood/tatami floorings & woven rugs persisted via pure cottageLayout.ts save state",
@@ -272,7 +272,7 @@
     },
     {
       "id": "GOAL-20",
-      "sprint": 20,
+      "sprint": 21,
       "name": "Crystal Cavern Expedition & Relic Mining",
       "status": "pending",
       "criteria": [
@@ -285,7 +285,7 @@
     },
     {
       "id": "GOAL-21",
-      "sprint": 21,
+      "sprint": 22,
       "name": "Mini-Game #5: Paper Boat Regatta & Bonsai Trim",
       "status": "pending",
       "criteria": [
@@ -298,7 +298,7 @@
     },
     {
       "id": "GOAL-22",
-      "sprint": 22,
+      "sprint": 23,
       "name": "Kitten Nursery, Playful Traits & Sanctuary Festivals",
       "status": "pending",
       "criteria": [
@@ -311,7 +311,7 @@
     },
     {
       "id": "GOAL-23",
-      "sprint": 23,
+      "sprint": 24,
       "name": "Photo Studio 2.0 (Stickers, Frames, Filters & Scrapbook Album)",
       "status": "pending",
       "criteria": [
@@ -324,7 +324,7 @@
     },
     {
       "id": "GOAL-24",
-      "sprint": 24,
+      "sprint": 25,
       "name": "Weekly Challenge Arena, Hardcore Modifiers & Store-Launch v2.0 Polish",
       "status": "pending",
       "criteria": [
@@ -333,6 +333,45 @@
         "Full HTML5 Gamepad API support (gamepadInput.ts) with menu focus, stick movement, battle deploy shortcuts & dynamic ABXY glyph prompts",
         "Accessibility Settings suite: High-Contrast outlines, Reduced Motion & pattern-coded colorblind-safe fishing tension bar",
         "Discord Activity, Steam/Tauri & itch.io v2.0.0 store-launch kit in docs/PUBLISHING.md, legacy save migration (v0.1 to v2.0) & full Playwright regression (0 errors)"
+      ]
+    },
+    {
+      "id": "GOAL-25",
+      "sprint": 26,
+      "name": "Steaming Cedar Onsen Resort & Bath-Bomb Spa",
+      "status": "pending",
+      "criteria": [
+        "Enterable outdoor cedar hot-spring scene (OnsenScene.ts + onsen_sheet.png) with rising steam plumes, floating yuzu citrus & towel-wearing soaking cats",
+        "Pure herbal bath-bomb infusion simulator (onsenSim.ts) with 6 scented infusions tinting spring water & granting mild mood/bond/fishing perks",
+        "Animated shishi-odoshi bamboo water clacker with authentic foley SFX & serene koto pentatonic loop",
+        "Squeaky rubber ducks, rare visiting yuzu-balancing capybara cameo & 3 spa cosmetics",
+        "Portrait deck spa controls, 2 achievements, save migration & Playwright screenshot verification"
+      ]
+    },
+    {
+      "id": "GOAL-26",
+      "sprint": 27,
+      "name": "Mini-Game #6: Whisker Bakery Rhythm & Tea House",
+      "status": "pending",
+      "criteria": [
+        "BPM-synced 2-lane dough-kneading & taiyaki-stamping rhythm game (bakerySim.ts + BakeryScene.ts) with Soft/Crisp/Purr-fect timing & combos",
+        "12 binary-alpha 24x24 pixel pastry & tea recipes (bakery_sheet.png) incl. Fish Taiyaki, Matcha Roll & Bánh Chưng Mini",
+        "Afternoon pastry window with visiting village cat orders, tip jars & bilingual EN/VI barks",
+        "Low-latency twin thumb pads in PortraitDeck.ts plus oven-ding & whisk SFX",
+        "Baker cosmetics, daily quests, Vitest beat-window tests & Playwright verification"
+      ]
+    },
+    {
+      "id": "GOAL-27",
+      "sprint": 28,
+      "name": "Starlight Observatory, Constellations & Cozy Almanac",
+      "status": "pending",
+      "criteria": [
+        "Panning night-sky brass telescope scene (ObservatoryScene.ts) over a Bayer-dithered starry dome with shooting stars & nebulae",
+        "12 interactive connect-the-stars cat constellations (constellations.ts) with golden shimmer & harp arpeggios",
+        "Meteor shower wish harvesting & celestial star-fragment indoor/outdoor decor",
+        "Illustrated Cozy Almanac modal (AlmanacModal.ts) uniting lifetime stats, postcards & completion rings (EN/VI)",
+        "Analog thumbstick portrait aiming, astronomer cosmetics, Vitest graph tests & Playwright capture"
       ]
     }
   ]

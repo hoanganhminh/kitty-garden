@@ -665,6 +665,22 @@ export class SoundEngine {
     this.noise(0.08, 3000, g * 0.1, 1.6);
     this.tone(988, 0.07, 'sine', g * 0.09, 0.003, 660);
   }
+
+  doorChime(): void {
+    const g = this.sfxGain();
+    // Warm wooden bell shop chime when stepping into/out of the Cat Cottage
+    this.tone(659.25, 0.16, 'triangle', g * 0.16, 0.006);
+    this.tone(880, 0.22, 'sine', g * 0.15, 0.008, undefined, 0.075);
+    this.tone(1318.5, 0.28, 'sine', g * 0.1, 0.01, undefined, 0.14);
+  }
+
+  woodPlace(): void {
+    const g = this.sfxGain();
+    // Soft hollow oak thump + tiny brass latch click
+    this.tone(175, 0.085, 'triangle', g * 0.2, 0.003, 95);
+    this.noise(0.045, 820, g * 0.11, 1.4);
+    this.tone(420, 0.04, 'sine', g * 0.07, 0.002, 520, 0.025);
+  }
 }
 
 export const sound = new SoundEngine();

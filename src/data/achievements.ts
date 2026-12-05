@@ -45,6 +45,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'fish_master_40', title: 'Grand Angler', titleVi: 'Vua Câu Cá', desc: 'Discover 30+ unique fish species in Fishdex.', descVi: 'Khám phá 30+ loài cá khác nhau trong Sổ Cá.', rewardCoins: 250, iconFrame: 7 },
   { id: 'tet_fashionista', title: 'Festival Stylist', titleVi: 'Sành Điệu Mùa Tết', desc: 'Own 3+ seasonal or Tết festival hats.', descVi: 'Sở hữu 3+ chiếc mũ Tết hoặc lễ hội.', rewardCoins: 150, iconFrame: 5 },
   { id: 'season_traveler', title: 'Four-Season Cat', titleVi: 'Mèo Du Xuân', desc: 'Switch the sanctuary season mood.', descVi: 'Đổi mùa lễ hội cho khu vườn mèo.', rewardCoins: 90, iconFrame: 9 },
+  { id: 'home_sweet_meow', title: 'Home Sweet Meow', titleVi: 'Tổ Ấm Mèo Cưng', desc: 'Step inside your Cozy Cat Cottage.', descVi: 'Bước vào thăm Nhà Mèo ấm cúng.', rewardCoins: 45, iconFrame: 2 },
+  { id: 'interior_designer', title: 'Cozy Decorator Pro', titleVi: 'Kiến Trúc Sư Nhà Mèo', desc: 'Reach 110+ Cozy Score or place 6+ furniture.', descVi: 'Đạt 110+ điểm Ấm Cúng hoặc đặt 6+ nội thất.', rewardCoins: 130, iconFrame: 9 },
 ];
 
 export const ACHIEVEMENT_MAP = Object.fromEntries(

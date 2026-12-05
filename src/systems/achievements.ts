@@ -1,4 +1,5 @@
 import { ACHIEVEMENTS, type AchievementDef } from '../data/achievements.ts';
+import { computeCottageCozyScore } from './cottageLayout.ts';
 import type { GameStateData } from './gameState.ts';
 
 const FESTIVE_HATS = new Set<string>([
@@ -95,6 +96,14 @@ function isConditionMet(state: GameStateData, id: string): boolean {
     }
     case 'season_traveler':
       return (state.stats.seasonsChanged ?? 0) >= 1;
+    case 'home_sweet_meow':
+      return (state.cottage?.visits ?? 0) >= 1;
+    case 'interior_designer':
+      return Boolean(
+        state.cottage &&
+          (computeCottageCozyScore(state.cottage) >= 110 ||
+            state.cottage.placedFurniture.length >= 6),
+      );
     default:
       return false;
   }

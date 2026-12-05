@@ -1,11 +1,17 @@
-# Current Sprint — Sprint 20 (In Progress • `GOAL-19`)
+# Current Sprint — Sprint 21 (`GOAL-20`: Crystal Cavern Expedition & Relic Mining → `v0.21.0`)
 
-> **Completed Prior Sprint**: **Sprint 19 (`v0.19.0`, `GOAL-19-UX`) COMPLETE** — `85/85` Vitest tests, `53/53` Playwright screenshots, **True Full-Height Mobile Portrait Handheld Mode (`390×844` / `412×915`)**, **Decluttered Garden HUD + 9-Slice Unified `KITTY MENU` Hub**, **3-Tab Interactive World Map (Sanctuary + 10-Ch/30-Stage Campaign + 8-Biome Fishing) + Live `64×36` Corner Minimap**, **Golden Sunbeams + Tết Lanterns + Winter Snow Drifts**, Discord SDK hook + Steam Tauri/SteamPipe templates, `index` `335 kB`, slim **`3.30 MB`** web zip, **`9.9 / 10` visual audit**, pushed to `origin main`.
+- **Status**: `IN PROGRESS`
+- **Previous Sprint**: Sprint 20 (`GOAL-19`, `v0.20.0`, **`9.9 / 10`**, `88/88` Vitest, `56/56` Playwright screenshots, `0` errors)
+- **Open Backlog Tasks**: `40` (`GOAL-20` → `GOAL-27`, auto-evolve threshold: `25`)
 
-- **Sprint Goal**: Build **Cozy Cat Cottage Interior Decorator (`GOAL-19`, `v0.20.0`)** — tap the glowing wooden door of the SW *Cottage Hill* Cat Cottage (or open from Menu Hub / Sanctuary Map!) to iris-wipe into a warm `480×270` hand-pixelled timber-framed indoor room:
-  - **Deterministic binary-alpha `{0, 255}` interior asset pack (`tools/generate_cottage_pack.py`)**: `cottage_furniture.png` (**12 interactive indoor furniture props**: Kotatsu table w/ peeking cat tail, Tiered Cat Tree, Crackling Brick Fireplace, Glowing Live Koi Aquarium, Walnut Bookshelf, Steaming Tea Stove, Framed Polaroid Wall, Fishdex Trophy Plaque, Potted Monstera/Fern, Warm Paper Floor Lamp, Cozy Yarn Chest, Sleepy Basket!) + crisp pixel swatches for **5 Wallpapers, 4 Wood/Tatami Floorings & 5 Woven Rugs**.
-  - **Pure simulation & additive save state (`src/systems/cottageLayout.ts`)**: wallpaper/flooring/rug catalog, 12-item furniture catalog w/ EN/VI names & flavors, bounds-clamped placement, drag/flip persistence, cozy score computation, and rock-solid legacy save migration (`saveSystem.ts`).
-  - **Playable `CottageScene.ts`**: warm timber rafters, drifting golden dust motes, **Live Outdoor Bay Window** mirroring real-time outdoor `skyMood`, `weather` (falling raindrops / sakura petals!) & `season` (Winter snow / Tết glowing lantern!), animated fireplace flames & swimming indoor koi inside the aquarium, autonomous **Indoor Cat Loafing/Napping AI** (hopping onto cat tree, curling by hearth, peeking near kotatsu w/ `zZ`/`♥` emotes!), quick **Decorator Drawer** (paginated EN/VI buy/place/flip/remove + Wallpaper/Floor/Rug swapper!), **Cottage Polaroid Photo Mode (`[P]`)**, muffled hearth/rain ambience, and full **Mobile Portrait Handheld Deck** support!
-  - **2 new Cottage achievements** (`38` total!) + full Vitest coverage & Playwright screenshots (`46_cottage_interior.png`, `47_cottage_decorator.png`, `48_cottage_portrait.png`)!
-- **Version Target**: `v0.20.0` (Visual Taste Bar: **`>= 9.7 / 10`**)
-- **Goal Reference**: `GOAL-19` in [GOALS.json](./GOALS.json)
+## Sprint 21 Goals (`KG-200` .. `KG-204`)
+1. **`KG-200`**: Side-view `CavernScene.ts` entered via Pine Cove glowing cave arch (and `MenuDrawer` / Sanctuary Map shortcut!) with seamless `mod 480` glowing amethyst/jade crystal parallax (`bg_cavern_{far,mid,ground}.png`), drifting lantern-moths & pooled sparkle motes.
+2. **`KG-201`**: Pure `src/systems/cavernSim.ts` depth-room mining expedition loop with crisp timing-ring pickaxe swings, 4 ore tiers (*Quartz*, *Jade*, *Amethyst*, *Star-Gold*), lucky geodes, sleepy mole cameos, gem sell / stamina recovery & gentle warp-home keeping all loot.
+3. **`KG-202`**: Soft concentric circular headlamp cone lighting following Mochi, 4 upgradeable cozy pickaxes (*Copper*, *Moss-Jade*, *Amethyst*, *Starlight*) & harmonic crystal chime SFX in `SoundEngine.ts`.
+4. **`KG-203`**: 12 collectible underground **Museum Relics** (`src/data/relics.ts`, frames `12..23` in `cavern_sheet.png`) with witty `EN`/`VI` lore, Sanctuary Relic Shelf drawer & mild stackable passive perks (garden coins, fishing luck, battle ATK/energy, mining yield).
+5. **`KG-204`**: Glowing healing **Crystal Springs** (`+15` stamina) + shy crystal cave-frog cameo, **3 new achievements** (`crystal_delver`, `geode_cracker`, `relic_curator` → `41` total), additive save migration, bespoke `PortraitDeck.ts` Cavern touch deck, Vitest tests & Playwright cavern desktop + portrait captures (`0` console errors).
+
+## Parallel Subagent Assignments
+- **`art-agent` (`Cavern Pixel Artist`)**: `tools/generate_cavern_pack.py` → `bg_cavern_{far,mid,ground}.png` + `cavern_sheet.png` (`256×96`, `8×3` of `32×32`, strict binary alpha `{0, 255}`) + `artifacts/cavern_pack_preview.png`.
+- **Coordinator (`po` + core wiring)**: `src/data/relics.ts`, `src/systems/cavernSim.ts`, `gameState.ts`, `saveSystem.ts`, `store.ts`, `achievements.ts`, `SoundEngine.ts`, `i18n.ts`, `BootScene.ts`, `GardenScene.ts` (Pine Cove cave arch!), `MenuDrawer.ts`, `PortraitDeck.ts`, `main.ts`, `TitleScene.ts`, `package.json`, `tests/core.test.ts`, `tools/verify_visual.py`.
+- **`dev-agent` (`Cavern Scene Engineer`)**: `src/scenes/CavernScene.ts`.

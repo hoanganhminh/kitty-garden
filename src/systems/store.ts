@@ -16,6 +16,13 @@ import { sound } from '../audio/SoundEngine.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
 import { evaluateAchievements } from './achievements.ts';
 import {
+  buyOrSelectSurface,
+  buyOrToggleFurniture,
+  movePlacedFurniture,
+  togglePlacedFurnitureFlip,
+  type FurnitureId,
+} from './cottageLayout.ts';
+import {
   claimQuestReward,
   createDailyQuestBoard,
   getTodayKey,
@@ -371,6 +378,46 @@ class GameStore {
 
   toggleDecorFlip(decorId: string): boolean | null {
     const next = togglePlacedDecorFlip(this.state, decorId);
+    if (next !== null) this.emit(true);
+    return next;
+  }
+
+  recordCottageVisit(): void {
+    this.state.cottage.visits = (this.state.cottage.visits ?? 0) + 1;
+    this.emit(true);
+  }
+
+  buyOrSelectCottageSurface(
+    kind: 'wallpaper' | 'flooring' | 'rug',
+    id: string,
+  ): { ok: boolean; purchased: boolean } {
+    const res = buyOrSelectSurface(this.state.cottage, this.state.coins, kind, id);
+    if (res.ok) {
+      this.state.coins = res.nextCoins;
+      this.emit(true);
+    }
+    return { ok: res.ok, purchased: res.purchased };
+  }
+
+  buyOrToggleCottageFurniture(
+    id: FurnitureId,
+  ): { ok: boolean; purchased: boolean; placed: boolean } {
+    const res = buyOrToggleFurniture(this.state.cottage, this.state.coins, id);
+    if (res.ok) {
+      this.state.coins = res.nextCoins;
+      this.emit(true);
+    }
+    return { ok: res.ok, purchased: res.purchased, placed: res.placed };
+  }
+
+  moveCottageFurniture(id: FurnitureId, x: number, y: number): boolean {
+    const ok = movePlacedFurniture(this.state.cottage, id, x, y);
+    if (ok) this.emit(true);
+    return ok;
+  }
+
+  flipCottageFurniture(id: FurnitureId): boolean | null {
+    const next = togglePlacedFurnitureFlip(this.state.cottage, id);
     if (next !== null) this.emit(true);
     return next;
   }

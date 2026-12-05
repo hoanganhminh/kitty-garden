@@ -792,9 +792,9 @@ export class MenuDrawerController {
   private renderFooter(root: Phaser.GameObjects.Container, lang: Lang): void {
     const s = this.scene;
     const startX = PANEL_X + 12;
-    const btnW = 94;
+    const btnW = 76;
     const btnH = 20;
-    const gap = 8; // 4*94 + 3*8 = 400px exact match with card grid!
+    const gap = 5; // 5*76 + 4*5 = 400px exact match with card grid!
     const fy = PANEL_Y + 207;
 
     const items: readonly {
@@ -806,6 +806,17 @@ export class MenuDrawerController {
       iconFrame?: number;
       onClick: (bx: number) => void;
     }[] = [
+      {
+        label: t(lang, 'cottageBtn'),
+        fillHex: 0x80512a,
+        hoverHex: 0xa16736,
+        borderHex: 0xffd570,
+        textColor: '#fff5d4',
+        onClick: () => {
+          this.close();
+          this.callbacks.onGoScene('CottageScene');
+        },
+      },
       {
         label: t(lang, 'menuPhoto'),
         fillHex: 0x454f63,
@@ -821,7 +832,6 @@ export class MenuDrawerController {
         fillHex: 0x4f3a34,
         hoverHex: 0x694d45,
         borderHex: 0xb8865c,
-        iconFrame: 8,
         onClick: () => {
           this.close();
           this.callbacks.onOpenModal('settings');
@@ -848,7 +858,7 @@ export class MenuDrawerController {
         },
       },
       {
-        label: t(lang, 'menuTitleScreen'),
+        label: lang === 'vi' ? 'CHÍNH' : t(lang, 'menuTitleScreen'),
         fillHex: 0x5c3438,
         hoverHex: 0x754247,
         borderHex: 0xc98982,

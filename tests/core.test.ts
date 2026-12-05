@@ -5,6 +5,29 @@ import { describe, expect, it } from 'vitest';
 import { platform } from '../src/platform/PlatformAdapter.ts';
 import { mobileBridge } from '../src/systems/mobileBridge.ts';
 import {
+  COTTAGE_FLOOR_MAX_X,
+  COTTAGE_FLOOR_MAX_Y,
+  COTTAGE_FLOOR_MIN_X,
+  COTTAGE_FLOOR_MIN_Y,
+  COTTAGE_WALL_MAX_X,
+  COTTAGE_WALL_MAX_Y,
+  COTTAGE_WALL_MIN_X,
+  COTTAGE_WALL_MIN_Y,
+  FLOORINGS,
+  FURNITURE_CATALOG,
+  FURNITURE_MAP,
+  RUGS,
+  WALLPAPERS,
+  buyOrSelectSurface,
+  buyOrToggleFurniture,
+  clampFurniturePosition,
+  computeCottageCozyScore,
+  createDefaultCottageState,
+  movePlacedFurniture,
+  sanitizeCottageState,
+  togglePlacedFurnitureFlip,
+} from '../src/systems/cottageLayout.ts';
+import {
   computePortraitStageLayout,
   isPortraitViewport,
   togglePortraitFrameMode,
@@ -1178,8 +1201,8 @@ describe('Wardrobe Expansion, Cat Roster, Bentos & Hibachi Fish Grill', () => {
     expect(practiceFeast.bonusCoins).toBeLessThan(legendFeast.bonusCoins);
   });
 
-  it('has 36 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
-    expect(ACHIEVEMENTS).toHaveLength(36);
+  it('has 38 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
+    expect(ACHIEVEMENTS).toHaveLength(38);
 
     const s = createInitialGameState();
     // Initial non-'none' cosmetics = 2 (knight_helm, knight_sword). Add 5 more -> 7 (still locked)
@@ -3323,6 +3346,168 @@ describe('Sprint 19 Mobile Portrait Layout, MobileBridge, Interactive World Map 
       for (const ch of s.normalize('NFC')) {
         const cp = ch.codePointAt(0)!;
         if (cp <= 0xffff && !ids.has(cp)) missing.push(`${ch}(U+${cp.toString(16)})`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+});
+
+describe('Sprint 20 (GOAL-19) — Cozy Cat Cottage Interior Decorator', () => {
+  const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+  it('covers all 12 furniture frames (0..11), 5 wallpapers, 4 floorings & 5 rugs with exact clamping', () => {
+    expect(WALLPAPERS).toHaveLength(5);
+    expect(FLOORINGS).toHaveLength(4);
+    expect(RUGS).toHaveLength(5);
+    expect(FURNITURE_CATALOG).toHaveLength(12);
+    expect(FURNITURE_CATALOG.map((f) => f.frame).sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 12 }, (_, i) => i),
+    );
+    expect(new Set(FURNITURE_CATALOG.map((f) => f.id)).size).toBe(12);
+
+    // Wall items clamp to wall bounds; floor items clamp to floor bounds
+    expect(FURNITURE_MAP.polaroid_wall.placement).toBe('wall');
+    expect(FURNITURE_MAP.fish_plaque.placement).toBe('wall');
+    const wallMin = clampFurniturePosition('polaroid_wall', -50, -20);
+    expect(wallMin).toEqual({ x: COTTAGE_WALL_MIN_X, y: COTTAGE_WALL_MIN_Y });
+    const wallMax = clampFurniturePosition('fish_plaque', 999, 999);
+    expect(wallMax).toEqual({ x: COTTAGE_WALL_MAX_X, y: COTTAGE_WALL_MAX_Y });
+
+    const floorMin = clampFurniturePosition('kotatsu', 0, 0);
+    expect(floorMin).toEqual({ x: COTTAGE_FLOOR_MIN_X, y: COTTAGE_FLOOR_MIN_Y });
+    const floorMax = clampFurniturePosition('cat_tree', 999, 999);
+    expect(floorMax).toEqual({ x: COTTAGE_FLOOR_MAX_X, y: COTTAGE_FLOOR_MAX_Y });
+
+    // Non-finite coords fall back safely to default coordinates
+    const fallbackPos = clampFurniturePosition('fireplace', Number.NaN, Number.POSITIVE_INFINITY);
+    expect(fallbackPos).toEqual({
+      x: FURNITURE_MAP.fireplace.defaultX,
+      y: FURNITURE_MAP.fireplace.defaultY,
+    });
+  });
+
+  it('handles buying, selecting surfaces, toggling/moving/flipping furniture, cozy score & achievements', () => {
+    const cottage = createDefaultCottageState();
+    const baseCozy = computeCottageCozyScore(cottage);
+    // cream_timber(5) + warm_oak(5) + terracotta_weave(10) + fireplace(24) + kotatsu(18) + nap_basket(14) = 76
+    expect(baseCozy).toBe(76);
+
+    // Insufficient coins rejected cleanly
+    const failWall = buyOrSelectSurface(cottage, 20, 'wallpaper', 'sage_botanical');
+    expect(failWall).toEqual({ ok: false, purchased: false, nextCoins: 20 });
+
+    // Buy + select wallpaper, re-selecting owned is free
+    const buyWall = buyOrSelectSurface(cottage, 200, 'wallpaper', 'sage_botanical');
+    expect(buyWall).toEqual({ ok: true, purchased: true, nextCoins: 125 });
+    expect(cottage.wallpaper).toBe('sage_botanical');
+    const resel = buyOrSelectSurface(cottage, 125, 'wallpaper', 'cream_timber');
+    expect(resel).toEqual({ ok: true, purchased: false, nextCoins: 125 });
+    expect(buyOrSelectSurface(cottage, 125, 'wallpaper', 'sage_botanical').nextCoins).toBe(125);
+
+    // Buy & toggle furniture + move + flip
+    const buyTree = buyOrToggleFurniture(cottage, 300, 'cat_tree');
+    expect(buyTree).toEqual({ ok: true, purchased: true, placed: true, nextCoins: 205 });
+    expect(movePlacedFurniture(cottage, 'cat_tree', 380, 170)).toBe(true);
+    expect(togglePlacedFurnitureFlip(cottage, 'cat_tree')).toBe(true);
+    expect(togglePlacedFurnitureFlip(cottage, 'cat_tree')).toBe(false);
+    const hideTree = buyOrToggleFurniture(cottage, 205, 'cat_tree');
+    expect(hideTree).toEqual({ ok: true, purchased: false, placed: false, nextCoins: 205 });
+    expect(movePlacedFurniture(cottage, 'cat_tree', 200, 180)).toBe(false);
+
+    // Put back cat_tree + buy aquarium -> pushes cozy score over 110
+    buyOrToggleFurniture(cottage, 205, 'cat_tree');
+    const buyAqua = buyOrToggleFurniture(cottage, 205, 'aquarium');
+    expect(buyAqua.ok).toBe(true);
+    expect(computeCottageCozyScore(cottage)).toBeGreaterThanOrEqual(110);
+
+    // Achievements: home_sweet_meow & interior_designer
+    const gs = createInitialGameState();
+    expect(evaluateAchievements(gs).map((a) => a.id)).not.toContain('home_sweet_meow');
+    gs.cottage.visits = 1;
+    const unlocked1 = evaluateAchievements(gs).map((a) => a.id);
+    expect(unlocked1).toContain('home_sweet_meow');
+    expect(unlocked1).not.toContain('interior_designer');
+
+    gs.cottage = cottage;
+    gs.cottage.visits = 1;
+    expect(evaluateAchievements(gs).map((a) => a.id)).toContain('interior_designer');
+  });
+
+  it('migrates legacy & corrupted cottage save data safely and verifies cottage_furniture.png + BMFont glyphs', () => {
+    const legacy = deserializeState(JSON.stringify({ coins: 150 }));
+    expect(legacy.cottage.wallpaper).toBe('cream_timber');
+    expect(legacy.cottage.placedFurniture).toHaveLength(3);
+    expect(legacy.cottage.visits).toBe(0);
+
+    const messy = sanitizeCottageState({
+      wallpaper: 'unowned_gold',
+      flooring: 'bad_floor',
+      rug: 'koi_teal',
+      ownedRugs: ['koi_teal', 'fake_rug'],
+      ownedFurniture: ['bookshelf', 'ghost_chair'],
+      placedFurniture: [
+        { id: 'bookshelf', x: -999, y: 999, flipX: true },
+        { id: 'bookshelf', x: 200, y: 180 }, // duplicate ignored
+        { id: 'aquarium', x: 300, y: 150 }, // unowned ignored
+      ],
+      visits: 7.9,
+    });
+    expect(messy.wallpaper).toBe('cream_timber');
+    expect(messy.flooring).toBe('warm_oak');
+    expect(messy.rug).toBe('koi_teal');
+    expect(messy.placedFurniture).toEqual([
+      { id: 'bookshelf', x: COTTAGE_FLOOR_MIN_X, y: COTTAGE_FLOOR_MAX_Y, flipX: true },
+    ]);
+    expect(messy.visits).toBe(7);
+
+    // cottage_furniture.png exists & is non-empty
+    const sheetPath = join(rootDir, 'public', 'assets', 'sprites', 'cottage_furniture.png');
+    expect(existsSync(sheetPath), 'missing public/assets/sprites/cottage_furniture.png').toBe(true);
+    expect(statSync(sheetPath).size, 'empty cottage_furniture.png').toBeGreaterThan(0);
+
+    // Cat Cottage quickScene mapped on Sanctuary Map
+    const cotLm = SANCTUARY_LANDMARKS.find((l) => l.id === 'cat_cottage');
+    expect(cotLm?.quickScene).toBe('CottageScene');
+
+    // Zero missing EN/VI BMFont glyphs across all cottage surfaces, furniture & i18n keys
+    const fontFiles = ['pixel_sm_outline.xml', 'pixel_sm_plain.xml', 'pixel_lg_outline.xml'] as const;
+    const fontSets = fontFiles.map((fileName) => {
+      const xml = readFileSync(join(rootDir, 'public', 'assets', 'fonts', fileName), 'utf8');
+      const ids = new Set<number>();
+      for (const m of xml.matchAll(/<char\s+id="(\d+)"/g)) ids.add(Number(m[1]));
+      return { fileName, ids };
+    });
+    const keys: I18nKey[] = [
+      'cottageBtn',
+      'cottageTitle',
+      'cottageDecor',
+      'cottageExit',
+      'cottageCozy',
+      'cottageWall',
+      'cottageFloor',
+      'cottageRug',
+      'cottageFurn',
+      'cottageEnterHint',
+      'cottageDragHint',
+    ];
+    const texts: string[] = [
+      ...WALLPAPERS.flatMap((w) => [w.name, w.nameVi]),
+      ...FLOORINGS.flatMap((f) => [f.name, f.nameVi]),
+      ...RUGS.flatMap((r) => [r.name, r.nameVi]),
+      ...FURNITURE_CATALOG.flatMap((f) => [f.name, f.nameVi, f.flavor, f.flavorVi]),
+      ...keys.flatMap((k) => [t('en', k), t('vi', k)]),
+    ];
+    const missing: string[] = [];
+    for (const s of texts) {
+      for (const ch of s.normalize('NFC')) {
+        const cp = ch.codePointAt(0)!;
+        if (cp <= 0xffff) {
+          for (const font of fontSets) {
+            if (!font.ids.has(cp)) {
+              missing.push(`${font.fileName}:${ch}(U+${cp.toString(16).toUpperCase().padStart(4, '0')})`);
+            }
+          }
+        }
       }
     }
     expect(missing).toEqual([]);

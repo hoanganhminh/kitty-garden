@@ -12,7 +12,16 @@ export interface SanctuaryLandmarkDef {
   labelVi: string;
   color: number;
   icon: 'pond' | 'gate' | 'cottage' | 'campfire' | 'arch' | 'well' | 'cave' | 'bridge';
-  quickScene?: 'FishingScene' | 'BattleScene' | 'LilyHopScene' | 'GrillScene' | 'FireflyScene';
+  quickScene?:
+    | 'FishingScene'
+    | 'BattleScene'
+    | 'LilyHopScene'
+    | 'GrillScene'
+    | 'FireflyScene'
+    | 'CottageScene'
+    | 'CavernScene'
+    | 'RegattaScene'
+    | 'BonsaiScene';
 }
 
 export const SANCTUARY_LANDMARKS: readonly SanctuaryLandmarkDef[] = [
@@ -22,7 +31,7 @@ export const SANCTUARY_LANDMARKS: readonly SanctuaryLandmarkDef[] = [
   { id: 'castle_gate', zone: 'meadow', x: 438, y: 112, label: 'Castle Rd', labelVi: 'Đường Thành', color: 0xf5c242, icon: 'gate', quickScene: 'BattleScene' },
   { id: 'sakura_arch', zone: 'orchard', x: 642, y: 98, label: 'Blossom Arch', labelVi: 'Cổng Hoa Đào', color: 0xffa8cb, icon: 'arch' },
   { id: 'brook_bridge', zone: 'orchard', x: 752, y: 162, label: 'Cedar Bridge', labelVi: 'Cầu Gỗ', color: 0xd49c5e, icon: 'bridge' },
-  { id: 'cat_cottage', zone: 'cottage', x: 204, y: 360, label: 'Cat Cottage', labelVi: 'Nhà Mèo', color: 0xffcf70, icon: 'cottage' },
+  { id: 'cat_cottage', zone: 'cottage', x: 204, y: 360, label: 'Cat Cottage', labelVi: 'Nhà Mèo', color: 0xffcf70, icon: 'cottage', quickScene: 'CottageScene' },
   { id: 'cove_pond', zone: 'cove', x: 734, y: 406, label: 'Tide Cove', labelVi: 'Vịnh Thông', color: 0x3ba8bf, icon: 'pond', quickScene: 'FishingScene' },
   { id: 'crystal_arch', zone: 'cove', x: 874, y: 326, label: 'Pine Ridge', labelVi: 'Đồi Thông', color: 0x9fd696, icon: 'cave' },
 ];

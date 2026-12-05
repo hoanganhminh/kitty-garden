@@ -1,3 +1,4 @@
+import { sanitizeCottageState } from './cottageLayout.ts';
 import type { DailyQuestBoard, DailyQuestItem } from './dailyQuests.ts';
 import {
   DECOR_MAX_X,
@@ -124,6 +125,7 @@ export function deserializeState(raw: string | null): GameStateData {
         ? Array.from(new Set(['lantern', ...parsed.ownedDecor.map((d) => (d === 'paper_lantern' ? 'lantern' : d))]))
         : fallback.ownedDecor,
       placedDecor: sanitizePlacedDecor(parsed.placedDecor) ?? fallback.placedDecor,
+      cottage: sanitizeCottageState(parsed.cottage),
       unlockedSpots: Array.isArray(parsed.unlockedSpots) ? Array.from(new Set(['harbor', 'pond', ...parsed.unlockedSpots])) : fallback.unlockedSpots,
       ownedRods: Array.isArray(parsed.ownedRods) ? Array.from(new Set(['bamboo', ...parsed.ownedRods])) : fallback.ownedRods,
       equippedRod: parsed.equippedRod ?? fallback.equippedRod,
