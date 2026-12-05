@@ -78,6 +78,7 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('decor_sheet', './assets/sprites/decor_sheet.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('decor_2', './assets/sprites/decor_sheet_2.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('cottage_furniture', './assets/sprites/cottage_furniture.png', { frameWidth: 48, frameHeight: 48 });
+    this.load.spritesheet('cavern_sheet', './assets/sprites/cavern_sheet.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('trees_sheet', './assets/sprites/trees_sheet.png', { frameWidth: 48, frameHeight: 64 });
     this.load.spritesheet('structures_sheet', './assets/sprites/structures_sheet.png', { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('emotes_sheet', './assets/sprites/emotes_sheet.png', { frameWidth: 16, frameHeight: 16 });
@@ -95,6 +96,9 @@ export class BootScene extends Phaser.Scene {
     this.load.image('bg_castle_far', './assets/bg/castle_far.png');
     this.load.image('bg_castle_mid', './assets/bg/castle_mid.png');
     this.load.image('bg_brick_road', './assets/bg/brick_road.png');
+    this.load.image('bg_cavern_far', './assets/bg/bg_cavern_far.png');
+    this.load.image('bg_cavern_mid', './assets/bg/bg_cavern_mid.png');
+    this.load.image('bg_cavern_ground', './assets/bg/bg_cavern_ground.png');
     for (const ch of [2, 3, 4, 5, 6, 7, 8, 9, 10] as const) {
       this.load.image(`bg_ch${ch}_far`, `./assets/bg/bg_ch${ch}_far.png`);
       this.load.image(`bg_ch${ch}_mid`, `./assets/bg/bg_ch${ch}_mid.png`);

@@ -33,7 +33,7 @@ export const SANCTUARY_LANDMARKS: readonly SanctuaryLandmarkDef[] = [
   { id: 'brook_bridge', zone: 'orchard', x: 752, y: 162, label: 'Cedar Bridge', labelVi: 'Cầu Gỗ', color: 0xd49c5e, icon: 'bridge' },
   { id: 'cat_cottage', zone: 'cottage', x: 204, y: 360, label: 'Cat Cottage', labelVi: 'Nhà Mèo', color: 0xffcf70, icon: 'cottage', quickScene: 'CottageScene' },
   { id: 'cove_pond', zone: 'cove', x: 734, y: 406, label: 'Tide Cove', labelVi: 'Vịnh Thông', color: 0x3ba8bf, icon: 'pond', quickScene: 'FishingScene' },
-  { id: 'crystal_arch', zone: 'cove', x: 874, y: 326, label: 'Pine Ridge', labelVi: 'Đồi Thông', color: 0x9fd696, icon: 'cave' },
+  { id: 'crystal_arch', zone: 'cove', x: 626, y: 356, label: 'Crystal Cave', labelVi: 'Hang Pha Lê', color: 0xc585ff, icon: 'cave', quickScene: 'CavernScene' },
 ];
 
 export interface CampaignMapNode {

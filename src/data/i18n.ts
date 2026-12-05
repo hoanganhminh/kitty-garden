@@ -266,6 +266,19 @@ const EN = {
   cottageFurn: 'FURNITURE',
   cottageEnterHint: 'ENTER COTTAGE',
   cottageDragHint: 'Drag furniture • Right-click to flip • [P] Photo',
+  // Crystal Cavern Expedition & Relic Mining
+  cavernBtn: 'CAVERN',
+  cavernTitle: 'CRYSTAL CAVERN',
+  cavernMine: 'SWING ★',
+  cavernDeeper: 'DEEPER ▶',
+  cavernForge: 'PICKAXES',
+  cavernRelics: 'RELICS',
+  cavernSellOres: 'SELL ORES',
+  cavernFloor: 'FLOOR',
+  cavernStamina: 'STAMINA',
+  cavernEnterHint: 'ENTER CAVERN',
+  cavernWarpHome: 'HOME (KEEP LOOT)',
+  cavernHint: 'A/D Move • Click / SPACE near ore to swing in gold ring!',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -536,6 +549,19 @@ const VI: Record<I18nKey, string> = {
   cottageFurn: 'NỘI THẤT',
   cottageEnterHint: 'VÀO NHÀ',
   cottageDragHint: 'Kéo đồ để xếp • Chuột phải để lật • [P] Chụp',
+  // Crystal Cavern Expedition & Relic Mining
+  cavernBtn: 'HANG ĐÁ',
+  cavernTitle: 'HANG PHA LÊ',
+  cavernMine: 'ĐÀO ★',
+  cavernDeeper: 'XUỐNG ▶',
+  cavernForge: 'CUỐC MỎ',
+  cavernRelics: 'CỔ VẬT',
+  cavernSellOres: 'BÁN QUẶNG',
+  cavernFloor: 'TẦNG',
+  cavernStamina: 'THỂ LỰC',
+  cavernEnterHint: 'VÀO HANG',
+  cavernWarpHome: 'VỀ VƯỜN (GIỮ ĐỒ)',
+  cavernHint: 'A/D Di chuyển • Bấm / SPACE gần mỏ đúng vòng vàng!',
 };
 
 export function t(lang: Lang, key: I18nKey): string {

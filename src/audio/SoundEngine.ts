@@ -681,6 +681,38 @@ export class SoundEngine {
     this.noise(0.045, 820, g * 0.11, 1.4);
     this.tone(420, 0.04, 'sine', g * 0.07, 0.002, 520, 0.025);
   }
+
+  pickClink(perfect = false): void {
+    const g = this.sfxGain();
+    this.noise(0.05, perfect ? 3400 : 2100, g * 0.14, 2.2);
+    this.tone(perfect ? 1046.5 : 740, 0.1, 'triangle', g * 0.16, 0.002, perfect ? 1568 : 620);
+    if (perfect) {
+      this.tone(1568, 0.16, 'sine', g * 0.12, 0.004, undefined, 0.035);
+    }
+  }
+
+  crystalChime(tier = 0): void {
+    const g = this.sfxGain();
+    const notes = [587.33, 783.99, 987.77, 1174.66, 1479.98];
+    const base = notes[Math.max(0, Math.min(notes.length - 2, tier))];
+    this.tone(base, 0.2, 'sine', g * 0.15, 0.005);
+    this.tone(base * 1.5, 0.26, 'triangle', g * 0.12, 0.006, undefined, 0.055);
+  }
+
+  geodeBurst(): void {
+    const g = this.sfxGain();
+    this.noise(0.11, 1400, g * 0.16, 1.0);
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((hz, i) => {
+      this.tone(hz, 0.22, 'sine', g * 0.14, 0.005, undefined, i * 0.05);
+    });
+  }
+
+  springSparkle(): void {
+    const g = this.sfxGain();
+    this.tone(440, 0.14, 'sine', g * 0.12, 0.008, 660);
+    this.tone(880, 0.22, 'sine', g * 0.11, 0.01, 1174, 0.07);
+    this.noise(0.09, 1600, g * 0.05, 1.4);
+  }
 }
 
 export const sound = new SoundEngine();

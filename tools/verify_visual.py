@@ -542,6 +542,25 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "47_cottage_decorator.png"))
             print("Saved 47_cottage_decorator.png")
 
+            # Sprint 21 (GOAL-20): Crystal Cavern Expedition & Relic Mining — Desktop + Relic Shelf + Mobile Portrait
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('CavernScene')")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.demoRichCavern)", timeout=10000)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.demoRichCavern()")
+            page.wait_for_timeout(460)
+            page.screenshot(path=str(OUT_DIR / "49_cavern_interior.png"))
+            print("Saved 49_cavern_interior.png")
+
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.openRelics(0)")
+            page.wait_for_timeout(300)
+            page.screenshot(path=str(OUT_DIR / "50_cavern_relics.png"))
+            print("Saved 50_cavern_relics.png")
+
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.closeOverlays()")
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(420)
+            page.screenshot(path=str(OUT_DIR / "51_cavern_portrait.png"))
+            print("Saved 51_cavern_portrait.png")
+
             browser.close()
     finally:
         server.terminate()
@@ -556,7 +575,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 56 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 59 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

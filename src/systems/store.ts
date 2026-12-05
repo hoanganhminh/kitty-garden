@@ -14,7 +14,12 @@ import { isValidSeason, type SeasonId } from './seasons.ts';
 import type { TouchMode } from './touchInput.ts';
 import { sound } from '../audio/SoundEngine.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
+import type { PickaxeId } from '../data/relics.ts';
 import { evaluateAchievements } from './achievements.ts';
+import {
+  buyOrEquipPickaxe as buyOrEquipPickaxePure,
+  sellAllCavernOres as sellAllCavernOresPure,
+} from './cavernSim.ts';
 import {
   buyOrSelectSurface,
   buyOrToggleFurniture,
@@ -420,6 +425,36 @@ class GameStore {
     const next = togglePlacedFurnitureFlip(this.state.cottage, id);
     if (next !== null) this.emit(true);
     return next;
+  }
+
+  recordCavernVisit(): void {
+    this.state.cavern.visits = (this.state.cavern.visits ?? 0) + 1;
+    this.emit(true);
+  }
+
+  buyOrEquipPickaxe(id: PickaxeId): { ok: boolean; purchased: boolean } {
+    const res = buyOrEquipPickaxePure(this.state.cavern, this.state.coins, id);
+    if (res.ok) {
+      this.state.coins = res.nextCoins;
+      this.emit(true);
+    }
+    return { ok: res.ok, purchased: res.purchased };
+  }
+
+  sellAllCavernOres(): { coinsEarned: number; totalSold: number } {
+    const res = sellAllCavernOresPure(this.state.cavern);
+    if (res.coinsEarned > 0) {
+      this.state.coins += res.coinsEarned;
+      this.emit(true);
+    }
+    return res;
+  }
+
+  commitCavernProgress(bonusCoins = 0): void {
+    if (bonusCoins > 0) {
+      this.state.coins += Math.floor(bonusCoins);
+    }
+    this.emit(true);
   }
 
   collectGrassSecret(coins: number, bond = 1): void {

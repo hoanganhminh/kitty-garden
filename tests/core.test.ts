@@ -42,6 +42,30 @@ import {
   unprojectMapToWorld,
 } from '../src/systems/worldMap.ts';
 import { ACHIEVEMENTS } from '../src/data/achievements.ts';
+import {
+  CAVERN_PROP_FRAME,
+  ORE_DEFS,
+  PICKAXE_DEFS,
+  RELIC_CATALOG,
+  computeRelicPerks,
+} from '../src/data/relics.ts';
+import {
+  MOLE_TIPS,
+  SPRING_HEAL_AMOUNT,
+  applyNodeSwing,
+  buyOrEquipPickaxe,
+  createDefaultCavernState,
+  createExpeditionState,
+  descendCavernFloor,
+  evaluateSwingTiming,
+  generateCavernRoom,
+  getMaxCavernStamina,
+  interactCavernCameo,
+  previewOreSellValue,
+  sanitizeCavernState,
+  sellAllCavernOres,
+  useCrystalSpring,
+} from '../src/systems/cavernSim.ts';
 import { BENTO_CATALOG } from '../src/data/bento.ts';
 import { CAT_BREEDS, pickCatBark, type CatBarkContext } from '../src/data/cats.ts';
 import { HATS, HAT_MAP, SEASONAL_HAT_IDS, TRAILS, WEAPONS, WEAPON_MAP } from '../src/data/cosmetics.ts';
@@ -1201,8 +1225,8 @@ describe('Wardrobe Expansion, Cat Roster, Bentos & Hibachi Fish Grill', () => {
     expect(practiceFeast.bonusCoins).toBeLessThan(legendFeast.bonusCoins);
   });
 
-  it('has 38 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
-    expect(ACHIEVEMENTS).toHaveLength(38);
+  it('has 41 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
+    expect(ACHIEVEMENTS).toHaveLength(41);
 
     const s = createInitialGameState();
     // Initial non-'none' cosmetics = 2 (knight_helm, knight_sword). Add 5 more -> 7 (still locked)
@@ -3495,6 +3519,197 @@ describe('Sprint 20 (GOAL-19) — Cozy Cat Cottage Interior Decorator', () => {
       ...FLOORINGS.flatMap((f) => [f.name, f.nameVi]),
       ...RUGS.flatMap((r) => [r.name, r.nameVi]),
       ...FURNITURE_CATALOG.flatMap((f) => [f.name, f.nameVi, f.flavor, f.flavorVi]),
+      ...keys.flatMap((k) => [t('en', k), t('vi', k)]),
+    ];
+    const missing: string[] = [];
+    for (const s of texts) {
+      for (const ch of s.normalize('NFC')) {
+        const cp = ch.codePointAt(0)!;
+        if (cp <= 0xffff) {
+          for (const font of fontSets) {
+            if (!font.ids.has(cp)) {
+              missing.push(`${font.fileName}:${ch}(U+${cp.toString(16).toUpperCase().padStart(4, '0')})`);
+            }
+          }
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+});
+
+describe('Sprint 21 (GOAL-20) — Crystal Cavern Expedition & Relic Mining', () => {
+  const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+  it('covers all 24 cavern_sheet.png frames (0..7 props, 8..11 pickaxes, 12..23 relics) and stacks relic perks cleanly', () => {
+    expect(Object.values(CAVERN_PROP_FRAME).sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(ORE_DEFS).toHaveLength(4);
+    expect(ORE_DEFS.map((o) => o.frame)).toEqual([0, 1, 2, 3]);
+    expect(PICKAXE_DEFS).toHaveLength(4);
+    expect(PICKAXE_DEFS.map((p) => p.frame)).toEqual([8, 9, 10, 11]);
+    expect(RELIC_CATALOG).toHaveLength(12);
+    expect(RELIC_CATALOG.map((r) => r.frame).sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 12 }, (_, i) => 12 + i),
+    );
+    expect(new Set(RELIC_CATALOG.map((r) => r.id)).size).toBe(12);
+
+    const perks = computeRelicPerks([
+      'sardine_fossil',
+      'sardine_fossil',
+      'coral_crown',
+      'brass_compass',
+      'mole_teacup',
+      'singing_quartz',
+      'amber_paw',
+      'jade_seal',
+      'nonexistent_relic',
+    ]);
+    expect(perks).toEqual({
+      coinPct: 5,
+      fishLuckPct: 10,
+      battleAtkPct: 4,
+      mineYieldPct: 8,
+      staminaFlat: 14,
+    });
+  });
+
+  it('simulates deterministic mining rooms, timing rings, geodes, springs, cameos, pickaxes, ore sales & 3 achievements', () => {
+    const r1 = generateCavernRoom(1, 2026);
+    const r2 = generateCavernRoom(1, 2026);
+    expect(r1).toEqual(r2);
+    expect(r1).toHaveLength(5);
+
+    expect(evaluateSwingTiming(0.5, 'copper')).toBe('perfect');
+    expect(evaluateSwingTiming(0.64, 'copper')).toBe('great');
+    expect(evaluateSwingTiming(0.92, 'copper')).toBe('good');
+    expect(evaluateSwingTiming(0.64, 'starlight')).toBe('perfect');
+
+    const cavern = createDefaultCavernState();
+    const failBuy = buyOrEquipPickaxe(cavern, 50, 'jade');
+    expect(failBuy).toEqual({ ok: false, purchased: false, nextCoins: 50 });
+    const buyJade = buyOrEquipPickaxe(cavern, 200, 'jade');
+    expect(buyJade).toEqual({ ok: true, purchased: true, nextCoins: 80 });
+    expect(cavern.equippedPickaxe).toBe('jade');
+    expect(buyOrEquipPickaxe(cavern, 80, 'copper').nextCoins).toBe(80);
+    buyOrEquipPickaxe(cavern, 80, 'jade');
+
+    const exp = createExpeditionState(cavern, 42);
+    expect(exp.maxStamina).toBe(getMaxCavernStamina(cavern));
+    const vein = exp.nodes.find((n) => n.kind === 'vein')!;
+    let swings = 0;
+    while (!vein.depleted && swings < 10) {
+      applyNodeSwing(exp, cavern, vein.id, 'perfect', () => 0.99);
+      swings++;
+    }
+    expect(vein.depleted).toBe(true);
+    expect(cavern.totalMined).toBe(1);
+
+    exp.nodes.push({ id: 999, kind: 'geode', x: 240, frame: 4, hp: 1, maxHp: 1, depleted: false, interacted: false });
+    const geodeRes = applyNodeSwing(exp, cavern, 999, 'perfect', () => 0.01);
+    expect(geodeRes.broken).toBe(true);
+    expect(cavern.geodesCracked).toBe(1);
+    expect(geodeRes.relicFound).toBeDefined();
+    expect(cavern.foundRelics).toHaveLength(1);
+
+    exp.stamina = 10;
+    exp.nodes.push({ id: 998, kind: 'spring', x: 300, frame: 5, hp: 1, maxHp: 1, depleted: false, interacted: false });
+    expect(useCrystalSpring(exp, 998)).toBe(SPRING_HEAL_AMOUNT);
+    expect(useCrystalSpring(exp, 998)).toBe(0);
+
+    exp.nodes.push({ id: 997, kind: 'mole', x: 360, frame: 6, hp: 1, maxHp: 1, depleted: false, interacted: false });
+    const moleRes = interactCavernCameo(exp, cavern, 997);
+    expect(moleRes.ok).toBe(true);
+    expect(moleRes.coins).toBeGreaterThan(0);
+    expect(interactCavernCameo(exp, cavern, 997).ok).toBe(false);
+
+    descendCavernFloor(exp, cavern);
+    descendCavernFloor(exp, cavern);
+    expect(exp.depth).toBe(3);
+    expect(cavern.deepestFloor).toBe(3);
+
+    cavern.ores = { quartz: 2, jade: 1, amethyst: 0, stargold: 0 };
+    const expectedCoins = previewOreSellValue(cavern);
+    const sold = sellAllCavernOres(cavern);
+    expect(sold.totalSold).toBe(3);
+    expect(sold.coinsEarned).toBe(expectedCoins);
+    expect(previewOreSellValue(cavern)).toBe(0);
+
+    const gs = createInitialGameState();
+    gs.cavern.deepestFloor = 3;
+    gs.cavern.geodesCracked = 1;
+    gs.cavern.foundRelics = ['sardine_fossil', 'brass_compass', 'jade_seal', 'singing_quartz'];
+    const unlocked = evaluateAchievements(gs).map((a) => a.id);
+    expect(unlocked).toContain('crystal_delver');
+    expect(unlocked).toContain('geode_cracker');
+    expect(unlocked).toContain('relic_curator');
+  });
+
+  it('migrates legacy cavern save safely & verifies Sprint 21 assets + 0 missing EN/VI BMFont glyphs', () => {
+    const legacy = deserializeState(JSON.stringify({ coins: 88 }));
+    expect(legacy.cavern.equippedPickaxe).toBe('copper');
+    expect(legacy.cavern.deepestFloor).toBe(1);
+    expect(legacy.cavern.foundRelics).toEqual([]);
+
+    const messy = sanitizeCavernState({
+      equippedPickaxe: 'starlight',
+      ownedPickaxes: ['jade', 'fake_pick'],
+      ores: { quartz: 4.9, jade: -3, amethyst: 'bad', stargold: 2 },
+      foundRelics: ['amber_paw', 'amber_paw', 'ghost_relic'],
+      deepestFloor: 0,
+      totalMined: 12.4,
+      geodesCracked: -9,
+      visits: 3.2,
+    });
+    expect(messy.equippedPickaxe).toBe('copper');
+    expect(messy.ownedPickaxes).toEqual(['copper', 'jade']);
+    expect(messy.ores).toEqual({ quartz: 4, jade: 0, amethyst: 0, stargold: 2 });
+    expect(messy.foundRelics).toEqual(['amber_paw']);
+    expect(messy.deepestFloor).toBe(1);
+    expect(messy.totalMined).toBe(12);
+    expect(messy.geodesCracked).toBe(0);
+    expect(messy.visits).toBe(3);
+
+    const reqAssets = [
+      join('public', 'assets', 'bg', 'bg_cavern_far.png'),
+      join('public', 'assets', 'bg', 'bg_cavern_mid.png'),
+      join('public', 'assets', 'bg', 'bg_cavern_ground.png'),
+      join('public', 'assets', 'sprites', 'cavern_sheet.png'),
+    ];
+    for (const rel of reqAssets) {
+      const full = join(rootDir, rel);
+      expect(existsSync(full), `missing Sprint 21 asset: ${rel}`).toBe(true);
+      expect(statSync(full).size, `empty Sprint 21 asset: ${rel}`).toBeGreaterThan(0);
+    }
+
+    const caveLm = SANCTUARY_LANDMARKS.find((l) => l.id === 'crystal_arch');
+    expect(caveLm?.quickScene).toBe('CavernScene');
+
+    const fontFiles = ['pixel_sm_outline.xml', 'pixel_sm_plain.xml', 'pixel_lg_outline.xml'] as const;
+    const fontSets = fontFiles.map((fileName) => {
+      const xml = readFileSync(join(rootDir, 'public', 'assets', 'fonts', fileName), 'utf8');
+      const ids = new Set<number>();
+      for (const m of xml.matchAll(/<char\s+id="(\d+)"/g)) ids.add(Number(m[1]));
+      return { fileName, ids };
+    });
+    const keys: I18nKey[] = [
+      'cavernBtn',
+      'cavernTitle',
+      'cavernMine',
+      'cavernDeeper',
+      'cavernForge',
+      'cavernRelics',
+      'cavernSellOres',
+      'cavernFloor',
+      'cavernStamina',
+      'cavernEnterHint',
+      'cavernWarpHome',
+      'cavernHint',
+    ];
+    const texts: string[] = [
+      ...ORE_DEFS.flatMap((o) => [o.name, o.nameVi]),
+      ...PICKAXE_DEFS.flatMap((p) => [p.name, p.nameVi, p.desc, p.descVi]),
+      ...RELIC_CATALOG.flatMap((r) => [r.name, r.nameVi, r.lore, r.loreVi, r.perkLabel, r.perkLabelVi]),
+      ...MOLE_TIPS.flatMap((m) => [m.en, m.vi]),
       ...keys.flatMap((k) => [t('en', k), t('vi', k)]),
     ];
     const missing: string[] = [];

@@ -2,6 +2,7 @@ import { CAT_BREEDS, CAT_BREED_MAP, type CatBreedId } from '../data/cats.ts';
 import { HATS, HAT_MAP, TRAILS, WEAPONS, WEAPON_MAP } from '../data/cosmetics.ts';
 import { BAIT_MAP, FISH_MAP, ROD_MAP, type BaitId, type FishingSpotId, type RodId } from '../data/fish.ts';
 import type { Lang } from '../data/i18n.ts';
+import { createDefaultCavernState, type CavernSaveState } from './cavernSim.ts';
 import { createDefaultCottageState, type CottageSaveState } from './cottageLayout.ts';
 import type { DailyQuestBoard } from './dailyQuests.ts';
 import type { SizeCrown } from './fishingSim.ts';
@@ -105,6 +106,7 @@ export interface GameStateData {
   ownedDecor: string[];
   placedDecor: PlacedDecor[];
   cottage: CottageSaveState;
+  cavern: CavernSaveState;
   fishBag: Record<string, number>; // fishId -> count
   fishDex: Record<string, FishDexEntry>;
   activeBento: ActiveBentoBuff | null;
@@ -152,6 +154,7 @@ export function createInitialGameState(): GameStateData {
     ownedDecor: ['lantern'],
     placedDecor: [{ id: 'lantern', x: 246, y: 118 }],
     cottage: createDefaultCottageState(),
+    cavern: createDefaultCavernState(),
     fishBag: { sardine: 1 },
     fishDex: {},
     activeBento: null,

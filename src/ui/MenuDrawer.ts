@@ -792,9 +792,9 @@ export class MenuDrawerController {
   private renderFooter(root: Phaser.GameObjects.Container, lang: Lang): void {
     const s = this.scene;
     const startX = PANEL_X + 12;
-    const btnW = 76;
+    const btnW = 64;
     const btnH = 20;
-    const gap = 5; // 5*76 + 4*5 = 400px exact match with card grid!
+    const gap = 3; // 6*64 + 5*3 = 399px crisp match with 400px card grid!
     const fy = PANEL_Y + 207;
 
     const items: readonly {
@@ -818,7 +818,18 @@ export class MenuDrawerController {
         },
       },
       {
-        label: t(lang, 'menuPhoto'),
+        label: t(lang, 'cavernBtn'),
+        fillHex: 0x4b3470,
+        hoverHex: 0x624591,
+        borderHex: 0xc996ff,
+        textColor: '#f5e8ff',
+        onClick: () => {
+          this.close();
+          this.callbacks.onGoScene('CavernScene');
+        },
+      },
+      {
+        label: lang === 'vi' ? 'CHỤP' : t(lang, 'menuPhoto'),
         fillHex: 0x454f63,
         hoverHex: 0x58657d,
         borderHex: 0x9ec0de,

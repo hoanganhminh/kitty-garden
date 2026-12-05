@@ -2493,6 +2493,102 @@ export class GardenScene extends Phaser.Scene {
     this.add.image(716, 372, 'rock_moss', 1).setOrigin(0.5, 0.82).setDepth(372);
     this.add.image(886, 428, 'bush_moss').setOrigin(0.5, 0.88).setDepth(428);
 
+    // Glowing Crystal Cavern entrance arch nestled beneath Whispering Pines (tap -> CavernScene!)
+    const CAVE_X = 626;
+    const CAVE_Y = 356;
+    const caveG = this.add.graphics().setDepth(CAVE_Y);
+    // Soft grounded shadow + subtle concentric amethyst/lantern magic aura
+    caveG.fillStyle(0x141812, 0.42);
+    caveG.fillEllipse(CAVE_X, CAVE_Y + 3, 46, 12);
+    caveG.fillStyle(0x9b5de5, 0.12);
+    caveG.fillCircle(CAVE_X, CAVE_Y - 12, 24);
+    caveG.fillStyle(0xc585ff, 0.16);
+    caveG.fillCircle(CAVE_X, CAVE_Y - 11, 14);
+    // Outer dark ink rocky mound silhouette (#1c1420)
+    caveG.fillStyle(0x1c1420, 1);
+    caveG.fillRoundedRect(CAVE_X - 21, CAVE_Y - 27, 42, 28, 12);
+    caveG.fillCircle(CAVE_X - 15, CAVE_Y - 8, 8);
+    caveG.fillCircle(CAVE_X + 15, CAVE_Y - 8, 8);
+    // Layered cool slate-indigo cavern rock shading
+    caveG.fillStyle(0x464257, 1);
+    caveG.fillRoundedRect(CAVE_X - 19, CAVE_Y - 25, 38, 25, 11);
+    caveG.fillStyle(0x5c5770, 1);
+    caveG.fillRoundedRect(CAVE_X - 17, CAVE_Y - 24, 34, 15, 9);
+    caveG.fillStyle(0x75708c, 1);
+    caveG.fillRect(CAVE_X - 11, CAVE_Y - 23, 20, 3);
+    // Moss cap tufts along ridge
+    caveG.fillStyle(0x3f6e46, 1);
+    caveG.fillRect(CAVE_X - 14, CAVE_Y - 25, 9, 4);
+    caveG.fillRect(CAVE_X + 4, CAVE_Y - 24, 10, 3);
+    caveG.fillStyle(0x699e57, 1);
+    caveG.fillRect(CAVE_X - 12, CAVE_Y - 25, 6, 2);
+    caveG.fillRect(CAVE_X + 6, CAVE_Y - 24, 6, 2);
+    // Deep recessed cave portal archway
+    caveG.fillStyle(0x120d1c, 1);
+    caveG.fillRoundedRect(CAVE_X - 10, CAVE_Y - 17, 20, 18, 7);
+    caveG.fillStyle(0x231738, 1);
+    caveG.fillRect(CAVE_X - 7, CAVE_Y - 12, 14, 12);
+    caveG.fillStyle(0x3e2561, 0.7);
+    caveG.fillRect(CAVE_X - 4, CAVE_Y - 8, 8, 8);
+    // Oak mine-shaft timber frame beams
+    caveG.fillStyle(0x1c1420, 1);
+    caveG.fillRect(CAVE_X - 12, CAVE_Y - 18, 4, 18);
+    caveG.fillRect(CAVE_X + 8, CAVE_Y - 18, 4, 18);
+    caveG.fillRect(CAVE_X - 14, CAVE_Y - 20, 28, 4);
+    caveG.fillStyle(0x875532, 1);
+    caveG.fillRect(CAVE_X - 11, CAVE_Y - 17, 2, 16);
+    caveG.fillRect(CAVE_X + 9, CAVE_Y - 17, 2, 16);
+    caveG.fillRect(CAVE_X - 13, CAVE_Y - 19, 26, 2);
+    // Glowing amethyst (left) & moss-jade (right) crystal clusters
+    caveG.fillStyle(0x1c1420, 1);
+    caveG.fillTriangle(CAVE_X - 19, CAVE_Y - 1, CAVE_X - 14, CAVE_Y - 13, CAVE_X - 10, CAVE_Y - 1);
+    caveG.fillStyle(0xc585ff, 1);
+    caveG.fillTriangle(CAVE_X - 17, CAVE_Y - 2, CAVE_X - 14, CAVE_Y - 11, CAVE_X - 12, CAVE_Y - 2);
+    caveG.fillStyle(0xf0d6ff, 1);
+    caveG.fillRect(CAVE_X - 15, CAVE_Y - 9, 1, 4);
+    caveG.fillStyle(0x1c1420, 1);
+    caveG.fillTriangle(CAVE_X + 10, CAVE_Y - 1, CAVE_X + 15, CAVE_Y - 12, CAVE_X + 19, CAVE_Y - 1);
+    caveG.fillStyle(0x5be39d, 1);
+    caveG.fillTriangle(CAVE_X + 12, CAVE_Y - 2, CAVE_X + 15, CAVE_Y - 10, CAVE_X + 17, CAVE_Y - 2);
+    caveG.fillStyle(0xd9ffec, 1);
+    caveG.fillRect(CAVE_X + 14, CAVE_Y - 8, 1, 4);
+    // Tiny warm hanging brass lantern in the top center of the beam
+    caveG.fillStyle(0xffd54a, 0.28);
+    caveG.fillCircle(CAVE_X, CAVE_Y - 13, 6);
+    caveG.fillStyle(0x1c1420, 1);
+    caveG.fillRect(CAVE_X - 2, CAVE_Y - 16, 4, 5);
+    caveG.fillStyle(0xffe57a, 1);
+    caveG.fillRect(CAVE_X - 1, CAVE_Y - 15, 2, 3);
+
+    const caveHint = makePixelText(
+      this,
+      CAVE_X,
+      CAVE_Y - 30,
+      t(store.state.settings.lang, 'cavernEnterHint'),
+      { color: '#e6c7ff', originX: 0.5, originY: 1, depth: CAVE_Y + 20 },
+    ).setVisible(false);
+    const enterCavern = () => {
+      if (this.photoModeActive || this.isAnyOverlayOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
+      sound.unlock();
+      sound.crystalChime(2);
+      spawnParticleBurst(this, CAVE_X, CAVE_Y - 10, 2, 8, 0xc585ff, 26, CAVE_Y + 6);
+      this.time.delayedCall(120, () => {
+        transitionToScene(this, 'CavernScene', {}, 'iris');
+      });
+    };
+    const caveHit = this.add
+      .rectangle(CAVE_X, CAVE_Y - 13, 44, 30, 0x000000, 0)
+      .setDepth(CAVE_Y + 2)
+      .setInteractive({ useHandCursor: true });
+    caveHit.on('pointerover', () => {
+      if (!this.photoModeActive && !this.isAnyOverlayOpen()) caveHint.setVisible(true);
+    });
+    caveHit.on('pointerout', () => caveHint.setVisible(false));
+    caveHit.on('pointerup', (ptr: Phaser.Input.Pointer) => {
+      if (!ptr.rightButtonReleased()) enterCavern();
+    });
+    this.interactiveProps.push({ x: CAVE_X, y: CAVE_Y, trigger: enterCavern });
+
     // Extra wildflower clusters sprinkled across NE, SW, SE zones
     const extraFlowers: readonly [number, number, number][] = [
       // NE Orchard blossoms

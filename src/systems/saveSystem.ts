@@ -1,3 +1,4 @@
+import { sanitizeCavernState } from './cavernSim.ts';
 import { sanitizeCottageState } from './cottageLayout.ts';
 import type { DailyQuestBoard, DailyQuestItem } from './dailyQuests.ts';
 import {
@@ -126,6 +127,7 @@ export function deserializeState(raw: string | null): GameStateData {
         : fallback.ownedDecor,
       placedDecor: sanitizePlacedDecor(parsed.placedDecor) ?? fallback.placedDecor,
       cottage: sanitizeCottageState(parsed.cottage),
+      cavern: sanitizeCavernState(parsed.cavern),
       unlockedSpots: Array.isArray(parsed.unlockedSpots) ? Array.from(new Set(['harbor', 'pond', ...parsed.unlockedSpots])) : fallback.unlockedSpots,
       ownedRods: Array.isArray(parsed.ownedRods) ? Array.from(new Set(['bamboo', ...parsed.ownedRods])) : fallback.ownedRods,
       equippedRod: parsed.equippedRod ?? fallback.equippedRod,

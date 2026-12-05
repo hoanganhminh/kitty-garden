@@ -104,6 +104,14 @@ function isConditionMet(state: GameStateData, id: string): boolean {
           (computeCottageCozyScore(state.cottage) >= 110 ||
             state.cottage.placedFurniture.length >= 6),
       );
+    case 'crystal_delver':
+      return Boolean(
+        state.cavern && (state.cavern.totalMined >= 5 || state.cavern.deepestFloor >= 3),
+      );
+    case 'geode_cracker':
+      return (state.cavern?.geodesCracked ?? 0) >= 1;
+    case 'relic_curator':
+      return (state.cavern?.foundRelics?.length ?? 0) >= 4;
     default:
       return false;
   }

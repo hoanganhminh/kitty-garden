@@ -47,6 +47,9 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'season_traveler', title: 'Four-Season Cat', titleVi: 'Mèo Du Xuân', desc: 'Switch the sanctuary season mood.', descVi: 'Đổi mùa lễ hội cho khu vườn mèo.', rewardCoins: 90, iconFrame: 9 },
   { id: 'home_sweet_meow', title: 'Home Sweet Meow', titleVi: 'Tổ Ấm Mèo Cưng', desc: 'Step inside your Cozy Cat Cottage.', descVi: 'Bước vào thăm Nhà Mèo ấm cúng.', rewardCoins: 45, iconFrame: 2 },
   { id: 'interior_designer', title: 'Cozy Decorator Pro', titleVi: 'Kiến Trúc Sư Nhà Mèo', desc: 'Reach 110+ Cozy Score or place 6+ furniture.', descVi: 'Đạt 110+ điểm Ấm Cúng hoặc đặt 6+ nội thất.', rewardCoins: 130, iconFrame: 9 },
+  { id: 'crystal_delver', title: 'Crystal Delver', titleVi: 'Thợ Mỏ Pha Lê', desc: 'Mine 5 ore veins or reach Cavern Floor 3.', descVi: 'Đào 5 mỏ quặng hoặc xuống Tầng 3 Hang Đá.', rewardCoins: 70, iconFrame: 0 },
+  { id: 'geode_cracker', title: 'Geode Cracker', titleVi: 'Vua Đập Geode', desc: 'Crack open your first Lucky Crystal Geode.', descVi: 'Đập vỡ viên đá Geode pha lê đầu tiên.', rewardCoins: 90, iconFrame: 6 },
+  { id: 'relic_curator', title: 'Relic Curator', titleVi: 'Giám Tuyển Cổ Vật', desc: 'Discover 4+ underground Museum Relics.', descVi: 'Khám phá 4+ Cổ Vật Bảo Tàng dưới lòng đất.', rewardCoins: 180, iconFrame: 7 },
 ];
 
 export const ACHIEVEMENT_MAP = Object.fromEntries(

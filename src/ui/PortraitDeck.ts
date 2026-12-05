@@ -992,6 +992,10 @@ export class PortraitDeck {
         const sub = s.seasonLabel ? ` • ${s.seasonLabel}` : '';
         return { text: `★ ${t(lang, 'cottageTitle')}${sub}`, alert: false };
       }
+      case 'CavernScene': {
+        const parts = [s.zoneLabel || `${t(lang, 'cavernFloor')} 1`, s.seasonLabel].filter(Boolean);
+        return { text: `◈ ${t(lang, 'cavernTitle')} • ${parts.join(' • ')}`, alert: false };
+      }
       case 'BootScene':
         return { text: `KITTY GARDEN • ${t(lang, 'titleSub')}`, alert: false };
       default:
@@ -1063,6 +1067,9 @@ export class PortraitDeck {
         break;
       case 'CottageScene':
         this.buildCottageDeck(lang);
+        break;
+      case 'CavernScene':
+        this.buildCavernDeck(lang);
         break;
       default:
         this.buildFallbackDeck(lang);
@@ -2249,6 +2256,94 @@ export class PortraitDeck {
     });
 
     this.bodyEl.append(mid, rule, exitBtn.btn);
+  }
+
+  private buildCavernDeck(lang: Lang): void {
+    const padTray = document.createElement('div');
+    padTray.className = 'kg-tray kg-play-row kg-play-row--tall';
+
+    const stickWrap = this.createThumbstick();
+
+    const cluster = document.createElement('div');
+    cluster.className = 'kg-action-cluster';
+
+    const swingBtn = this.createButton({
+      label: this.snap.actionLabel || t(lang, 'cavernMine'),
+      tone: 'gold',
+      icon: 'sword',
+      iconSize: 15,
+      className: 'kg-btn--pet',
+      actionAttr: 'cavern-swing',
+    });
+    this.bindInstant(swingBtn.btn, () => {
+      mobileBridge.getActions().onAction?.();
+    });
+    this.bodyRefs.actionLabelEl = swingBtn.labelEl;
+
+    const launchPair = document.createElement('div');
+    launchPair.className = 'kg-launch-pair';
+
+    const forgeBtn = this.createButton({
+      label: t(lang, 'cavernForge'),
+      tone: 'amber',
+      icon: 'decor',
+      iconSize: 13,
+      actionAttr: 'cavern-forge',
+    });
+    this.bindUiClick(forgeBtn.btn, () => {
+      mobileBridge.getActions().onOpenModal?.('decor');
+    });
+
+    const relicsBtn = this.createButton({
+      label: t(lang, 'cavernRelics'),
+      tone: 'indigo',
+      icon: 'award',
+      iconSize: 13,
+      actionAttr: 'cavern-relics',
+    });
+    this.bindUiClick(relicsBtn.btn, () => {
+      mobileBridge.getActions().onOpenModal?.('fishdex');
+    });
+
+    launchPair.append(forgeBtn.btn, relicsBtn.btn);
+    cluster.append(swingBtn.btn, launchPair);
+    padTray.append(stickWrap, cluster);
+
+    const mid = document.createElement('div');
+    mid.className = 'kg-deck-center';
+    mid.append(padTray);
+
+    const bottomPair = document.createElement('div');
+    bottomPair.className = 'kg-launch-pair';
+
+    const exitBtn = this.createButton({
+      label: `◀ ${t(lang, 'cottageExit')}`,
+      tone: 'emerald',
+      icon: 'home',
+      className: 'kg-btn--home',
+      actionAttr: 'exit-cavern',
+    });
+    this.bindUiClick(exitBtn.btn, () => {
+      mobileBridge.getActions().onGoScene?.('GardenScene', { zone: 'cove' });
+    });
+
+    const deeperBtn = this.createButton({
+      label: t(lang, 'cavernDeeper'),
+      tone: 'indigo',
+      className: 'kg-btn--home',
+      actionAttr: 'cavern-deeper',
+    });
+    this.bindUiClick(deeperBtn.btn, () => {
+      mobileBridge.getActions().onCycleChapter?.(1);
+    });
+
+    bottomPair.append(exitBtn.btn, deeperBtn.btn);
+
+    const rule = document.createElement('div');
+    rule.className = 'kg-brand-rule';
+    rule.textContent = lang === 'vi' ? '◈ HANG PHA LÊ ◈' : '◈ CRYSTAL CAVERN ◈';
+
+    this.bodyEl.append(mid, rule, bottomPair);
   }
 
   private buildFallbackDeck(lang: Lang): void {
