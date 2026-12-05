@@ -177,14 +177,17 @@ export class BattleScene extends Phaser.Scene {
     super('BattleScene');
   }
 
-  init(data?: { stageIdx?: number; endless?: boolean; bossRush?: boolean; rushTier?: BossRushTier }): void {
+  private weeklyWeekKey: string | null = null;
+
+  init(data?: { stageIdx?: number; endless?: boolean; bossRush?: boolean; rushTier?: BossRushTier; weeklyWeekKey?: string }): void {
     this.bossRushMode = Boolean(data?.bossRush);
     this.rushTier = data?.rushTier === 'classic' ? 'classic' : 'full';
     this.stageIdx = this.bossRushMode ? 0 : Phaser.Math.Clamp(data?.stageIdx ?? 0, 0, STAGES.length - 1);
     this.endlessMode = !this.bossRushMode && Boolean(data?.endless);
+    this.weeklyWeekKey = !this.bossRushMode && !this.endlessMode && typeof data?.weeklyWeekKey === 'string' ? data.weeklyWeekKey : null;
   }
 
-  create(data?: { __transStyle?: TransitionStyle; stageIdx?: number; endless?: boolean; bossRush?: boolean; rushTier?: BossRushTier }): void {
+  create(data?: { __transStyle?: TransitionStyle; stageIdx?: number; endless?: boolean; bossRush?: boolean; rushTier?: BossRushTier; weeklyWeekKey?: string }): void {
     this.stage = STAGES[this.stageIdx];
     platform.setPresence(
       this.bossRushMode
@@ -1764,6 +1767,11 @@ export class BattleScene extends Phaser.Scene {
       const clearBonus = Math.round((this.stage.rewardCoins + (already ? 0 : this.stage.firstClearBonus)) * bondCoinMult);
       totalReward += clearBonus;
       firstClear = store.recordBattleVictory(this.stage.id, totalReward, this.bossDefeated, this.defeatedBossId);
+      if (this.weeklyWeekKey) {
+        const rawScore = Math.max(180, Math.round(520 + Math.max(0, 120 - this.elapsed) * 3));
+        const wkRes = store.recordWeeklyArenaRun(this.weeklyWeekKey, rawScore);
+        totalReward += wkRes.rewardCoins;
+      }
     } else {
       sound.defeat();
       if (this.coinsCollectedInBattle > 0) store.addCoins(this.coinsCollectedInBattle);

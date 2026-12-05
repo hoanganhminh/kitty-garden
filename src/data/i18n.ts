@@ -314,6 +314,15 @@ const EN = {
   studioClear: 'CLEAR',
   studioEmpty: 'No snapshots yet! Press SNAP ★ to save memories.',
   studioSaved: 'SAVED TO ALBUM! ★',
+  // Weekly Challenge Arena, Prestige Stars & Accessibility
+  arenaBtn: 'ARENA ★',
+  arenaTitle: 'WEEKLY ARENA',
+  prestigeBtn: 'PRESTIGE',
+  prestigeTitle: 'MASTERY & ACCESS',
+  arenaLaunch: 'PLAY CUP ▶',
+  accContrast: 'HI-CONTRAST',
+  accMotion: 'CALM MOTION',
+  accColorblind: 'PATTERN BAR',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -632,6 +641,15 @@ const VI: Record<I18nKey, string> = {
   studioClear: 'XÓA',
   studioEmpty: 'Chưa có ảnh nào! Bấm CHỤP ★ để lưu kỷ niệm nhé.',
   studioSaved: 'ĐÃ LƯU ALBUM! ★',
+  // Weekly Challenge Arena, Prestige Stars & Accessibility
+  arenaBtn: 'ĐẤU TUẦN ★',
+  arenaTitle: 'ĐẤU TRƯỜNG TUẦN',
+  prestigeBtn: 'DANH VỌNG',
+  prestigeTitle: 'DANH VỌNG & HỖ TRỢ',
+  arenaLaunch: 'ĐẤU CÚP ▶',
+  accContrast: 'TƯƠNG PHẢN',
+  accMotion: 'GIẢM RUNG',
+  accColorblind: 'THANH SỌC',
 };
 
 export function t(lang: Lang, key: I18nKey): string {

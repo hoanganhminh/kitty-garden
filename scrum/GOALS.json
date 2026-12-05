@@ -2,9 +2,9 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.24.0",
-  "currentSprint": 25,
-  "totalSprintsPlanned": 30,
+  "version": "2.0.0",
+  "currentSprint": 26,
+  "totalSprintsPlanned": 32,
   "autoEvolveThreshold": 25,
   "goals": [
     {
@@ -326,7 +326,7 @@
       "id": "GOAL-24",
       "sprint": 25,
       "name": "Weekly Challenge Arena, Hardcore Modifiers & Store-Launch v2.0 Polish",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "Deterministic ISO-week seeded Challenge Arena (weeklyArena.ts) rotating playful/hardcore Battle modifiers with Bronze/Silver/Gold/Crown medals & reward claims",
         "Mastery Prestige stars (1-5 stars) on cats, rods & chapters plus golden 100% Codex Crowns (Fishdex/Wardrobe/Decor/Campaign) & bilingual vanity titles without wiping saves",
@@ -398,6 +398,32 @@
         "Bilingual EN/VI illustrated pen-pal postcards from faraway cat islands with humor & gift packages",
         "Aviator Goggles cosmetic & warm brass airship steam-whistle SFX in SoundEngine.ts",
         "Vitest order/rotation tests, additive save migration & Playwright verification"
+      ]
+    },
+    {
+      "id": "GOAL-30",
+      "sprint": 31,
+      "name": "Seaside Lighthouse Post Office & Message-in-a-Bottle",
+      "status": "pending",
+      "criteria": [
+        "Coastal red-and-cream lighthouse pier scene (LighthouseScene.ts + lighthouse_sheet.png) with sweeping golden beacon beam & wave spray",
+        "Wash-ashore bottle mail simulator (bottleMailSim.ts) featuring 20 witty EN/VI island notes & treasure clues",
+        "12 collectible pixel postage stamps in Pelican Express binder",
+        "Beacon polishing mini-task with harbor foghorn & seagull ambience in SoundEngine.ts",
+        "Mail-Cat Cap cosmetic, portrait deck, 2 achievements, Vitest & Playwright verification"
+      ]
+    },
+    {
+      "id": "GOAL-31",
+      "sprint": 32,
+      "name": "Whispering Pines Cat Railway & Scenic Lo-Fi Train Ride",
+      "status": "pending",
+      "criteria": [
+        "Relaxing vintage steam passenger car scene (TrainScene.ts + train_sheet.png) gliding across all 10 biome window vistas with napping cats",
+        "Dining car snack service & station chime loop (trainSim.ts) earning cozy coins & bond",
+        "Built-in optional 25/5 Lo-Fi Focus Pomodoro mode with rhythmic rail clack-clack foley & Jukebox sync",
+        "3 unlockable train carriage themes (Sunset Cedar, Sakura Express, Starlight Sleeper) & pullable whistle cord",
+        "Conductor Cap cosmetic, Vitest tests, save migration & Playwright verification"
       ]
     }
   ]

@@ -5,6 +5,7 @@ import { sanitizeFestivalState } from './festivals.ts';
 import { sanitizeNurseryState } from './kittenTraits.ts';
 import { sanitizeRegattaState } from './regattaSim.ts';
 import { sanitizeScrapbookState } from './scrapbook.ts';
+import { sanitizeWeeklyArenaState } from './weeklyArena.ts';
 import type { DailyQuestBoard, DailyQuestItem } from './dailyQuests.ts';
 import {
   DECOR_MAX_X,
@@ -138,6 +139,7 @@ export function deserializeState(raw: string | null): GameStateData {
       nursery: sanitizeNurseryState(parsed.nursery),
       festivals: sanitizeFestivalState(parsed.festivals),
       scrapbook: sanitizeScrapbookState(parsed.scrapbook),
+      weeklyArena: sanitizeWeeklyArenaState(parsed.weeklyArena),
       unlockedSpots: Array.isArray(parsed.unlockedSpots) ? Array.from(new Set(['harbor', 'pond', ...parsed.unlockedSpots])) : fallback.unlockedSpots,
       ownedRods: Array.isArray(parsed.ownedRods) ? Array.from(new Set(['bamboo', ...parsed.ownedRods])) : fallback.ownedRods,
       equippedRod: parsed.equippedRod ?? fallback.equippedRod,
@@ -161,6 +163,10 @@ export function deserializeState(raw: string | null): GameStateData {
           ? parsed.settings.jukeboxTrack
           : 'auto',
         ambientMix: sanitizeAmbientMix(parsed.settings?.ambientMix),
+        captainTitle: typeof parsed.settings?.captainTitle === 'string' ? parsed.settings.captainTitle.slice(0, 28) : 'meadow_squire',
+        reducedMotion: Boolean(parsed.settings?.reducedMotion),
+        highContrast: Boolean(parsed.settings?.highContrast),
+        colorblindBar: Boolean(parsed.settings?.colorblindBar),
       },
       stats: {
         ...fallback.stats,

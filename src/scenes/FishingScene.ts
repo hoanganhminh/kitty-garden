@@ -1792,14 +1792,25 @@ export class FishingScene extends Phaser.Scene {
     this.uiGfx.fillStyle(0x132b38, 1);
     this.uiGfx.fillRect(gx, gy, 14, trackH);
 
-    // Player green sweet-spot bar
+    // Player green sweet-spot bar (pattern-coded when colorblindBar accessibility toggle is ON!)
     const bh = Math.round(rs.barHeight * trackH);
     const barCenterY = gy + Math.round((1 - rs.barPos) * trackH);
+    const barTop = Math.round(barCenterY - bh / 2);
     const inside = Math.abs(rs.fishPos - rs.barPos) <= rs.barHeight * 0.5 + 0.03;
-    this.uiGfx.fillStyle(inside ? 0x62d96b : 0xd9a84e, 0.92);
-    this.uiGfx.fillRect(gx + 1, Math.round(barCenterY - bh / 2), 12, bh);
-    this.uiGfx.fillStyle(0xeaffea, 0.55);
-    this.uiGfx.fillRect(gx + 2, Math.round(barCenterY - bh / 2) + 1, 2, Math.max(2, bh - 2));
+    const cbMode = Boolean(store.state.settings.colorblindBar);
+    this.uiGfx.fillStyle(cbMode ? (inside ? 0x38bdf8 : 0xf59e0b) : inside ? 0x62d96b : 0xd9a84e, 0.94);
+    this.uiGfx.fillRect(gx + 1, barTop, 12, bh);
+    if (cbMode) {
+      this.uiGfx.fillStyle(inside ? 0xffffff : 0x1c1420, 0.55);
+      for (let sy = barTop + 2; sy < barTop + bh - 1; sy += 4) {
+        this.uiGfx.fillRect(gx + 2, sy, inside ? 10 : 6, 1);
+      }
+      this.uiGfx.lineStyle(1, 0xffffff, inside ? 0.95 : 0.45);
+      this.uiGfx.strokeRect(gx + 1, barTop, 12, bh);
+    } else {
+      this.uiGfx.fillStyle(0xeaffea, 0.55);
+      this.uiGfx.fillRect(gx + 2, barTop + 1, 2, Math.max(2, bh - 2));
+    }
 
     // Target fish pip
     const fishY = gy + Math.round((1 - rs.fishPos) * trackH);

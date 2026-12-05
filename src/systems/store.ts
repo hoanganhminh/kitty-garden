@@ -47,6 +47,7 @@ import {
   type PhotoFrameId,
   type ScrapbookEntry,
 } from './scrapbook.ts';
+import { recordWeeklyArenaScore, type ArenaMedal } from './weeklyArena.ts';
 import {
   buyOrSelectSurface,
   buyOrToggleFurniture,
@@ -587,6 +588,33 @@ class GameStore {
     this.state.scrapbook.lastFrame = frameId;
     this.state.scrapbook.lastFilter = filterId;
     this.emit(true);
+  }
+
+  recordWeeklyArenaRun(
+    weekKey: string,
+    rawScore: number,
+  ): { medal: ArenaMedal; finalScore: number; rewardCoins: number; isNewBest: boolean } {
+    const res = recordWeeklyArenaScore(this.state.weeklyArena, weekKey, rawScore);
+    if (res.rewardCoins > 0) {
+      this.state.coins += res.rewardCoins;
+    }
+    this.emit(true);
+    return res;
+  }
+
+  setCaptainTitle(titleId: string): void {
+    this.state.settings.captainTitle = titleId;
+    this.emit(true);
+  }
+
+  toggleAccessibility(key: 'reducedMotion' | 'highContrast' | 'colorblindBar'): boolean {
+    const next = !this.state.settings[key];
+    this.state.settings[key] = next;
+    if (key === 'reducedMotion' && next) {
+      this.state.settings.screenShake = false;
+    }
+    this.emit(true);
+    return next;
   }
 
   collectGrassSecret(coins: number, bond = 1): void {

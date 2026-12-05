@@ -1,5 +1,6 @@
 import { ACHIEVEMENTS, type AchievementDef } from '../data/achievements.ts';
 import { computeCottageCozyScore } from './cottageLayout.ts';
+import { computePrestigeSummary } from './prestige.ts';
 import type { GameStateData } from './gameState.ts';
 
 const FESTIVE_HATS = new Set<string>([
@@ -122,6 +123,12 @@ function isConditionMet(state: GameStateData, id: string): boolean {
       return (state.festivals?.hostedFestivals?.length ?? 0) >= 1;
     case 'memory_keeper':
       return (state.scrapbook?.totalSnapshots ?? 0) >= 1;
+    case 'weekly_challenger':
+      return (state.weeklyArena?.totalMedals ?? 0) >= 1;
+    case 'grand_prestige': {
+      const ps = computePrestigeSummary(state);
+      return ps.totalStars >= 5 || ps.crowns.totalCrowns >= 1;
+    }
     default:
       return false;
   }

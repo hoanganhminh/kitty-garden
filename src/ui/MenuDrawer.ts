@@ -23,7 +23,9 @@ export type MenuModalKind =
   | 'achievements'
   | 'settings'
   | 'nursery'
-  | 'festivals';
+  | 'festivals'
+  | 'arena'
+  | 'prestige';
 
 export interface MenuDrawerCallbacks {
   onGoScene: (sceneKey: string, payload?: object) => void;
@@ -352,6 +354,26 @@ export class MenuDrawerController {
     const pillW = 152;
     const pillX = PANEL_X + PANEL_W - 30 - pillW;
     const pillY = hy - 8;
+
+    // Quick golden ARENA ★ & Prestige cup button tucked cleanly between title and resource pill
+    root.add(
+      makeWoodButton(s, {
+        x: pillX - 38,
+        y: hy,
+        w: 68,
+        h: 16,
+        label: t(lang, 'arenaBtn'),
+        fontSize: 7,
+        fillHex: 0x6e4e1f,
+        hoverHex: 0x8f6629,
+        borderHex: 0xffd54a,
+        textColor: '#fff5c2',
+        onClick: () => {
+          this.close();
+          this.callbacks.onOpenModal('arena');
+        },
+      }),
+    );
 
     const rg = s.add.graphics();
     rg.fillStyle(0x1c1420, 1);

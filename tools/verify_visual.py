@@ -601,6 +601,18 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "57_photo_studio_v2.png"))
             print("Saved 57_photo_studio_v2.png")
 
+            # Sprint 25 (GOAL-24 / v2.0.0): Weekly Seeded Challenge Arena & Mastery Prestige / Accessibility
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.photoMode(false)")
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.openArena('arena')")
+            page.wait_for_timeout(300)
+            page.screenshot(path=str(OUT_DIR / "58_weekly_arena.png"))
+            print("Saved 58_weekly_arena.png")
+
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.openArena('prestige')")
+            page.wait_for_timeout(300)
+            page.screenshot(path=str(OUT_DIR / "59_prestige_access.png"))
+            print("Saved 59_prestige_access.png")
+
             browser.close()
     finally:
         server.terminate()
@@ -615,7 +627,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 65 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 67 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

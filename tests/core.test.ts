@@ -127,6 +127,17 @@ import {
   sanitizeScrapbookState,
   toggleScrapbookPin,
 } from '../src/systems/scrapbook.ts';
+import { GamepadPoller, applyAxisDeadzone } from '../src/systems/gamepadInput.ts';
+import { CAPTAIN_TITLES, computePrestigeSummary, formatStars, getCatPrestigeStars } from '../src/systems/prestige.ts';
+import {
+  ARENA_MODIFIERS,
+  createDefaultWeeklyArenaState,
+  evaluateArenaMedal,
+  getIsoWeekKey,
+  getWeeklyChallenge,
+  recordWeeklyArenaScore,
+  sanitizeWeeklyArenaState,
+} from '../src/systems/weeklyArena.ts';
 import { BENTO_CATALOG } from '../src/data/bento.ts';
 import { CAT_BREEDS, pickCatBark, type CatBarkContext } from '../src/data/cats.ts';
 import { HATS, HAT_MAP, SEASONAL_HAT_IDS, TRAILS, WEAPONS, WEAPON_MAP } from '../src/data/cosmetics.ts';
@@ -1286,8 +1297,8 @@ describe('Wardrobe Expansion, Cat Roster, Bentos & Hibachi Fish Grill', () => {
     expect(practiceFeast.bonusCoins).toBeLessThan(legendFeast.bonusCoins);
   });
 
-  it('has 46 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
-    expect(ACHIEVEMENTS).toHaveLength(46);
+  it('has 48 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
+    expect(ACHIEVEMENTS).toHaveLength(48);
 
     const s = createInitialGameState();
     // Initial non-'none' cosmetics = 2 (knight_helm, knight_sword). Add 5 more -> 7 (still locked)
@@ -4183,6 +4194,144 @@ describe('Sprint 24 (GOAL-23) — Photo Studio 2.0 (16 Stickers, 5 Frames, 4 Fil
       ...PHOTO_FRAMES.flatMap((f) => [f.name, f.nameVi]),
       ...PHOTO_FILTERS.flatMap((f) => [f.name, f.nameVi]),
       ...PRESET_CAPTIONS.flatMap((c) => [c.en, c.vi]),
+      ...keys.flatMap((k) => [t('en', k), t('vi', k)]),
+    ];
+    const missing: string[] = [];
+    for (const s of texts) {
+      for (const ch of s.normalize('NFC')) {
+        const cp = ch.codePointAt(0)!;
+        if (cp <= 0xffff) {
+          for (const font of fontSets) {
+            if (!font.ids.has(cp)) {
+              missing.push(`${font.fileName}:${ch}(U+${cp.toString(16).toUpperCase().padStart(4, '0')})`);
+            }
+          }
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+});
+
+describe('Sprint 25 (GOAL-24 / v2.0.0) — Weekly Arena, Mastery Prestige, Gamepad API & Accessibility', () => {
+  const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+  it('generates deterministic ISO-week seeded challenges, medals, differential payouts & save migration', () => {
+    expect(ARENA_MODIFIERS).toHaveLength(6);
+    const wk = getIsoWeekKey(new Date('2026-12-05T12:00:00Z'));
+    expect(wk).toMatch(/^\d{4}-W\d{2}$/);
+    const s1 = getWeeklyChallenge(wk);
+    const s2 = getWeeklyChallenge(wk);
+    expect(s1).toEqual(s2);
+    expect(s1.chapter).toBeGreaterThanOrEqual(1);
+    expect(s1.chapter).toBeLessThanOrEqual(10);
+    expect(s1.modifiers.length).toBeGreaterThanOrEqual(2);
+    expect(evaluateArenaMedal(1200, s1)).toBe('crown');
+
+    const save = createDefaultWeeklyArenaState();
+    const bronzeRun = recordWeeklyArenaScore(save, wk, 220);
+    expect(['bronze', 'silver', 'gold']).toContain(bronzeRun.medal);
+    expect(bronzeRun.rewardCoins).toBeGreaterThan(0);
+
+    // Repeating a lower score awards 0 duplicate medal payout
+    const repeat = recordWeeklyArenaScore(save, wk, 100);
+    expect(repeat.rewardCoins).toBe(0);
+
+    // Upgrading to Crown awards ONLY the positive difference up to 400g
+    const crownRun = recordWeeklyArenaScore(save, wk, 999);
+    expect(crownRun.medal).toBe('crown');
+    expect(bronzeRun.rewardCoins + crownRun.rewardCoins).toBe(400);
+    expect(save.crownCount).toBe(1);
+
+    const messy = sanitizeWeeklyArenaState({
+      bestByWeek: {
+        'not-a-week': { score: 999, medal: 'crown', claimed: true },
+        '2026-W49': { score: 500, medal: 'silver', claimed: true },
+      },
+      runsCompleted: -2,
+    });
+    expect(Object.keys(messy.bestByWeek)).toEqual(['2026-W49']);
+    expect(messy.totalMedals).toBe(1);
+    expect(messy.runsCompleted).toBe(0);
+  });
+
+  it('computes Mastery Prestige stars, 100% Codex Crowns, Captain Vanity Titles & v2.0 achievements', () => {
+    expect(CAPTAIN_TITLES).toHaveLength(6);
+    expect(getCatPrestigeStars(1)).toBe(0);
+    expect(getCatPrestigeStars(5)).toBe(1);
+    expect(getCatPrestigeStars(20)).toBe(5);
+    expect(formatStars(3)).toBe('★★★');
+
+    const gs = createInitialGameState();
+    gs.cats.mochi.level = 17; // 5 stars!
+    gs.ownedRods.push(RODS[1].id, RODS[2].id);
+    gs.clearedStages = STAGES.map((s) => s.id);
+    recordWeeklyArenaScore(gs.weeklyArena, '2026-W49', 900);
+
+    const summary = computePrestigeSummary(gs);
+    expect(summary.totalStars).toBeGreaterThanOrEqual(5);
+    expect(summary.crowns.campaign).toBe(true);
+    expect(summary.crowns.totalCrowns).toBeGreaterThanOrEqual(1);
+    expect(summary.unlockedTitles).toContain('sardine_sovereign');
+
+    const unlocked = evaluateAchievements(gs).map((a) => a.id);
+    expect(unlocked).toContain('weekly_challenger');
+    expect(unlocked).toContain('grand_prestige');
+  });
+
+  it('filters Gamepad analog deadzones, detects rising edges, migrates accessibility flags & verifies BMFont glyphs', () => {
+    expect(applyAxisDeadzone(0.1)).toBe(0);
+    expect(applyAxisDeadzone(-0.22)).toBe(0);
+    expect(applyAxisDeadzone(1)).toBe(1);
+    expect(applyAxisDeadzone(-1)).toBe(-1);
+
+    const poller = new GamepadPoller();
+    expect(poller.poll(null).connected).toBe(false);
+
+    const makePad = (aDown: boolean, ax0: number) => ({
+      connected: true,
+      id: 'CozyPad',
+      axes: [ax0, 0],
+      buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === 0 ? aDown : false })),
+    });
+    const p1 = poller.poll(makePad(true, 0.8));
+    expect(p1.connected).toBe(true);
+    expect(p1.confirmJustPressed).toBe(true);
+    expect(p1.moveX).toBeGreaterThan(0.5);
+    // Holding A on next frame does NOT re-trigger rising edge
+    expect(poller.poll(makePad(true, 0.8)).confirmJustPressed).toBe(false);
+    // Releasing then pressing again triggers rising edge
+    poller.poll(makePad(false, 0));
+    expect(poller.poll(makePad(true, 0)).confirmJustPressed).toBe(true);
+
+    // Accessibility booleans migrate cleanly on legacy save
+    const legacy = deserializeState(JSON.stringify({ coins: 42 }));
+    expect(legacy.settings.highContrast).toBe(false);
+    expect(legacy.settings.reducedMotion).toBe(false);
+    expect(legacy.settings.colorblindBar).toBe(false);
+    expect(legacy.settings.captainTitle).toBe('meadow_squire');
+
+    // Zero missing EN/VI BMFont glyphs across modifiers, titles & Sprint 25 i18n keys
+    const fontFiles = ['pixel_sm_outline.xml', 'pixel_sm_plain.xml', 'pixel_lg_outline.xml'] as const;
+    const fontSets = fontFiles.map((fileName) => {
+      const xml = readFileSync(join(rootDir, 'public', 'assets', 'fonts', fileName), 'utf8');
+      const ids = new Set<number>();
+      for (const m of xml.matchAll(/<char\s+id="(\d+)"/g)) ids.add(Number(m[1]));
+      return { fileName, ids };
+    });
+    const keys: I18nKey[] = [
+      'arenaBtn',
+      'arenaTitle',
+      'prestigeBtn',
+      'prestigeTitle',
+      'arenaLaunch',
+      'accContrast',
+      'accMotion',
+      'accColorblind',
+    ];
+    const texts: string[] = [
+      ...ARENA_MODIFIERS.flatMap((m) => [m.name, m.nameVi, m.desc, m.descVi]),
+      ...CAPTAIN_TITLES.flatMap((ct) => [ct.name, ct.nameVi, ct.reqEn, ct.reqVi]),
       ...keys.flatMap((k) => [t('en', k), t('vi', k)]),
     ];
     const missing: string[] = [];

@@ -9,6 +9,7 @@ import { createDefaultFestivalState, type FestivalSaveState } from './festivals.
 import { createDefaultNurseryState, type NurserySaveState } from './kittenTraits.ts';
 import { createDefaultRegattaState, type RegattaSaveState } from './regattaSim.ts';
 import { createDefaultScrapbookState, type ScrapbookSaveState } from './scrapbook.ts';
+import { createDefaultWeeklyArenaState, type WeeklyArenaSaveState } from './weeklyArena.ts';
 import type { DailyQuestBoard } from './dailyQuests.ts';
 import type { SizeCrown } from './fishingSim.ts';
 import type { ActiveBentoBuff } from './grillSim.ts';
@@ -52,6 +53,10 @@ export interface SettingsState {
   season: SeasonId;
   jukeboxTrack: JukeboxTrackId;
   ambientMix: AmbientMixState;
+  captainTitle?: string;
+  reducedMotion?: boolean;
+  highContrast?: boolean;
+  colorblindBar?: boolean;
 }
 
 export const MAX_SQUAD_DECK = 6;
@@ -117,6 +122,7 @@ export interface GameStateData {
   nursery: NurserySaveState;
   festivals: FestivalSaveState;
   scrapbook: ScrapbookSaveState;
+  weeklyArena: WeeklyArenaSaveState;
   fishBag: Record<string, number>; // fishId -> count
   fishDex: Record<string, FishDexEntry>;
   activeBento: ActiveBentoBuff | null;
@@ -170,6 +176,7 @@ export function createInitialGameState(): GameStateData {
     nursery: createDefaultNurseryState(),
     festivals: createDefaultFestivalState(),
     scrapbook: createDefaultScrapbookState(),
+    weeklyArena: createDefaultWeeklyArenaState(),
     fishBag: { sardine: 1 },
     fishDex: {},
     activeBento: null,
@@ -191,6 +198,10 @@ export function createInitialGameState(): GameStateData {
       season: 'summer',
       jukeboxTrack: 'auto',
       ambientMix: defaultAmbientMix(),
+      captainTitle: 'meadow_squire',
+      reducedMotion: false,
+      highContrast: false,
+      colorblindBar: false,
     },
     stats: {
       totalPets: 0,

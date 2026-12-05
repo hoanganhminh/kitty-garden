@@ -55,6 +55,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'kitten_keeper', title: 'Kitten Nurturer', titleVi: 'Bảo Mẫu Mèo Con', desc: 'Adopt your first tiny sanctuary kitten!', descVi: 'Nhận nuôi bé mèo con đầu tiên trong vườn!', rewardCoins: 70, iconFrame: 2 },
   { id: 'festival_host', title: 'Evening Festival Host', titleVi: 'Chủ Tiệc Đêm Rằm', desc: 'Host any rotating Sanctuary Festival.', descVi: 'Tổ chức một Lễ Hội Đêm tại khu vườn.', rewardCoins: 85, iconFrame: 6 },
   { id: 'memory_keeper', title: 'Memory Keeper', titleVi: 'Lưu Giữ Kỷ Niệm', desc: 'Save a Polaroid snapshot to your Scrapbook.', descVi: 'Lưu một tấm ảnh Polaroid vào Sổ Kỷ Niệm.', rewardCoins: 60, iconFrame: 5 },
+  { id: 'weekly_challenger', title: 'Weekly Medalist', titleVi: 'Huy Chương Tuần', desc: 'Earn a medal in the Weekly Challenge Arena.', descVi: 'Đạt huy chương tại Đấu Trường Hàng Tuần.', rewardCoins: 140, iconFrame: 6 },
+  { id: 'grand_prestige', title: 'Starlight Prestige', titleVi: 'Danh Vọng Ánh Sao', desc: 'Reach 5+ Mastery Prestige Stars or 1 Crown.', descVi: 'Đạt 5+ Sao Danh Vọng hoặc 1 Vương Miện.', rewardCoins: 220, iconFrame: 6 },
 ];
 
 export const ACHIEVEMENT_MAP = Object.fromEntries(

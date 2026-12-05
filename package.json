@@ -1,6 +1,6 @@
 {
   "name": "kitty-garden",
-  "version": "0.24.0",
+  "version": "2.0.0",
   "private": true,
   "description": "Kitty Garden: Whiskers & Waves — Cozy 2D pixel-art cat raising, sunset fishing, and lane-defense RPG",
   "type": "module",

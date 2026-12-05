@@ -36,6 +36,7 @@ import {
 import { createGrassTuft, stepGrassTufts, type GrassPusher, type GrassTuftState } from '../systems/grassPhysics.ts';
 import { spawnGrassSecret, stepGrassSecrets, tryCollectGrassSecret, type GrassSecret } from '../systems/grassSecrets.ts';
 import { FESTIVAL_MAP, FESTIVAL_PROP_FRAME, type FestivalId } from '../systems/festivals.ts';
+import { gamepadPoller } from '../systems/gamepadInput.ts';
 import { getKittenFrame, type KittenCoatId } from '../systems/kittenTraits.ts';
 import { areBondedPair } from '../systems/pairBonds.ts';
 import { mobileBridge } from '../systems/mobileBridge.ts';
@@ -49,6 +50,7 @@ import {
 } from '../systems/touchInput.ts';
 import { getWeatherLabel, getWeatherMist, getWeatherWindMultiplier, type WeatherKind } from '../systems/weather.ts';
 import { projectWorldToMap } from '../systems/worldMap.ts';
+import { ArenaPrestigeModalController, type ArenaTab } from '../ui/ArenaPrestigeModal.ts';
 import { MapModalController, type MapTab } from '../ui/MapModal.ts';
 import { MenuDrawerController, type MenuModalKind } from '../ui/MenuDrawer.ts';
 import { ModalController, type ModalKind } from '../ui/Modals.ts';
@@ -297,6 +299,7 @@ export class GardenScene extends Phaser.Scene {
   private pairBondScanCd = 1.2;
   private pairHeartSprites: Phaser.GameObjects.Image[] = [];
   private nurseryModal!: NurseryModalController;
+  private arenaModal!: ArenaPrestigeModalController;
   private kittenActors: Array<{
     id: string;
     coat: KittenCoatId;
@@ -522,6 +525,8 @@ export class GardenScene extends Phaser.Scene {
       onOpenModal: (kind: MenuModalKind) => {
         if (kind === 'nursery' || kind === 'festivals') {
           this.openNurseryOverlay(kind === 'festivals' ? 'festivals' : 'kittens');
+        } else if (kind === 'arena' || kind === 'prestige') {
+          this.openArenaOverlay(kind === 'prestige' ? 'prestige' : 'arena');
         } else {
           this.openExclusiveModal(kind);
         }
@@ -550,6 +555,19 @@ export class GardenScene extends Phaser.Scene {
         this.rebuildFestivalLayer();
         this.refreshHud();
         this.pushMobileSnapshot();
+      },
+      onMount: () => this.syncCameraLayers(),
+      onStateChange: () => {
+        this.syncTouchControlsVisibility();
+        this.syncZonePillVisibility();
+        this.pushMobileSnapshot();
+      },
+    });
+
+    this.arenaModal = new ArenaPrestigeModalController(this, {
+      onLaunchWeekly: (spec) => {
+        const stageIdx = Math.max(0, Math.min(29, (spec.chapter - 1) * 3 + 2));
+        transitionToScene(this, 'BattleScene', { stageIdx, weeklyWeekKey: spec.weekKey }, 'iris');
       },
       onMount: () => this.syncCameraLayers(),
       onStateChange: () => {
@@ -664,6 +682,7 @@ export class GardenScene extends Phaser.Scene {
       this.mapModal?.destroy();
       this.menuDrawer?.destroy();
       this.nurseryModal?.destroy();
+      this.arenaModal?.destroy();
       this.photoStudio?.destroy();
       this.clearActiveBark();
       this.pairHeartSprites = [];
@@ -948,6 +967,7 @@ export class GardenScene extends Phaser.Scene {
         this.pushMobileSnapshot();
       },
       openNursery: (tab: NurseryTab = 'kittens') => this.openNurseryOverlay(tab),
+      openArena: (tab: ArenaTab = 'arena') => this.openArenaOverlay(tab),
       demoFestival: (id: FestivalId = 'lantern_night') => {
         store.state.festivals.activeFestival = id;
         if (id !== 'none' && !store.state.festivals.hostedFestivals.includes(id)) {
@@ -1010,7 +1030,8 @@ export class GardenScene extends Phaser.Scene {
       this.modals?.isOpen() ||
         this.mapModal?.isOpen() ||
         this.menuDrawer?.isOpen() ||
-        this.nurseryModal?.isOpen(),
+        this.nurseryModal?.isOpen() ||
+        this.arenaModal?.isOpen(),
     );
   }
 
@@ -1019,6 +1040,16 @@ export class GardenScene extends Phaser.Scene {
     if (this.mapModal?.isOpen()) this.mapModal.close();
     if (this.menuDrawer?.isOpen()) this.menuDrawer.close();
     if (this.nurseryModal?.isOpen()) this.nurseryModal.close();
+    if (this.arenaModal?.isOpen()) this.arenaModal.close();
+  }
+
+  private openArenaOverlay(tab: ArenaTab = 'arena'): void {
+    this.closeAllOverlays();
+    this.arenaModal.open(tab);
+    this.syncCameraLayers();
+    this.syncTouchControlsVisibility();
+    this.syncZonePillVisibility();
+    this.pushMobileSnapshot();
   }
 
   private openNurseryOverlay(tab: NurseryTab = 'kittens'): void {
@@ -1064,7 +1095,9 @@ export class GardenScene extends Phaser.Scene {
     const focusNormX = Phaser.Math.Clamp(screenX / VIEW_W, 0.12, 0.88);
     const zoneDef = GARDEN_ZONES.find((z) => z.id === this.currentZone) ?? GARDEN_ZONES[0];
     const seasonDef = SEASON_MAP[store.state.settings.season] ?? SEASON_MAP.summer;
-    const modalOpen = Boolean(this.modals?.isOpen() || this.nurseryModal?.isOpen());
+    const modalOpen = Boolean(
+      this.modals?.isOpen() || this.nurseryModal?.isOpen() || this.arenaModal?.isOpen(),
+    );
     const mapOpen = this.mapModal?.isOpen() ?? false;
     const menuOpen = this.menuDrawer?.isOpen() ?? false;
 
@@ -5282,14 +5315,34 @@ export class GardenScene extends Phaser.Scene {
       this.hintFadeT = Math.min(this.hintFadeT, 0.6);
     }
     this.syncTouchControlsVisibility();
+    const pad = gamepadPoller.poll();
+    if (pad.connected) {
+      if (pad.cancelJustPressed) {
+        if (this.photoModeActive) this.setPhotoMode(false);
+        else if (modalOpen) this.closeAllOverlays();
+      } else if (pad.startJustPressed && !this.photoModeActive) {
+        if (this.menuDrawer.isOpen()) this.menuDrawer.close();
+        else {
+          this.closeAllOverlays();
+          this.menuDrawer.open();
+          this.syncCameraLayers();
+        }
+      } else if (pad.confirmJustPressed && !modalOpen && !this.photoModeActive) {
+        const hero = this.actors.find((ac) => ac.isHero);
+        if (hero) this.handlePetCat(hero);
+      }
+    }
     const extStick = mobileBridge.getStick();
+    const padActive = pad.connected && (Math.abs(pad.moveX) > 0 || Math.abs(pad.moveY) > 0);
     const joy =
       !modalOpen && !this.photoModeActive
         ? extStick.active
           ? extStick
-          : this.touchControls.isVisible()
-            ? this.touchControls.getVector()
-            : { dx: 0, dy: 0, magnitude: 0, active: false }
+          : padActive
+            ? { dx: pad.moveX, dy: pad.moveY, magnitude: Math.min(1, Math.hypot(pad.moveX, pad.moveY)), active: true }
+            : this.touchControls.isVisible()
+              ? this.touchControls.getVector()
+              : { dx: 0, dy: 0, magnitude: 0, active: false }
         : { dx: 0, dy: 0, magnitude: 0, active: false };
     if (joy.active) {
       this.hintFadeT = Math.min(this.hintFadeT, 0.4);
