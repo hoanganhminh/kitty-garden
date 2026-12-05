@@ -9,6 +9,7 @@ import {
   type GameStateData,
   type PlacedDecor,
 } from './gameState.ts';
+import { isValidSeason } from './seasons.ts';
 import { isValidTouchMode } from './touchInput.ts';
 
 function sanitizeNonNegInt(raw: unknown, fallback: number): number {
@@ -138,6 +139,9 @@ export function deserializeState(raw: string | null): GameStateData {
         touchControls: isValidTouchMode(parsed.settings?.touchControls)
           ? parsed.settings.touchControls
           : 'auto',
+        season: isValidSeason(parsed.settings?.season)
+          ? parsed.settings.season
+          : 'summer',
       },
       stats: {
         ...fallback.stats,
@@ -152,6 +156,10 @@ export function deserializeState(raw: string | null): GameStateData {
         bestBossRushTimeSec: sanitizeNonNegTime(
           parsed.stats?.bestBossRushTimeSec,
           fallback.stats.bestBossRushTimeSec,
+        ),
+        seasonsChanged: sanitizeNonNegInt(
+          parsed.stats?.seasonsChanged,
+          fallback.stats.seasonsChanged,
         ),
       },
     };

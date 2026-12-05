@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENTS } from '../src/data/achievements.ts';
 import { BENTO_CATALOG } from '../src/data/bento.ts';
 import { CAT_BREEDS, pickCatBark, type CatBarkContext } from '../src/data/cats.ts';
-import { HATS, HAT_MAP, TRAILS, WEAPONS, WEAPON_MAP } from '../src/data/cosmetics.ts';
+import { HATS, HAT_MAP, SEASONAL_HAT_IDS, TRAILS, WEAPONS, WEAPON_MAP } from '../src/data/cosmetics.ts';
 import { DECOR_CATALOG, DECOR_FRAME_MAP, DECOR_MAP, type DecorCategory } from '../src/data/decor.ts';
 import { BAITS, FISH_CATALOG, FISH_MAP, FISHING_SPOTS, RODS } from '../src/data/fish.ts';
 import { t, type I18nKey } from '../src/data/i18n.ts';
@@ -27,6 +27,7 @@ import {
   type StoryArtKey,
 } from '../src/data/story.ts';
 import { evaluateAchievements } from '../src/systems/achievements.ts';
+import { SEASON_MAP, SEASON_ORDER, isValidSeason, nextSeason, type SeasonId } from '../src/systems/seasons.ts';
 import { stepBoids, type Boid } from '../src/systems/boids.ts';
 import {
   BOSS_RUSH_ORDER,
@@ -728,9 +729,18 @@ describe('Garden Decor Catalog & Sprint 3 Achievements', () => {
 });
 
 describe('Fishing Expansion (Biomes, Gear, Variants, Treasure & Achievements)', () => {
-  it('defines 5 fishing biomes and 24 unique species with >= 5 species per biome', () => {
-    expect(FISHING_SPOTS.map((s) => s.id)).toEqual(['harbor', 'pond', 'sakura', 'lagoon', 'moat']);
-    expect(FISH_CATALOG).toHaveLength(24);
+  it('defines 8 fishing biomes and 40 unique species with >= 5 species per biome', () => {
+    expect(FISHING_SPOTS.map((s) => s.id)).toEqual([
+      'harbor',
+      'pond',
+      'sakura',
+      'lagoon',
+      'moat',
+      'reef',
+      'glacier',
+      'volcano',
+    ]);
+    expect(FISH_CATALOG).toHaveLength(40);
 
     const ids = new Set<string>();
     for (const fish of FISH_CATALOG) {
@@ -740,9 +750,10 @@ describe('Fishing Expansion (Biomes, Gear, Variants, Treasure & Achievements)', 
       expect(fish.flavor.trim().length, `${fish.id} flavor`).toBeGreaterThan(0);
       expect(fish.flavorVi.trim().length, `${fish.id} flavorVi`).toBeGreaterThan(0);
       expect(fish.frame).toBeGreaterThanOrEqual(0);
-      expect(fish.frame).toBeLessThanOrEqual(11);
+      const maxFrame = fish.sheet === 'fish_sheet_3' ? 15 : 11;
+      expect(fish.frame, `${fish.id} frame <= ${maxFrame}`).toBeLessThanOrEqual(maxFrame);
     }
-    expect(ids.size).toBe(24);
+    expect(ids.size).toBe(40);
 
     for (const spot of FISHING_SPOTS) {
       const count = FISH_CATALOG.filter((f) => f.spots.includes(spot.id)).length;
@@ -995,9 +1006,9 @@ describe('Campaign Expansion, Endless Mode, Cat Cannon & Ending Story', () => {
 });
 
 describe('Wardrobe Expansion, Cat Roster, Bentos & Hibachi Fish Grill', () => {
-  it('validates 18 hats, 10 weapons, 8 trails, 10 cat breeds, and 4 bento recipes with exact expansion frames', () => {
-    expect(HATS).toHaveLength(18);
-    expect(WEAPONS).toHaveLength(10);
+  it('validates 32 hats, 16 weapons, 8 trails, 10 cat breeds, and 4 bento recipes with exact expansion frames', () => {
+    expect(HATS).toHaveLength(32);
+    expect(WEAPONS).toHaveLength(16);
     expect(TRAILS).toHaveLength(8);
     expect(CAT_BREEDS).toHaveLength(10);
     expect(BENTO_CATALOG).toHaveLength(4);
@@ -1139,8 +1150,8 @@ describe('Wardrobe Expansion, Cat Roster, Bentos & Hibachi Fish Grill', () => {
     expect(practiceFeast.bonusCoins).toBeLessThan(legendFeast.bonusCoins);
   });
 
-  it('has 33 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
-    expect(ACHIEVEMENTS).toHaveLength(33);
+  it('has 36 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
+    expect(ACHIEVEMENTS).toHaveLength(36);
 
     const s = createInitialGameState();
     // Initial non-'none' cosmetics = 2 (knight_helm, knight_sword). Add 5 more -> 7 (still locked)
@@ -2719,5 +2730,167 @@ describe('Sprint 16 Grand Finale — Ch.8-10, 10-Boss Rush & 6-Slot Squad Deck',
       expect(existsSync(full), `missing Sprint 16 asset: ${rel}`).toBe(true);
       expect(statSync(full).size, `empty Sprint 16 asset: ${rel}`).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('Sprint 17 Mega-Pack — 8 Biomes/40 Fish, 32 Hats (Tết Pack), 16 Weapons & 5 Seasons', () => {
+  const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+  it('covers all 16 fish_sheet_3 frames (0..15), 14 hats_sheet_3 frames (0..13) & 6 weapons_sheet_3 frames (0..5)', () => {
+    expect(FISHING_SPOTS).toHaveLength(8);
+    expect(FISH_CATALOG).toHaveLength(40);
+    const fishSheet3 = FISH_CATALOG.filter((f) => f.sheet === 'fish_sheet_3');
+    expect(fishSheet3).toHaveLength(16);
+    expect(fishSheet3.map((f) => f.frame).sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 16 }, (_, i) => i),
+    );
+    for (const spot of FISHING_SPOTS) {
+      const pool = FISH_CATALOG.filter((f) => f.spots.includes(spot.id));
+      expect(pool.length, `spot ${spot.id} >= 5 fish`).toBeGreaterThanOrEqual(5);
+    }
+
+    expect(HATS).toHaveLength(32);
+    expect(new Set(HATS.map((h) => h.id)).size).toBe(32);
+    const hatsSheet3 = HATS.filter((h) => h.sheet === 'hats_sheet_3');
+    expect(hatsSheet3).toHaveLength(14);
+    expect(hatsSheet3.map((h) => h.frame).sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 14 }, (_, i) => i),
+    );
+    // Vietnamese Tết & festival hats verified
+    for (const id of ['non_la', 'khan_dong', 'tet_blossom', 'star_lantern'] as const) {
+      expect(HAT_MAP[id]?.sheet, `hat ${id}`).toBe('hats_sheet_3');
+    }
+    expect(SEASONAL_HAT_IDS.length).toBeGreaterThanOrEqual(4);
+    for (const id of SEASONAL_HAT_IDS) {
+      expect(HAT_MAP[id], `SEASONAL_HAT_IDS contains real hat ${id}`).toBeDefined();
+    }
+
+    expect(WEAPONS).toHaveLength(16);
+    expect(new Set(WEAPONS.map((w) => w.id)).size).toBe(16);
+    const weaponsSheet3 = WEAPONS.filter((w) => w.sheet === 'weapons_sheet_3');
+    expect(weaponsSheet3).toHaveLength(6);
+    expect(weaponsSheet3.map((w) => w.frame).sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(WEAPON_MAP.li_xi_fan?.sheet).toBe('weapons_sheet_3');
+    expect(WEAPON_MAP.li_xi_fan?.frame).toBe(0);
+  });
+
+  it('validates 5 seasons (SEASON_ORDER, SEASON_MAP, isValidSeason, nextSeason full wrap cycle)', () => {
+    expect(SEASON_ORDER).toEqual(['summer', 'spring', 'autumn', 'winter', 'tet']);
+    expect(Object.keys(SEASON_MAP).sort()).toEqual(['autumn', 'spring', 'summer', 'tet', 'winter']);
+
+    for (const id of SEASON_ORDER) {
+      const cfg = SEASON_MAP[id];
+      expect(cfg.id).toBe(id);
+      expect(cfg.overlayAlpha).toBeGreaterThanOrEqual(0);
+      expect(cfg.overlayAlpha).toBeLessThanOrEqual(0.22);
+      expect(cfg.particleColors.length).toBeGreaterThanOrEqual(3);
+      expect(t('en', cfg.i18nKey).trim().length).toBeGreaterThan(0);
+      expect(t('vi', cfg.i18nKey).trim().length).toBeGreaterThan(0);
+      expect(isValidSeason(id)).toBe(true);
+    }
+
+    expect(isValidSeason('monsoon')).toBe(false);
+    expect(isValidSeason('')).toBe(false);
+    expect(isValidSeason(null)).toBe(false);
+    expect(isValidSeason(42)).toBe(false);
+
+    // Full wrap-around cycle
+    let cur: SeasonId = 'summer';
+    const visited: SeasonId[] = [];
+    for (let i = 0; i < 5; i++) {
+      cur = nextSeason(cur);
+      visited.push(cur);
+    }
+    expect(visited).toEqual(['spring', 'autumn', 'winter', 'tet', 'summer']);
+    expect(nextSeason('unknown' as SeasonId)).toBe('summer');
+  });
+
+  it('migrates legacy & invalid settings.season and stats.seasonsChanged safely on deserializeState', () => {
+    const missing = deserializeState(JSON.stringify({ coins: 100, settings: { muted: false } }));
+    expect(missing.settings.season).toBe('summer');
+    expect(missing.stats.seasonsChanged).toBe(0);
+
+    const invalid = deserializeState(
+      JSON.stringify({
+        settings: { season: 'eclipse' },
+        stats: { seasonsChanged: -7 },
+      }),
+    );
+    expect(invalid.settings.season).toBe('summer');
+    expect(invalid.stats.seasonsChanged).toBe(0);
+
+    const tetSaved = deserializeState(
+      JSON.stringify({
+        settings: { season: 'tet' },
+        stats: { seasonsChanged: 4.8 },
+      }),
+    );
+    expect(tetSaved.settings.season).toBe('tet');
+    expect(tetSaved.stats.seasonsChanged).toBe(4);
+
+    const winterSaved = deserializeState(JSON.stringify({ settings: { season: 'winter' } }));
+    expect(winterSaved.settings.season).toBe('winter');
+  });
+
+  it('unlocks fish_master_40, tet_fashionista & season_traveler achievements cleanly', () => {
+    // fish_master_40: requires >= 30 unique fishDex entries
+    const sFish = createInitialGameState();
+    for (let i = 0; i < 29; i++) {
+      sFish.fishDex[FISH_CATALOG[i].id] = { bestWeight: 1, caughtCount: 1 };
+    }
+    expect(evaluateAchievements(sFish).map((a) => a.id)).not.toContain('fish_master_40');
+    sFish.fishDex[FISH_CATALOG[29].id] = { bestWeight: 1, caughtCount: 1 };
+    expect(evaluateAchievements(sFish).map((a) => a.id)).toContain('fish_master_40');
+
+    // tet_fashionista: requires >= 3 unique SEASONAL_HAT_IDS owned
+    const sHat = createInitialGameState();
+    sHat.ownedHats.push(SEASONAL_HAT_IDS[0], SEASONAL_HAT_IDS[1], SEASONAL_HAT_IDS[0]); // duplicate doesn't count
+    expect(evaluateAchievements(sHat).map((a) => a.id)).not.toContain('tet_fashionista');
+    sHat.ownedHats.push(SEASONAL_HAT_IDS[2]);
+    expect(evaluateAchievements(sHat).map((a) => a.id)).toContain('tet_fashionista');
+
+    // season_traveler: requires seasonsChanged >= 1
+    const sSeason = createInitialGameState();
+    expect(evaluateAchievements(sSeason).map((a) => a.id)).not.toContain('season_traveler');
+    sSeason.stats.seasonsChanged = 1;
+    expect(evaluateAchievements(sSeason).map((a) => a.id)).toContain('season_traveler');
+  });
+
+  it('verifies fish_sheet_3, hats_sheet_3 & weapons_sheet_3 exist on disk and 0 missing EN/VI BMFont glyphs across all 3 XMLs', () => {
+    for (const file of ['fish_sheet_3.png', 'hats_sheet_3.png', 'weapons_sheet_3.png'] as const) {
+      const full = join(rootDir, 'public', 'assets', 'sprites', file);
+      expect(existsSync(full), `missing Sprint 17 sheet: ${file}`).toBe(true);
+      expect(statSync(full).size, `empty Sprint 17 sheet: ${file}`).toBeGreaterThan(0);
+    }
+
+    const fontFiles = ['pixel_sm_outline.xml', 'pixel_sm_plain.xml', 'pixel_lg_outline.xml'] as const;
+    const fontSets = fontFiles.map((fileName) => {
+      const xml = readFileSync(join(rootDir, 'public', 'assets', 'fonts', fileName), 'utf8');
+      const ids = new Set<number>();
+      for (const m of xml.matchAll(/<char\s+id="(\d+)"/g)) ids.add(Number(m[1]));
+      return { fileName, ids };
+    });
+
+    const texts: string[] = [];
+    for (const s of FISHING_SPOTS) texts.push(s.name, s.nameVi, s.description);
+    for (const f of FISH_CATALOG) texts.push(f.name, f.nameVi, f.flavor, f.flavorVi);
+    for (const h of HATS) texts.push(h.name, h.nameVi, h.flavor, h.flavorVi);
+    for (const w of WEAPONS) texts.push(w.name, w.nameVi, w.flavor, w.flavorVi);
+    for (const a of ACHIEVEMENTS) texts.push(a.title, a.titleVi, a.desc, a.descVi);
+    for (const sid of SEASON_ORDER) texts.push(t('en', SEASON_MAP[sid].i18nKey), t('vi', SEASON_MAP[sid].i18nKey));
+
+    const missing: string[] = [];
+    for (const str of texts) {
+      for (const ch of str.normalize('NFC')) {
+        const cp = ch.codePointAt(0)!;
+        if (cp === 10 || cp === 13 || cp === 9 || cp > 0xffff) continue;
+        for (const font of fontSets) {
+          if (!font.ids.has(cp)) {
+            missing.push(`${font.fileName}:${ch}(U+${cp.toString(16).toUpperCase().padStart(4, '0')})`);
+          }
+        }
+      }
+    }
+    expect(missing, 'missing EN/VI BMFont glyphs in Sprint 17 mega-pack').toEqual([]);
   });
 });

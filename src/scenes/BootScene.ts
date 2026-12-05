@@ -46,8 +46,10 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('cats_sheet', './assets/sprites/cats_sheet.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('hats_sheet', './assets/sprites/hats_sheet.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('hats_sheet_2', './assets/sprites/hats_sheet_2.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('hats_sheet_3', './assets/sprites/hats_sheet_3.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('weapons_sheet', './assets/sprites/weapons_sheet.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('weapons_sheet_2', './assets/sprites/weapons_sheet_2.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('weapons_sheet_3', './assets/sprites/weapons_sheet_3.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('bento_icons', './assets/sprites/bento_icons.png', { frameWidth: 16, frameHeight: 16 });
     this.load.spritesheet('enemies_sheet', './assets/sprites/enemies_sheet.png', { frameWidth: 36, frameHeight: 36 });
     this.load.spritesheet('enemies_2', './assets/sprites/enemies_sheet_2.png', { frameWidth: 36, frameHeight: 36 });
@@ -58,6 +60,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image('sardine_cannon', './assets/sprites/sardine_cannon.png');
     this.load.spritesheet('fish_sheet', './assets/sprites/fish_sheet.png', { frameWidth: 24, frameHeight: 16 });
     this.load.spritesheet('fish_sheet_2', './assets/sprites/fish_sheet_2.png', { frameWidth: 24, frameHeight: 16 });
+    this.load.spritesheet('fish_sheet_3', './assets/sprites/fish_sheet_3.png', { frameWidth: 24, frameHeight: 16 });
     this.load.spritesheet('treasure_chest', './assets/sprites/treasure_chest.png', { frameWidth: 24, frameHeight: 24 });
     this.load.spritesheet('grass_tufts', './assets/sprites/grass_tufts.png', { frameWidth: 20, frameHeight: 20 });
     this.load.spritesheet('rock_moss', './assets/sprites/rock_moss.png', { frameWidth: 24, frameHeight: 18 });

@@ -1,6 +1,6 @@
 # 🐱 Kitty Garden: Whiskers & Waves
 
-> A cozy, charming, subtly hilarious **2D pixel-art single-player game** blending **woodland cat sanctuary raising**, **sunset cross-section fishing**, **cozy mini-games**, and **Battle-Cats-style tactical lane combat** — built end-to-end by an autonomous Agile Scrum multi-agent studio (`v0.16.0`).
+> A cozy, charming, subtly hilarious **2D pixel-art single-player game** blending **woodland cat sanctuary raising**, **sunset cross-section fishing**, **cozy mini-games**, and **Battle-Cats-style tactical lane combat** — built end-to-end by an autonomous Agile Scrum multi-agent studio (`v0.17.0`).
 
 ![Kitty Garden Gameplay Showcase](./docs/showcase/gameplay_preview.gif)
 
@@ -8,7 +8,7 @@
 
 ## 🎮 Live Gameplay Gallery
 
-| Cozy Woodland Garden (Tall Grass + Pond + Decor) | Moonlit Lagoon Fishing (24 Species + GLSL Water) |
+| Cozy Woodland Garden (Tall Grass + Pond + Decor) | Moonlit Lagoon Fishing (40 Species + GLSL Water) |
 | :---: | :---: |
 | ![Cozy Garden](./docs/showcase/garden.png) | ![Moonlit Lagoon](./docs/showcase/fishing_lagoon.png) |
 | **Castle Road Finale (5 Bosses + Sardine Cannon)** | **Mini-Game #3: Grandpa Biscuit's Fish Grill** |
@@ -18,7 +18,7 @@
 
 ---
 
-## ✨ Feature Highlights (`v0.16.0` — Sprints 0–16 Complete • `9.4–9.8/10` Visual Audits)
+## ✨ Feature Highlights (`v0.17.0` — Sprints 0–17 Complete • `9.4–9.8/10` Visual Audits)
 
 - **🌿 Cozy Woodland Garden (Top-Down 2.5D)**
   - **Interactive Y-Sorted Tall Grass** (`Hooke's law` spring physics, dynamic weather wind scaling, trample recovery, leaf puffs, rustle SFX) hiding **twinkling tall-grass secrets** (Fish Coins, Shiny Beetles, mood-filling Catnip).
@@ -30,9 +30,9 @@
   - **🪵 Deep Interactive World Objects & Living Wildlife**: Shake Oak & Pine trees for leaves/coins, flush fluttering butterflies from bushes, toss wishes in the Wishing Well, read rotating `EN`/`VI` postcards from the Cat-Ear Mailbox, forage the Mushroom Ring & Fallen Log, toggle Lantern glow, peek into the Cardboard Fort, and tap the lily-pad frog & swimming pond duckling!
 
 - **🎣 Multi-Biome Cross-Section Fishing Mini-Game**
-  - **5 Unlockable Waters** with bespoke `1×1` ordered **4×4 Bayer-dithered skies** & horizon silhouettes (*Sunset Cove*, *Willow Pond*, *Sakura Brook*, *Moonlit Lagoon*, *Castle Moat*).
+  - **8 Unlockable Waters** with bespoke `1×1` ordered **4×4 Bayer-dithered skies** & horizon silhouettes (*Sunset Cove*, *Willow Pond*, *Sakura Brook*, *Moonlit Lagoon*, *Castle Moat*).
   - **Craig Reynolds Boids** flocks of silhouette birds overhead & underwater fish schools reacting to your lure + custom **`FishingWaterPostFX`** GLSL underwater shimmer & caustic shader rendered behind a **separate un-shaded crisp UI camera**.
-  - **24 Collectible Pixel Fish Species** (`fish_sheet` + `fish_sheet_2`), **Golden Shiny variants** (`2.2×` coins / `1.6×` XP), **Trophy Size Crowns** (`S` / `M` / `L` / `👑KING`), **Sunken Treasure Chests**, and an in-scene **Tackle Shop** (**5 Fishing Rods** w/ dyed shafts + **4 Baits**).
+  - **40 Collectible Pixel Fish Species** (`fish_sheet` + `fish_sheet_2`), **Golden Shiny variants** (`2.2×` coins / `1.6×` XP), **Trophy Size Crowns** (`S` / `M` / `L` / `👑KING`), **Sunken Treasure Chests**, and an in-scene **Tackle Shop** (**5 Fishing Rods** w/ dyed shafts + **4 Baits**).
 
 - **✨ Mini-Game #2: Dusk Firefly & Leaf Catcher**
   - Cozy 30-second twilight clearing arcade: catch glowing golden fireflies, rare flapping cyan Moon-Moths & maple leaves while dodging spiky pine burrs, chaining combos for Rank `S` / `A` / `B` / `C` rewards & saved high scores.
@@ -50,8 +50,8 @@
   - **Endless Sunset Survival (`∞ WAVE`)** scaling mode with rotating bosses every 3 waves & saved best wave record.
 
 - **👑 Customization, Story, Audio & Portability**
-  - **10 Cat Breeds/Skins** (w/ **6 Pair Synergy Duo Buffs**, organic eye-blinks/stretches/naps & reactive bilingual `EN`/`VI` idle barks!), **18 Funny Hats & Armor** (*Knight Helm*, *Chef Toque*, *Samurai Kabuto*, *Melon Helmet*, *Toadstool Cap*, *Bumble Hood*, *Cardboard Box*, *Astro Dome*, *Sardine Crown*...), **10 Weapons** (*Tiny Sword*, *Grill Spatula*, *Stale Baguette*, *Mega Fishbone*, *Sakura Fan*, *Golden Katana*, *Giant Spoon*...), **8 Aura Step Trails**.
-  - **11 Custom 16-bit Key Art Story Cards** (Title Hero, Prologue, Ch.2 *Mossy Aqueduct*, Ch.3 *Sunset Harbor*, Ch.4 *Sakura Bridge*, Grand Sardine Feast Finale — replayable anytime in Settings!) + **18 expressive `32×32` dialogue portraits** (8 heroes/NPCs + **Crowned Mochi** + **4 bespoke Chapter Boss busts!**) + **33 Achievements** + **Daily Cozy Quests** board + full **English / Vietnamese (`EN` / `VI`)** localization + **JSON Save Export & Import**.
+  - **10 Cat Breeds/Skins** (w/ **6 Pair Synergy Duo Buffs**, organic eye-blinks/stretches/naps & reactive bilingual `EN`/`VI` idle barks!), **32 Funny Hats & Armor (incl. Vietnamese Tết Pack: Nón Lá, Khăn Đóng, Đào Mai, Đèn Ông Sao!)** (*Knight Helm*, *Chef Toque*, *Samurai Kabuto*, *Melon Helmet*, *Toadstool Cap*, *Bumble Hood*, *Cardboard Box*, *Astro Dome*, *Sardine Crown*...), **16 Weapons** (*Tiny Sword*, *Grill Spatula*, *Stale Baguette*, *Mega Fishbone*, *Sakura Fan*, *Golden Katana*, *Giant Spoon*...), **8 Aura Step Trails**.
+  - **11 Custom 16-bit Key Art Story Cards** (Title Hero, Prologue, Ch.2 *Mossy Aqueduct*, Ch.3 *Sunset Harbor*, Ch.4 *Sakura Bridge*, Grand Sardine Feast Finale — replayable anytime in Settings!) + **18 expressive `32×32` dialogue portraits** (8 heroes/NPCs + **Crowned Mochi** + **4 bespoke Chapter Boss busts!**) + **36 Achievements** + **Daily Cozy Quests** board + full **English / Vietnamese (`EN` / `VI`)** localization + **JSON Save Export & Import**.
   - **Procedural Web Audio Synth** (`SoundEngine.ts`): 4 pentatonic BGM loops with dynamic **Boss Phase percussion**, looping rain ambience & custom SFX.
   - **🔤 Custom Crisp Pixel Bitmap Fonts (`EN` + Full Vietnamese) & 9-Slice Walnut/Brass UI**: Hand-pixelled proportional binary-alpha BMFont atlases (`254` glyphs incl. all `134` canonical Vietnamese accented letters, integer `1:1` locked) framed in walnut-brass, cream parchment & twilight-gold 9-slice RPG panels across every scene.
   - **📱 Mobile-First Touch UI & Responsive Safe-Area Scaling**: Translucent virtual thumb joystick + contextual `PET ♥` / `NET ★` action pills, 2-finger pinch-to-zoom (`1×/1.5×/2×`) with hysteresis, 1-finger clamped camera pan when zoomed, enlarged thumb hitboxes, exact 50/50 centering inside `env(safe-area-inset-*)`, auto-hide on desktop keyboards & `TOUCH PAD: AUTO/ON/OFF` toggle in Settings.
@@ -74,10 +74,10 @@ Open `http://localhost:5173` in your browser!
 | `npm run dev` | Start Vite dev server with HMR |
 | `npm run build` | TypeScript strict check + production bundle to `dist/` |
 | `npm run typecheck` | Strict TypeScript validation (`tsc --noEmit`) |
-| `npm test` | Run Vitest pure-simulation unit test suite (`74` tests incl. BMFont, 4-zone world & decor) |
+| `npm test` | Run Vitest pure-simulation unit test suite (`79` tests incl. BMFont, 4-zone world & decor) |
 | `npm run assets:generate` | Regenerate all pixel sheets, parallax worlds, garden pack & 3 BMFont atlases (`71` PNGs) |
-| `npm run verify:visual` | Run Playwright headless **41-scene** matrix (4 sanctuary zones, 5 biomes, `2×` zoom, `VI` & mobile!) |
-| `npm run package:itch` | Build slim upload-ready itch.io HTML5 `.zip` (`3.24 MB`, skipping archival `*_hd.png`) |
+| `npm run verify:visual` | Run Playwright headless **45-scene** matrix (4 sanctuary zones, 5 biomes, `2×` zoom, `VI` & mobile!) |
+| `npm run package:itch` | Build slim upload-ready itch.io HTML5 `.zip` (`3.26 MB`, skipping archival `*_hd.png`) |
 | `npm run record:showcase` | Record animated `ffmpeg` gameplay GIF & export `docs/showcase/` stills |
 
 ---

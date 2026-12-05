@@ -12,6 +12,7 @@ import { countClaimableQuests, getQuestProgress, type QuestMetric } from '../sys
 import { getCatCombatStats, getEffectiveBattleDeck, totalBagFishCount, xpNeededForLevel, type SkyMood } from '../systems/gameState.ts';
 import { getActivePairBonds, getBondsForBreed, PAIR_BONDS } from '../systems/pairBonds.ts';
 import { serializeState } from '../systems/saveSystem.ts';
+import { SEASON_MAP, isValidSeason, nextSeason, type SeasonId } from '../systems/seasons.ts';
 import { store } from '../systems/store.ts';
 import { nextTouchMode } from '../systems/touchInput.ts';
 import { getWeatherLabel, nextWeather } from '../systems/weather.ts';
@@ -1855,15 +1856,74 @@ export class ModalController {
       store.updateSettings({ weather: nextWeather(cfg.weather) });
     });
 
+    // Row 6: split side-by-side Touch Pad mode and Sanctuary Season toggle (summer/spring/autumn/winter/tet)
+    const row6Y = y + 3 + 6 * 14;
     const touchLabel =
       cfg.touchControls === 'on'
         ? t(lang, 'touchOn')
         : cfg.touchControls === 'off'
           ? t(lang, 'touchOff')
           : t(lang, 'touchAuto');
-    addRow(6, t(lang, 'touchPad'), touchLabel, undefined, undefined, () => {
-      store.setTouchControls(nextTouchMode(cfg.touchControls));
-    });
+    const curSeason: SeasonId = isValidSeason(cfg.season) ? cfg.season : 'summer';
+    const seasonLabel = t(lang, SEASON_MAP[curSeason].i18nKey);
+    const seasonFill: Record<SeasonId, number> = {
+      summer: 0x3b6e4c,
+      spring: 0x7a4460,
+      autumn: 0x8a4e26,
+      winter: 0x345e7d,
+      tet: 0x8c282e,
+    };
+    const seasonBorder: Record<SeasonId, number> = {
+      summer: 0xb57c49,
+      spring: 0xf2a6c8,
+      autumn: 0xf2bf49,
+      winter: 0x9ed8ff,
+      tet: 0xf5c242,
+    };
+    root.add(
+      makePixelText(s, x + 22, row6Y, `${t(lang, 'touchPad')} / ${t(lang, 'seasonLabel')}`, {
+        font: 'pixel_sm_outline',
+        size: 13,
+        color: '#fff4dc',
+        originX: 0,
+        originY: 0.5,
+        letterSpacing: 0,
+      }),
+    );
+    root.add(
+      makeWoodButton(s, {
+        x: x + 247,
+        y: row6Y,
+        w: 58,
+        h: 13,
+        label: touchLabel,
+        fontSize: 6,
+        fillHex: 0x456b58,
+        onClick: () => {
+          store.setTouchControls(nextTouchMode(cfg.touchControls));
+          this.onMutate?.();
+          this.render();
+        },
+      }),
+    );
+    root.add(
+      makeWoodButton(s, {
+        x: x + 311,
+        y: row6Y,
+        w: 62,
+        h: 13,
+        label: seasonLabel,
+        fontSize: 6,
+        fillHex: seasonFill[curSeason],
+        borderHex: seasonBorder[curSeason],
+        textColor: curSeason === 'tet' ? '#ffe88a' : '#fff5db',
+        onClick: () => {
+          store.setSeason(nextSeason(curSeason));
+          this.onMutate?.();
+          this.render();
+        },
+      }),
+    );
 
     // Row 7: split side-by-side Language (EN/VI) and GLSL Shader toggle
     const row7Y = y + 3 + 7 * 14;

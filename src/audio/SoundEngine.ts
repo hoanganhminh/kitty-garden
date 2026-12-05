@@ -69,6 +69,7 @@ export class SoundEngine {
     lang: 'en',
     autoBattle: false,
     touchControls: 'auto',
+    season: 'summer',
   };
 
   syncSettings(s: SettingsState): void {

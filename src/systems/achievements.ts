@@ -1,6 +1,16 @@
 import { ACHIEVEMENTS, type AchievementDef } from '../data/achievements.ts';
 import type { GameStateData } from './gameState.ts';
 
+const FESTIVE_HATS = new Set<string>([
+  'non_la',
+  'khan_dong',
+  'tet_blossom',
+  'star_lantern',
+  'santa_cap',
+  'pumpkin_mask',
+  'reindeer_antlers',
+]);
+
 function isConditionMet(state: GameStateData, id: string): boolean {
   switch (id) {
     case 'first_pet':
@@ -77,6 +87,14 @@ function isConditionMet(state: GameStateData, id: string): boolean {
       return (state.stats.defeatedBosses ?? []).includes('celestial_dragon') || state.clearedStages.includes('ch10_3');
     case 'boss_rush_legend':
       return (state.stats.bestBossRushCleared ?? 0) >= 10;
+    case 'fish_master_40':
+      return Object.keys(state.fishDex).length >= 30;
+    case 'tet_fashionista': {
+      const ownedFestive = new Set(state.ownedHats.filter((h) => FESTIVE_HATS.has(h)));
+      return ownedFestive.size >= 3;
+    }
+    case 'season_traveler':
+      return (state.stats.seasonsChanged ?? 0) >= 1;
     default:
       return false;
   }

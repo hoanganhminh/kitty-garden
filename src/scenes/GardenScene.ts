@@ -35,6 +35,7 @@ import {
 import { createGrassTuft, stepGrassTufts, type GrassPusher, type GrassTuftState } from '../systems/grassPhysics.ts';
 import { spawnGrassSecret, stepGrassSecrets, tryCollectGrassSecret, type GrassSecret } from '../systems/grassSecrets.ts';
 import { areBondedPair } from '../systems/pairBonds.ts';
+import { SEASON_MAP, isValidSeason, type SeasonId } from '../systems/seasons.ts';
 import { store } from '../systems/store.ts';
 import {
   computePinchZoomTarget,
@@ -198,6 +199,9 @@ export class GardenScene extends Phaser.Scene {
   private cattails: { img: Phaser.GameObjects.Image; phase: number }[] = [];
   private leaves: { img: Phaser.GameObjects.Image; vx: number; vy: number; phase: number }[] = [];
   private fireflies: { gfx: Phaser.GameObjects.Rectangle; baseX: number; baseY: number; phase: number }[] = [];
+  private groundImg?: Phaser.GameObjects.Image;
+  private seasonOverlay?: Phaser.GameObjects.Rectangle;
+  private appliedSeason: SeasonId = 'summer';
   private moodOverlay!: Phaser.GameObjects.Rectangle;
   private atmoFx: CozyAtmospherePostFX | null = null;
   private weatherLayer!: WeatherLayer;
@@ -562,6 +566,23 @@ export class GardenScene extends Phaser.Scene {
         store.updateSettings({ weather: w });
         this.weatherLayer.setWeather(w);
         sound.setRainAmbience(w === 'drizzle');
+      },
+      setSeason: (s: SeasonId) => {
+        if (!isValidSeason(s)) return;
+        store.setSeason(s);
+        this.refreshSeason(true);
+      },
+      previewTetOutfit: (hatId = 'non_la', weaponId = 'li_xi_fan') => {
+        const heroId = store.state.selectedCatId;
+        const cat = store.state.cats[heroId] ?? store.state.cats.mochi;
+        if (!cat) return;
+        if (!store.state.ownedHats.includes(hatId)) store.state.ownedHats.push(hatId);
+        if (!store.state.ownedWeapons.includes(weaponId)) store.state.ownedWeapons.push(weaponId);
+        cat.hatId = hatId;
+        cat.weaponId = weaponId;
+        const actor = this.actors.find((a) => a.breedId === cat.breedId);
+        actor?.rig.applyCosmetics(cat);
+        this.refreshHud();
       },
       setLang: (lang: 'en' | 'vi') => {
         store.updateSettings({ lang });
@@ -1173,7 +1194,7 @@ export class GardenScene extends Phaser.Scene {
         tex.refresh();
       }
     }
-    this.add.image(SANCTUARY_W / 2, SANCTUARY_H / 2, key).setDepth(0);
+    this.groundImg = this.add.image(SANCTUARY_W / 2, SANCTUARY_H / 2, key).setDepth(0);
 
     // Subtle dark-olive dappled canopy shadow ellipses across ALL 4 zones (NO boxy rects!)
     const canopyG = this.add.graphics().setDepth(1);
@@ -3082,8 +3103,9 @@ export class GardenScene extends Phaser.Scene {
   }
 
   private buildAtmosphere(): void {
-    // Drifting woodland oak leaves & NE sakura petals across the full 960x540 sanctuary
-    for (let i = 0; i < 24; i++) {
+    // Drifting woodland leaves / seasonal petals, snow & Tết confetti across the full 960x540 sanctuary
+    // First 24 particles keep classic summer density; extra 12 activate only in non-summer seasons!
+    for (let i = 0; i < 36; i++) {
       const lx = Math.random() * SANCTUARY_W;
       const ly = Math.random() * SANCTUARY_H;
       const inOrchard = lx >= VIEW_W && ly < VIEW_H;
@@ -3092,7 +3114,8 @@ export class GardenScene extends Phaser.Scene {
         .image(lx, ly, 'particles', isPetal ? 4 : 1)
         .setDepth(620)
         .setTint(isPetal ? 0xf7b9ce : i % 2 === 0 ? 0xa5bf54 : 0xdba04b)
-        .setAlpha(0.85);
+        .setAlpha(0.85)
+        .setVisible(i < 24);
       this.leaves.push({
         img,
         vx: 9 + Math.random() * 11,
@@ -3137,10 +3160,15 @@ export class GardenScene extends Phaser.Scene {
     // WebGL GLSL PostFX (warm sunset / cool night color grade + soft vignette; safe Canvas fallback)
     this.atmoFx = store.state.settings.shadersEnabled ? attachAtmospherePostFX(this) : null;
 
-    // Ambient sky mood tint spanning the full 960x540 sanctuary + soft viewport edge vignette
+    // Ambient sky mood tint spanning the full 960x540 sanctuary + seasonal atmospheric glaze (depth 838 < 850 stays on world cam!)
     this.moodOverlay = this.add
       .rectangle(SANCTUARY_W / 2, SANCTUARY_H / 2, SANCTUARY_W, SANCTUARY_H, 0xff9e5e, 0.08)
       .setDepth(780);
+    this.seasonOverlay = this.add
+      .rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, 0x000000, 0)
+      .setScrollFactor(0)
+      .setDepth(838)
+      .setVisible(false);
     const vig = this.add.graphics().setDepth(852);
     vig.fillStyle(0x130d19, this.atmoFx ? 0.1 : 0.24);
     vig.fillRect(0, 0, VIEW_W, 8);
@@ -3149,6 +3177,72 @@ export class GardenScene extends Phaser.Scene {
     vig.fillRect(VIEW_W - 8, 0, 8, VIEW_H);
     this.hudLayer.push(vig);
     this.updateSkyTint(0);
+    this.refreshSeason(true);
+  }
+
+  private refreshSeason(force = false): void {
+    const raw = store.state.settings.season;
+    const season: SeasonId = isValidSeason(raw) ? raw : 'summer';
+    if (!force && this.appliedSeason === season) return;
+    this.appliedSeason = season;
+
+    const cfg = SEASON_MAP[season];
+    if (this.groundImg?.active) {
+      if (cfg.groundTint === 0xffffff) this.groundImg.clearTint();
+      else this.groundImg.setTint(cfg.groundTint);
+    }
+    if (this.seasonOverlay?.active) {
+      this.seasonOverlay
+        .setFillStyle(cfg.overlayHex, cfg.overlayAlpha)
+        .setVisible(cfg.overlayAlpha > 0);
+    }
+
+    this.leaves.forEach((lf, i) => {
+      if (!lf.img.active) return;
+      if (season === 'summer') {
+        const inOrchard = lf.img.x >= VIEW_W && lf.img.y < VIEW_H;
+        const isPetal = inOrchard ? i % 3 !== 0 : i % 4 === 0;
+        lf.img
+          .setVisible(i < 24)
+          .setFrame(isPetal ? 4 : 1)
+          .setTint(isPetal ? 0xf7b9ce : i % 2 === 0 ? 0xa5bf54 : 0xdba04b)
+          .setAlpha(0.85)
+          .setScale(1);
+        lf.vx = 9 + (i % 5) * 2.4;
+        lf.vy = 6 + (i % 4) * 2.1;
+      } else {
+        const pal = cfg.particleColors;
+        const col = pal[i % pal.length];
+        lf.img.setVisible(true).setTint(col);
+        if (cfg.particleKind === 'snow') {
+          lf.img
+            .setFrame(i % 4 === 0 ? 3 : 7)
+            .setAlpha(0.92)
+            .setScale(i % 3 === 0 ? 0.95 : 0.72)
+            .setAngle(0);
+          lf.vx = (i % 2 === 0 ? 1 : -0.6) * cfg.particleDriftX * (0.5 + (i % 3) * 0.25);
+          lf.vy = cfg.particleSpeedY * (0.7 + (i % 4) * 0.18);
+        } else if (cfg.particleKind === 'confetti') {
+          // Tết: pink hoa đào, gold hoa mai blossoms + lucky red confetti petals
+          const frame = i % 3 === 2 ? 7 : 4;
+          lf.img
+            .setFrame(frame)
+            .setAlpha(0.92)
+            .setScale(i % 4 === 0 ? 1.05 : 0.9);
+          lf.vx = cfg.particleDriftX * (0.55 + (i % 5) * 0.18);
+          lf.vy = cfg.particleSpeedY * (0.68 + (i % 4) * 0.18);
+        } else if (cfg.particleKind === 'petal') {
+          lf.img.setFrame(4).setAlpha(0.88).setScale(1);
+          lf.vx = cfg.particleDriftX * (0.6 + (i % 5) * 0.18);
+          lf.vy = cfg.particleSpeedY * (0.68 + (i % 4) * 0.18);
+        } else {
+          // Autumn maple leaves
+          lf.img.setFrame(1).setAlpha(0.9).setScale(1);
+          lf.vx = cfg.particleDriftX * (0.6 + (i % 5) * 0.16);
+          lf.vy = cfg.particleSpeedY * (0.7 + (i % 4) * 0.18);
+        }
+      }
+    });
   }
 
   private triggerLeapingKoi(): void {
@@ -3665,8 +3759,10 @@ export class GardenScene extends Phaser.Scene {
         originY: 0.5,
       }),
     );
+    const seasonId: SeasonId = isValidSeason(store.state.settings.season) ? store.state.settings.season : 'summer';
+    const seasonPart = seasonId !== 'summer' ? ` • ${t(lang, SEASON_MAP[seasonId].i18nKey)}` : '';
     overlay.add(
-      makePixelText(this, 16, 262, `${zoneLbl} • ${moodLbl} • ${weatherLbl}`, {
+      makePixelText(this, 16, 262, `${zoneLbl}${seasonPart} • ${moodLbl} • ${weatherLbl}`, {
         font: 'pixel_sm_plain',
         color: 0x6f513d,
         originX: 0,
@@ -3803,6 +3899,7 @@ export class GardenScene extends Phaser.Scene {
     }
     this.touchControls?.setActionLabel(t(lang, 'petAction'));
     this.syncTouchControlsVisibility();
+    this.refreshSeason();
   }
 
   private drawSanctuaryFx(tSec: number, dt: number): void {
@@ -4598,12 +4695,15 @@ export class GardenScene extends Phaser.Scene {
       spr.setPosition(Math.round(tuft.x + tuft.lean * 0.35), Math.round(tuft.y));
     }
 
-    // Drifting leaves & fireflies across the full 960x540 sanctuary
+    // Drifting leaves / seasonal petals, snow & Tết confetti across the full 960x540 sanctuary
+    const isWinterSnow = this.appliedSeason === 'winter';
     for (const lf of this.leaves) {
-      lf.img.x += (lf.vx + Math.sin(tSec * 2 + lf.phase) * 7) * dt;
+      if (!lf.img.visible) continue;
+      lf.img.x += (lf.vx + Math.sin(tSec * 2 + lf.phase) * (isWinterSnow ? 5 : 7)) * dt;
       lf.img.y += lf.vy * dt;
-      lf.img.angle = Math.sin(tSec * 3.4 + lf.phase) * 24;
+      lf.img.angle = isWinterSnow ? 0 : Math.sin(tSec * 3.4 + lf.phase) * 24;
       if (lf.img.x > SANCTUARY_W + 10) lf.img.x = -10;
+      if (lf.img.x < -12) lf.img.x = SANCTUARY_W + 8;
       if (lf.img.y > SANCTUARY_H + 8) {
         lf.img.y = -8;
         lf.img.x = Math.random() * SANCTUARY_W;

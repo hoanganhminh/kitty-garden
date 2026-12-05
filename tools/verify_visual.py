@@ -177,6 +177,32 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "11_daily_quests.png"))
             print("Saved 11_daily_quests.png")
 
+            # Seasonal showcase (Vietnamese Tết w/ Nón Lá + Lì Xì Fan & Snowy Winter) then restore Summer + Knight gear!
+            page.evaluate(
+                "window.__kittyDebug && ("
+                "window.__kittyDebug.closeModal && window.__kittyDebug.closeModal(),"
+                "window.__kittyDebug.setSeason && window.__kittyDebug.setSeason('tet'),"
+                "window.__kittyDebug.previewTetOutfit && window.__kittyDebug.previewTetOutfit('non_la', 'li_xi_fan')"
+                ")"
+            )
+            page.wait_for_timeout(420)
+            page.screenshot(path=str(OUT_DIR / "34_garden_tet.png"))
+            print("Saved 34_garden_tet.png")
+
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.setSeason && window.__kittyDebug.setSeason('winter')")
+            page.wait_for_timeout(420)
+            page.screenshot(path=str(OUT_DIR / "35_garden_winter.png"))
+            print("Saved 35_garden_winter.png")
+
+            # Restore classic Summer meadow & Mochi's Knight Helm + Sword so downstream shots stay pristine
+            page.evaluate(
+                "window.__kittyDebug && ("
+                "window.__kittyDebug.setSeason && window.__kittyDebug.setSeason('summer'),"
+                "window.__kittyDebug.previewTetOutfit && window.__kittyDebug.previewTetOutfit('knight_helm', 'knight_sword')"
+                ")"
+            )
+            page.wait_for_timeout(160)
+
             # Switch to FishingScene (Sunset Cove cross-section + GLSL FishingWaterPostFX + reel bar demo)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.go('FishingScene')")
             page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.startReelDemo)", timeout=10000)
@@ -198,6 +224,20 @@ def main() -> int:
             page.wait_for_timeout(320)
             page.screenshot(path=str(OUT_DIR / "05c_tackle_shop.png"))
             print("Saved 05c_tackle_shop.png")
+
+            # Switch to Glacier Fjord biome (page-2 biome pills + aurora sky + arctic fish_sheet_3 school!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.setSpot && window.__kittyDebug.setSpot('glacier')")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.setSpot)", timeout=10000)
+            page.wait_for_timeout(650)
+            page.screenshot(path=str(OUT_DIR / "36_fishing_glacier.png"))
+            print("Saved 36_fishing_glacier.png")
+
+            # Switch to Lava Spring biome (crimson volcanic caldera + rising embers + lava fish_sheet_3!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.setSpot && window.__kittyDebug.setSpot('volcano')")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.setSpot)", timeout=10000)
+            page.wait_for_timeout(650)
+            page.screenshot(path=str(OUT_DIR / "37_fishing_volcano.png"))
+            print("Saved 37_fishing_volcano.png")
 
             # Switch to BattleScene (Stage 1-3 Castle Road parallax + Baron Crow boss banter popup!)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.go('BattleScene', { stageIdx: 2 })")
@@ -444,7 +484,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 41 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 45 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

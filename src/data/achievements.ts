@@ -42,6 +42,9 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'reef_gourmet', title: 'Reef Sous-Chef', titleVi: 'Phụ Bếp San Hô', desc: 'Defeat Kraken Chef in Ch.9-3.', descVi: 'Đánh bại Bếp Trưởng Bạch Tuộc ở màn 9-3.', rewardCoins: 190, iconFrame: 1 },
   { id: 'sky_champion', title: 'Sky Palace Legend', titleVi: 'Huyền Thoại Thiên Cung', desc: 'Defeat Aurelion Whisker in Ch.10-3.', descVi: 'Đánh bại Rồng Mèo Thiên Giới ở màn 10-3.', rewardCoins: 300, iconFrame: 6 },
   { id: 'boss_rush_legend', title: 'Gauntlet Grandmaster', titleVi: 'Bá Chủ Đấu Trùm', desc: 'Clear all 10 bosses in Boss Rush!', descVi: 'Hạ toàn bộ 10 trùm trong Đấu Trùm!', rewardCoins: 350, iconFrame: 6 },
+  { id: 'fish_master_40', title: 'Grand Angler', titleVi: 'Vua Câu Cá', desc: 'Discover 30+ unique fish species in Fishdex.', descVi: 'Khám phá 30+ loài cá khác nhau trong Sổ Cá.', rewardCoins: 250, iconFrame: 7 },
+  { id: 'tet_fashionista', title: 'Festival Stylist', titleVi: 'Sành Điệu Mùa Tết', desc: 'Own 3+ seasonal or Tết festival hats.', descVi: 'Sở hữu 3+ chiếc mũ Tết hoặc lễ hội.', rewardCoins: 150, iconFrame: 5 },
+  { id: 'season_traveler', title: 'Four-Season Cat', titleVi: 'Mèo Du Xuân', desc: 'Switch the sanctuary season mood.', descVi: 'Đổi mùa lễ hội cho khu vườn mèo.', rewardCoins: 90, iconFrame: 9 },
 ];
 
 export const ACHIEVEMENT_MAP = Object.fromEntries(

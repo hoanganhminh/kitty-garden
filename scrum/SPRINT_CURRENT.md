@@ -1,13 +1,19 @@
-# Current Sprint — Sprint 17 (In Progress • `GOAL-17`)
+# Current Sprint — Sprint 18 (In Progress • `GOAL-18`)
 
-> **Completed Prior Sprint**: **Sprint 16 (`v0.16.0`, `GOAL-16`) COMPLETE** — `74/74` Vitest tests, `41/41` Playwright screenshots, **FULL 10 CHAPTERS / 30 STAGES / 10 UNIQUE BOSSES** + **10-Boss Rush Gauntlet (`RUSH`/`TRÙM`)** + **6-Slot Squad Deck Editor (`BAL`/`FAST`)**, `33` achievements, slim **`3.24 MB`** web zip (`9.12 MB` raw saved!), **`9.8 / 10` visual audit**, pushed to `origin main`.
+> **Completed Prior Sprint**: **Sprint 17 (`v0.17.0`, `GOAL-17`) COMPLETE** — `79/79` Vitest tests, `45/45` Playwright screenshots, **8 Fishing Biomes, 40 Unique Fish, 32 Funny Hats (incl. Vietnamese Tết Pack: *Nón Lá, Khăn Đóng, Đào Mai, Đèn Ông Sao!*), 16 Weapons (incl. *Quạt Lì Xì Tết!*), 5 Sanctuary Seasons (`SUMMER/SPRING/AUTUMN/WINTER/TET ★`)**, `36` achievements, slim **`3.26 MB`** web zip, **`9.5 / 10` visual audit**, pushed to `origin main`.
 
-- **Sprint Goal**: Ship the **Mega-Pack: Fishing, Wardrobe & Seasonal Festivals!**
-  - **8 Fishing Biomes** (`+3` brand-new cross-section waters: *Glacier Fjord*, *Volcano Hot Spring*, *Coral Reef* w/ bespoke Bayer skies & horizon silhouettes!)
-  - **40 Collectible Pixel Fish Species** (`fish_sheet_3.png`: `+16` vibrant dark-outlined binary-alpha fish!) w/ 4-page Fishdex pagination!
-  - **32 Funny Hats & Armor** (`hats_sheet_3.png`: `+14` hats incl. **Vietnamese Tết pack**: *Nón Lá*, *Áo Dài Khăn Đóng*, *Tết Peach Crown*, plus *Santa Cap*, *Pumpkin Mask*, *Mid-Autumn Star Lantern*, *Reindeer Antlers*, *Bubble Diver*, *Dragon Horns*, *Astral Wizard*, *Pirate Bicorne*, *Acorn Beret*, *Teacup Hat*, *Golden Frog Crown*!)
-  - **16 Weapons** (`weapons_sheet_3.png`: `+6` weapons incl. *Tết Lucky Envelope Fan*, *Candy Cane*, *Star Lantern Staff*, *Frost Popsicle*, *Coral Trident*, *Celestial Blade*!)
-  - **Sanctuary Season Switcher (`SPRING / SUMMER / AUTUMN / WINTER / TET`)** (`src/systems/seasons.ts` + Garden lighting tint / falling **snow**, **autumn maple leaves**, **sakura blossoms**, **Tết peach/apricot blossoms & red-gold lantern glow** + persisted setting in `Settings` & Garden HUD!)
-  - **3 new achievements** (`36` total!)
-- **Version Target**: `v0.17.0` (Visual Taste Bar: **`>= 9.6 / 10`**)
-- **Goal Reference**: `GOAL-17` in [GOALS.json](./GOALS.json)
+- **Sprint Goal**: Ship the **Audio Jukebox, Ambient Foley Mixer, Object Pooling & 60 FPS Optimization, Visual Micro-Polish Pass & Refreshed HD Animated Trailer GIF!**
+  - **In-Game Cozy Music Jukebox & Ambient Foley Mixer** (`src/systems/jukebox.ts` + `src/audio/SoundEngine.ts` + Settings/Garden Jukebox UI):
+    - Browse & play **8 distinct procedural pentatonic Web Audio tracks** (*Woodland Meadow*, *Sunset Cove*, *Castle March*, *Boss Percussion*, *Sakura Twilight*, *Glacier Aurora*, *Volcano Forge*, *Tết Festival Chimes*!) with `AUTO / LOCK TRACK` mode!
+    - **Independent Ambient Foley Channel toggles/volume** (*Ocean Waves*, *Campfire Crackle*, *Rain Drizzle*, *Night Crickets*, *Seagull Breeze*) safely synthesized via Web Audio filtered noise bursts & zero external MP3 bloat!
+  - **60 FPS Object Pooling & Optimization (`src/fx/ObjectPool.ts` + `src/fx/FloatingText.ts` + `vite.config.ts`)**:
+    - Reusable generic `ObjectPool<T>` utility (covered by Vitest!) + smooth Vite manual chunk splitting (`phaser`, `data`, `index` — bringing main chunk comfortably under `500 kB`!).
+  - **Grand Visual Micro-Polish Pass (Sprint 17 P2 cleanup → `≥ 9.7/10` everywhere!)**:
+    - Ground *Glacier Fjord* mountain peak bases behind the waterline + add vibrant mint-violet aurora ribbon across the fishing sky; soften *Lava Spring* smoke puff contours into organic pixel circles.
+    - Pure-white `2×2` pixel snowflakes (`alpha=0.92`, higher density) for Winter Garden + denser pink *hoa đào* / gold *hoa mai* petals in Tết season.
+    - Fix the tiny left-leaning apostrophe (`’` / `'`) bitmap glyph tilt in `tools/generate_font.py` so `Orbis's`, `Shiver's`, `Pyroclast's` lean cleanly right/straight!
+  - **Refreshed HD Gameplay Showcase GIF & Storefront `README.md` (`tools/record_showcase.py`)**:
+    - Regenerate **`docs/showcase/gameplay_preview.gif`** featuring our brand-new `v0.18.0` crisp bitmap fonts, `960×540` 4-zone sanctuary, Tết Nón Lá Mochi, *Lily Pad Hop*, bespoke Ch.2–10 parallax worlds & *Glacier Fjord* fishing!
+    - Update `docs/showcase/*.png` hero gallery stills & final `kitty-garden-v0.18.0-web.zip`!
+- **Version Target**: `v0.18.0` (Visual Taste Bar: **`>= 9.7 / 10`**)
+- **Goal Reference**: `GOAL-18` in [GOALS.json](./GOALS.json)

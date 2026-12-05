@@ -69,6 +69,8 @@ export class FishingScene extends Phaser.Scene {
   private weatherLayer!: WeatherLayer;
   private uiCam!: Phaser.Cameras.Scene2D.Camera;
   private uiObjects: Phaser.GameObjects.GameObject[] = [];
+  private spotPage = 0;
+  private spotPillNodes: Phaser.GameObjects.GameObject[] = [];
   private tackleOverlay: Phaser.GameObjects.Container | null = null;
   private rodShaftGfx!: Phaser.GameObjects.Graphics;
   private hookedIsTreasure = false;
@@ -95,12 +97,15 @@ export class FishingScene extends Phaser.Scene {
     this.activeCastBait = BAIT_MAP.none;
     this.ripples = [];
     this.petals = [];
+    this.spotPillNodes = [];
+    const activeIdx = Math.max(0, FISHING_SPOTS.findIndex((sp) => sp.id === this.spot.id));
+    this.spotPage = Math.floor(activeIdx / 4);
 
     // 4x4 Ordered Bayer-dithered sky (crisp 1x1 native pixel grain matching Ref #3!)
     const skyKey = ensureBayerSkyTexture(this, this.spot.skyPreset, 480, WATER_Y + 6, 1);
     this.add.image(240, (WATER_Y + 6) / 2, skyKey).setDepth(0);
 
-    // Biome-specific horizon silhouettes (castle towers on Castle Moat, moonlit peaks on Lagoon!)
+    // Biome-specific horizon silhouettes across all 8 waters!
     const hills = this.add.graphics().setDepth(2);
     const hillCol =
       this.spot.id === 'pond'
@@ -111,11 +116,22 @@ export class FishingScene extends Phaser.Scene {
             ? 0x223359
             : this.spot.id === 'moat'
               ? 0x46304c
-              : 0xb3706e;
-    hills.fillStyle(hillCol, 0.9);
+              : this.spot.id === 'reef'
+                ? 0x1c7585
+                : this.spot.id === 'glacier'
+                  ? 0x365980
+                  : this.spot.id === 'volcano'
+                    ? 0x3a1c26
+                    : 0xb3706e;
+    hills.fillStyle(hillCol, 0.92);
     hills.fillRect(0, WATER_Y - 12, 480, 14);
     for (let x = 0; x < 480; x += 4) {
-      const h = Math.round(Math.max(0, Math.sin(x * 0.018 + 0.8) * 9 + Math.cos(x * 0.043) * 4));
+      const h =
+        this.spot.id === 'glacier'
+          ? Math.round(Math.abs(Math.sin(x * 0.025 + 0.4)) * 20 + Math.abs(Math.cos(x * 0.06)) * 10)
+          : this.spot.id === 'volcano'
+            ? Math.round(Math.max(0, Math.sin(x * 0.019 + 1.1) * 10 + Math.cos(x * 0.05) * 4))
+            : Math.round(Math.max(0, Math.sin(x * 0.018 + 0.8) * 9 + Math.cos(x * 0.043) * 4));
       hills.fillRect(x, WATER_Y - 12 - h, 4, h);
     }
     if (this.spot.id === 'moat') {
@@ -129,6 +145,100 @@ export class FishingScene extends Phaser.Scene {
       hills.fillRect(286, WATER_Y - 4, 24, 1);
       hills.fillStyle(0xeafcff, 0.42);
       hills.fillRect(282, WATER_Y - 2, 32, 2);
+    } else if (this.spot.id === 'reef') {
+      // Distant pearlescent domed spires + curved coral arch + aqua sunbeam reflection
+      const spires: readonly [number, number, number][] = [
+        [144, 14, 26],
+        [164, 10, 18],
+        [374, 16, 30],
+        [394, 10, 20],
+        [432, 12, 22],
+      ];
+      for (const [sx, sw, sh] of spires) {
+        hills.fillStyle(0x28919c, 0.92);
+        hills.fillRect(sx, WATER_Y - 10 - sh, sw, sh + 10);
+        hills.fillStyle(0x7ee3de, 0.85);
+        hills.fillRect(sx + 2, WATER_Y - 12 - sh, Math.max(4, sw - 4), 4);
+        hills.fillStyle(0xd8fffa, 0.78);
+        hills.fillRect(sx + Math.floor(sw / 2) - 1, WATER_Y - 15 - sh, 2, 3);
+      }
+      // Stepped curved coral arch (x = 248..324)
+      hills.fillStyle(0x227f8c, 0.95);
+      for (let dx = -36; dx <= 36; dx += 4) {
+        const tNorm = dx / 36;
+        const archTop = Math.round((1 - tNorm * tNorm) * 28);
+        const thickness = Math.abs(dx) > 22 ? 12 + archTop : 8;
+        hills.fillRect(286 + dx, WATER_Y - 12 - archTop, 4, thickness);
+      }
+      hills.fillStyle(0xaef7f2, 0.36);
+      hills.fillRect(256, WATER_Y - 5, 60, 1);
+      hills.fillRect(244, WATER_Y - 3, 84, 1);
+      hills.fillStyle(0xdffffc, 0.48);
+      hills.fillRect(236, WATER_Y - 1, 100, 2);
+    } else if (this.spot.id === 'glacier') {
+      // Crisp white-capped crystal ice peaks + drifting shoreline ice floes
+      const peaks: readonly [number, number, number][] = [
+        [136, 46, 44],
+        [204, 34, 34],
+        [292, 58, 52],
+        [368, 42, 38],
+        [436, 36, 32],
+      ];
+      for (const [px, pw, ph] of peaks) {
+        for (let row = 0; row < ph; row += 2) {
+          const span = Math.max(2, Math.round((row / ph) * pw));
+          const left = px - Math.floor(span / 2);
+          hills.fillStyle(row < ph * 0.42 ? 0xeefaff : 0x5c8db5, 0.94);
+          hills.fillRect(left, WATER_Y - 10 - ph + row, span, 2);
+          if (row >= ph * 0.42) {
+            hills.fillStyle(0x9ed3f0, 0.72);
+            hills.fillRect(left, WATER_Y - 10 - ph + row, Math.max(2, Math.floor(span * 0.36)), 2);
+          }
+        }
+      }
+      // Drifting shoreline ice floes along WATER_Y
+      for (const [fx, fw] of [[124, 34], [242, 42], [392, 38]] as const) {
+        hills.fillStyle(0x88bdd9, 0.9);
+        hills.fillRect(fx, WATER_Y - 2, fw, 3);
+        hills.fillStyle(0xf2fcff, 0.96);
+        hills.fillRect(fx + 2, WATER_Y - 4, fw - 4, 2);
+      }
+    } else if (this.spot.id === 'volcano') {
+      // Smoking basalt caldera silhouette + glowing molten crater & horizon fissure
+      const cx = 316;
+      const coneH = 54;
+      for (let row = 0; row < coneH; row += 2) {
+        const span = 30 + Math.round((row / coneH) * 116);
+        hills.fillStyle(0x28131d, 0.96);
+        hills.fillRect(cx - Math.floor(span / 2), WATER_Y - 10 - coneH + row, span, 2);
+      }
+      // Secondary jagged volcanic ridge peak left
+      for (let row = 0; row < 30; row += 2) {
+        const span = 12 + Math.round((row / 30) * 64);
+        hills.fillStyle(0x311722, 0.94);
+        hills.fillRect(168 - Math.floor(span / 2), WATER_Y - 10 - 30 + row, span, 2);
+      }
+      // Soft rising volcanic ash plume above caldera
+      hills.fillStyle(0x4a242c, 0.42);
+      hills.fillRect(cx - 16, WATER_Y - 72, 32, 8);
+      hills.fillRect(cx - 10, WATER_Y - 82, 36, 10);
+      hills.fillStyle(0x633138, 0.28);
+      hills.fillRect(cx + 2, WATER_Y - 94, 44, 12);
+      // Glowing molten crater lip & lava fissures
+      hills.fillStyle(0xff5e24, 0.92);
+      hills.fillRect(cx - 13, WATER_Y - 10 - coneH, 26, 3);
+      hills.fillRect(cx - 4, WATER_Y - 10 - coneH + 3, 4, 18);
+      hills.fillRect(cx + 2, WATER_Y - 10 - coneH + 8, 3, 22);
+      hills.fillStyle(0xffcc52, 0.95);
+      hills.fillRect(cx - 9, WATER_Y - 10 - coneH, 18, 2);
+      hills.fillStyle(0xff7733, 0.72);
+      hills.fillRect(118, WATER_Y - 6, 48, 2);
+      hills.fillRect(264, WATER_Y - 5, 96, 2);
+      hills.fillRect(398, WATER_Y - 6, 42, 2);
+      hills.fillStyle(0xffe082, 0.85);
+      hills.fillRect(284, WATER_Y - 4, 56, 1);
+      hills.fillStyle(0xff9c42, 0.45);
+      hills.fillRect(272, WATER_Y - 2, 80, 2);
     }
 
     // Dithered cross-section ocean/pond backdrop texture
@@ -162,7 +272,7 @@ export class FishingScene extends Phaser.Scene {
       dark: i % 2 === 0,
     }));
 
-    // Sakura petals or sunset pollen if on sakura spot
+    // Biome-specific ambient sky particles (petals, pollen, falling snow, rising embers, reef glints)
     if (this.spot.id === 'sakura' || this.spot.id === 'harbor') {
       const count = this.spot.id === 'sakura' ? 14 : 6;
       for (let i = 0; i < count; i++) {
@@ -172,6 +282,37 @@ export class FishingScene extends Phaser.Scene {
           .setTint(this.spot.id === 'sakura' ? 0xffc4db : 0xffe9a6)
           .setAlpha(this.spot.id === 'sakura' ? 0.9 : 0.45);
         this.petals.push({ img, vx: 14 + Math.random() * 14, vy: 8 + Math.random() * 10, phase: i });
+      }
+    } else if (this.spot.id === 'glacier') {
+      for (let i = 0; i < 18; i++) {
+        const img = this.add
+          .image(Math.random() * 480, 24 + Math.random() * (WATER_Y - 24), 'particles', i % 4 === 0 ? 3 : 7)
+          .setDepth(28)
+          .setTint(i % 2 === 0 ? 0xffffff : 0xc8f0ff)
+          .setAlpha(0.88)
+          .setScale(i % 3 === 0 ? 0.9 : 0.68);
+        this.petals.push({ img, vx: -6 + Math.random() * 10, vy: 12 + Math.random() * 11, phase: i * 0.7 });
+      }
+    } else if (this.spot.id === 'volcano') {
+      for (let i = 0; i < 16; i++) {
+        const col = i % 3 === 0 ? 0xfff08a : i % 3 === 1 ? 0xffa63b : 0xff682c;
+        const img = this.add
+          .image(Math.random() * 480, 28 + Math.random() * (WATER_Y - 28), 'particles', 7)
+          .setDepth(28)
+          .setTint(col)
+          .setAlpha(0.9)
+          .setScale(i % 4 === 0 ? 0.95 : 0.7);
+        this.petals.push({ img, vx: 4 - Math.random() * 10, vy: -(12 + Math.random() * 12), phase: i * 0.9 });
+      }
+    } else if (this.spot.id === 'reef') {
+      for (let i = 0; i < 8; i++) {
+        const img = this.add
+          .image(Math.random() * 480, 28 + Math.random() * (WATER_Y - 30), 'particles', 2)
+          .setDepth(28)
+          .setTint(0xd8fff8)
+          .setAlpha(0.45)
+          .setScale(0.75);
+        this.petals.push({ img, vx: 8 + Math.random() * 8, vy: -(4 + Math.random() * 5), phase: i });
       }
     }
 
@@ -198,7 +339,12 @@ export class FishingScene extends Phaser.Scene {
       depth: 29,
       maxY: WATER_Y,
       initialWeather: wKind,
-      mood: this.spot.skyPreset === 'day' ? 'day' : 'sunset',
+      mood:
+        this.spot.skyPreset === 'day' || this.spot.skyPreset === 'coral'
+          ? 'day'
+          : this.spot.skyPreset === 'night' || this.spot.skyPreset === 'aurora'
+            ? 'night'
+            : 'sunset',
       onDropHit: (rx) => {
         if (rx > 86 && this.ripples.length < 18) {
           this.ripples.push({ x: rx, y: WATER_Y + 1, r: 1.5, maxR: 11 + Math.random() * 6 });
@@ -420,76 +566,42 @@ export class FishingScene extends Phaser.Scene {
     });
     this.uiObjects.push(homeBtn);
 
-    // All 5 unlockable biome spot pills neatly across the top bar!
-    const shortLabels: Record<FishingSpotDef['id'], [string, string]> = {
-      harbor: ['Cove', 'Vịnh'],
-      pond: ['Pond', 'Ao'],
-      sakura: ['Sakura', 'Đào'],
-      lagoon: ['Lagoon', 'Trăng'],
-      moat: ['Moat', 'Hào'],
-    };
-    FISHING_SPOTS.forEach((sp, idx) => {
-      const unlocked = store.state.unlockedSpots.includes(sp.id);
-      const active = sp.id === this.spot.id;
-      const label = unlocked ? shortLabels[sp.id][lang === 'vi' ? 1 : 0] : '';
-      const pillBtn = makeWoodButton(this, {
-        x: 84 + idx * 49,
-        y: 15,
-        w: 47,
-        h: 16,
-        label,
-        fontSize: 5,
-        fillHex: active ? 0x2e7588 : unlocked ? 0x45353a : 0x2b2430,
-        hoverHex: unlocked ? 0x5c474e : 0x3d3345,
-        borderHex: active ? 0xf5c242 : unlocked ? 0x8a5d3b : 0x8c8290,
-        depth: 95,
-        onClick: () => {
-          if (active) return;
-          if (unlocked) {
-            store.setSpot(sp.id);
-            this.scene.restart();
-          } else if (store.unlockSpot(sp.id, sp.unlockCost)) {
-            sound.coin();
-            this.scene.restart();
-          }
-        },
-      });
-      if (!unlocked) {
-        // Tiny crisp hand-pixelled muted padlock icon + price (never a scary delete "[X]"!)
-        const priceStr = `${sp.unlockCost}g`;
-        const priceW = priceStr.length * 5;
-        const totalW = 6 + 3 + priceW;
-        const lx = -Math.round(totalW / 2);
-        const lockGfx = this.add.graphics();
-        // Dark ink outer silhouette (6x7px padlock)
-        lockGfx.fillStyle(0x18121f, 1);
-        lockGfx.fillRect(lx + 1, -4, 4, 3);
-        lockGfx.fillRect(lx, -1, 6, 5);
-        // Hollow shackle arch
-        lockGfx.fillStyle(0xb5a8bc, 1);
-        lockGfx.fillRect(lx + 2, -3, 2, 1);
-        lockGfx.fillRect(lx + 1, -2, 1, 1);
-        lockGfx.fillRect(lx + 4, -2, 1, 1);
-        lockGfx.fillStyle(0x2b2430, 1);
-        lockGfx.fillRect(lx + 2, -2, 2, 1);
-        // Muted brass-pewter lock body + keyhole dot
-        lockGfx.fillStyle(0xa8927c, 1);
-        lockGfx.fillRect(lx + 1, 0, 4, 3);
-        lockGfx.fillStyle(0xd8c6b0, 1);
-        lockGfx.fillRect(lx + 1, 0, 4, 1);
-        lockGfx.fillStyle(0x18121f, 1);
-        lockGfx.fillRect(lx + 2, 1, 2, 1);
-        const priceTxt = makePixelText(this, lx + 8, -1, priceStr, {
-          font: 'pixel_sm_outline',
-          size: 13,
-          color: '#d8ccd8',
-          originX: 0,
-          originY: 0.5,
-        });
-        pillBtn.add([lockGfx, priceTxt]);
-      }
-      this.uiObjects.push(pillBtn);
+    // 8 unlockable biome spots in 2 crisp 4-spot pages ([60..306] between HOME & TACKLE, exact ls=0!)
+    const totalSpotPages = Math.max(1, Math.ceil(FISHING_SPOTS.length / 4));
+    const prevSpotBtn = makeWoodButton(this, {
+      x: 67,
+      y: 15,
+      w: 14,
+      h: 16,
+      label: '◀',
+      fontSize: 5,
+      fillHex: 0x45353a,
+      hoverHex: 0x634b52,
+      borderHex: 0xb57c49,
+      depth: 95,
+      onClick: () => {
+        this.spotPage = (this.spotPage - 1 + totalSpotPages) % totalSpotPages;
+        this.renderSpotPills();
+      },
     });
+    const nextSpotBtn = makeWoodButton(this, {
+      x: 299,
+      y: 15,
+      w: 14,
+      h: 16,
+      label: '▶',
+      fontSize: 5,
+      fillHex: 0x45353a,
+      hoverHex: 0x634b52,
+      borderHex: 0xb57c49,
+      depth: 95,
+      onClick: () => {
+        this.spotPage = (this.spotPage + 1) % totalSpotPages;
+        this.renderSpotPills();
+      },
+    });
+    this.uiObjects.push(prevSpotBtn, nextSpotBtn);
+    this.renderSpotPills();
 
     // Tackle Shop button (5 Rods & 4 Baits!)
     const tackleBtn = makeWoodButton(this, {
@@ -540,6 +652,94 @@ export class FishingScene extends Phaser.Scene {
       depth: 95,
     });
     this.uiObjects.push(this.statusTxt);
+  }
+
+  private renderSpotPills(): void {
+    for (const old of this.spotPillNodes) {
+      const idx = this.uiObjects.indexOf(old);
+      if (idx >= 0) this.uiObjects.splice(idx, 1);
+      old.destroy();
+    }
+    this.spotPillNodes = [];
+
+    const lang = store.state.settings.lang;
+    const shortLabels: Record<FishingSpotDef['id'], [string, string]> = {
+      harbor: ['Cove', 'Vịnh'],
+      pond: ['Pond', 'Ao'],
+      sakura: ['Sakura', 'Đào'],
+      lagoon: ['Lagoon', 'Trăng'],
+      moat: ['Moat', 'Hào'],
+      reef: ['Reef', 'San Hô'],
+      glacier: ['Fjord', 'Băng'],
+      volcano: ['Lava', 'Lửa'],
+    };
+
+    const pageSlice = FISHING_SPOTS.slice(this.spotPage * 4, this.spotPage * 4 + 4);
+    pageSlice.forEach((sp, idx) => {
+      const unlocked = store.state.unlockedSpots.includes(sp.id);
+      const active = sp.id === this.spot.id;
+      const label = unlocked ? shortLabels[sp.id][lang === 'vi' ? 1 : 0] : '';
+      const pillBtn = makeWoodButton(this, {
+        x: 102 + idx * 54,
+        y: 15,
+        w: 52,
+        h: 16,
+        label,
+        fontSize: 5,
+        fillHex: active ? 0x2e7588 : unlocked ? 0x45353a : 0x2b2430,
+        hoverHex: unlocked ? 0x5c474e : 0x3d3345,
+        borderHex: active ? 0xf5c242 : unlocked ? 0x8a5d3b : 0x8c8290,
+        depth: 95,
+        onClick: () => {
+          if (active) return;
+          if (unlocked) {
+            store.setSpot(sp.id);
+            this.scene.restart();
+          } else if (store.unlockSpot(sp.id, sp.unlockCost)) {
+            sound.coin();
+            this.scene.restart();
+          }
+        },
+      });
+      if (!unlocked) {
+        // Tiny crisp hand-pixelled muted padlock icon + price (never a scary delete "[X]"!)
+        const priceStr = `${sp.unlockCost}g`;
+        const priceW = priceStr.length * 5;
+        const totalW = 6 + 3 + priceW;
+        const lx = -Math.round(totalW / 2);
+        const lockGfx = this.add.graphics();
+        lockGfx.fillStyle(0x18121f, 1);
+        lockGfx.fillRect(lx + 1, -4, 4, 3);
+        lockGfx.fillRect(lx, -1, 6, 5);
+        lockGfx.fillStyle(0xb5a8bc, 1);
+        lockGfx.fillRect(lx + 2, -3, 2, 1);
+        lockGfx.fillRect(lx + 1, -2, 1, 1);
+        lockGfx.fillRect(lx + 4, -2, 1, 1);
+        lockGfx.fillStyle(0x2b2430, 1);
+        lockGfx.fillRect(lx + 2, -2, 2, 1);
+        lockGfx.fillStyle(0xa8927c, 1);
+        lockGfx.fillRect(lx + 1, 0, 4, 3);
+        lockGfx.fillStyle(0xd8c6b0, 1);
+        lockGfx.fillRect(lx + 1, 0, 4, 1);
+        lockGfx.fillStyle(0x18121f, 1);
+        lockGfx.fillRect(lx + 2, 1, 2, 1);
+        const priceTxt = makePixelText(this, lx + 8, -1, priceStr, {
+          font: 'pixel_sm_outline',
+          size: 13,
+          color: '#d8ccd8',
+          originX: 0,
+          originY: 0.5,
+          letterSpacing: 0,
+        });
+        pillBtn.add([lockGfx, priceTxt]);
+      }
+      this.uiObjects.push(pillBtn);
+      this.spotPillNodes.push(pillBtn);
+      // Keep dynamically paged spot pills strictly on un-shaded uiCam!
+      if (this.uiCam) {
+        this.cameras.main.ignore(pillBtn);
+      }
+    });
   }
 
   private openTackleShop(): void {
@@ -1105,7 +1305,8 @@ export class FishingScene extends Phaser.Scene {
     for (const f of this.fishBoids) {
       f.sprite.setPosition(Math.round(f.boid.x), Math.round(f.boid.y));
       f.sprite.setFlipX(f.boid.vx < 0);
-      const animRow = Math.sin(f.boid.phase * 1.6) > 0 ? 0 : 12;
+      const stride = f.def.sheet === 'fish_sheet_3' ? 16 : 12;
+      const animRow = Math.sin(f.boid.phase * 1.6) > 0 ? 0 : stride;
       f.sprite.setFrame(f.def.frame + animRow);
     }
 
@@ -1130,9 +1331,13 @@ export class FishingScene extends Phaser.Scene {
       pt.img.x += (pt.vx + Math.sin(tSec * 2 + pt.phase) * 8) * dt;
       pt.img.y += pt.vy * dt;
       if (pt.img.x > 490) pt.img.x = -8;
-      if (pt.img.y > WATER_Y + 4) {
+      if (pt.img.x < -10) pt.img.x = 488;
+      if (pt.vy >= 0 && pt.img.y > WATER_Y + 4) {
         pt.img.y = 24;
-        pt.img.x = Math.random() * 440;
+        pt.img.x = Math.random() * 460;
+      } else if (pt.vy < 0 && pt.img.y < 22) {
+        pt.img.y = WATER_Y - 2;
+        pt.img.x = Math.random() * 460;
       }
     }
 

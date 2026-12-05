@@ -4,7 +4,7 @@ export interface HatDef {
   id: string;
   name: string;
   nameVi: string;
-  sheet?: 'hats_sheet' | 'hats_sheet_2'; // defaults to 'hats_sheet'
+  sheet?: 'hats_sheet' | 'hats_sheet_2' | 'hats_sheet_3'; // defaults to 'hats_sheet'
   frame: number;
   cost: number;
   hpBonus: number;
@@ -17,7 +17,7 @@ export interface WeaponDef {
   id: string;
   name: string;
   nameVi: string;
-  sheet?: 'weapons_sheet' | 'weapons_sheet_2'; // defaults to 'weapons_sheet'
+  sheet?: 'weapons_sheet' | 'weapons_sheet_2' | 'weapons_sheet_3'; // defaults to 'weapons_sheet'
   frame: number;
   cost: number;
   atkBonus: number;
@@ -57,6 +57,31 @@ export const HATS: readonly HatDef[] = [
   { id: 'lantern_hat', name: 'Lantern Hat', nameVi: 'Mũ Đèn Lồng', sheet: 'hats_sheet_2', frame: 5, cost: 155, hpBonus: 36, atkBonus: 10, flavor: 'Cozy paper glow so you never trip over Midnight at dusk.', flavorVi: 'Tỏa sáng ấm áp để tối khỏi vấp trúng Mực Đêm trong bụi cỏ.' },
   { id: 'witch_bow', name: 'Witchy Bow', nameVi: 'Nơ Phù Thủy', sheet: 'hats_sheet_2', frame: 4, cost: 185, hpBonus: 32, atkBonus: 13, flavor: 'Oversized ribbon knotted with mischievous dusk magic.', flavorVi: 'Chiếc nơ siêu to thắt bằng phép thuật tinh nghịch lúc chạng vạng.' },
   { id: 'samurai_kabuto', name: 'Kabuto Helm', nameVi: 'Mũ Samurai', sheet: 'hats_sheet_2', frame: 1, cost: 260, hpBonus: 60, atkBonus: 13, flavor: 'Golden crescent horns forged for the honor of dinner!', flavorVi: 'Cặp sừng trăng khuyết vàng rực, rèn nên vì danh dự bữa tối!' },
+  // 14 expansion hats (hats_sheet_3, frames 0..13 — featuring Vietnamese Tết & Festival Pack!)
+  { id: 'non_la', name: 'Nón Lá', nameVi: 'Nón Lá Quê', sheet: 'hats_sheet_3', frame: 0, cost: 65, hpBonus: 22, atkBonus: 4, flavor: 'Hand-stitched palm leaf shade for cozy sunny naps.', flavorVi: 'Chóp lá cọ mộc mạc, che nắng câu cá bao mát.' },
+  { id: 'khan_dong', name: 'Tết Turban', nameVi: 'Khăn Đóng Tết', sheet: 'hats_sheet_3', frame: 1, cost: 120, hpBonus: 38, atkBonus: 9, flavor: 'Velvet red & gold pleats—ready for lucky envelopes!', flavorVi: 'Vành đỏ viền vàng cực bảnh—xin lì xì hết sẩy!' },
+  { id: 'tet_blossom', name: 'Peach Crown', nameVi: 'Vương Miện Đào Mai', sheet: 'hats_sheet_3', frame: 2, cost: 165, hpBonus: 44, atkBonus: 12, flavor: 'Twin spring blossoms bringing luck & full fish bowls.', flavorVi: 'Hoa đào hoa mai đua nở, rước lộc đầy bát cá.' },
+  { id: 'star_lantern', name: 'Star Lantern', nameVi: 'Đèn Ông Sao', sheet: 'hats_sheet_3', frame: 3, cost: 145, hpBonus: 36, atkBonus: 11, flavor: 'Glowing Mid-Autumn star—mooncake crumbs optional.', flavorVi: 'Tỏa sáng đêm Trung Thu—tặng kèm mơ ước bánh nướng.' },
+  { id: 'santa_cap', name: 'Santa Cap', nameVi: 'Mũ Ông Già Noel', sheet: 'hats_sheet_3', frame: 4, cost: 135, hpBonus: 42, atkBonus: 8, flavor: 'Fluffy pom-pom bobs wildly down every chimney.', flavorVi: 'Quả bông trắng lúc lắc, chuyên phát cá mòi đêm đông.' },
+  { id: 'pumpkin_mask', name: 'Pumpkin Helm', nameVi: 'Mũ Bí Ngô', sheet: 'hats_sheet_3', frame: 5, cost: 150, hpBonus: 52, atkBonus: 7, flavor: 'Spooky carved grin! Trick or treat? Give sardines.', flavorVi: 'Mặt bí ngô siêu ngầu! Cho cá hay bị cào ghế đây?' },
+  { id: 'reindeer_antlers', name: 'Antler Bells', nameVi: 'Sừng Tuần Lộc', sheet: 'hats_sheet_3', frame: 6, cost: 175, hpBonus: 40, atkBonus: 13, flavor: 'Jingles merrily, ruining every single stealth ambush.', flavorVi: 'Leng keng vui tai, phá hỏng toàn bộ kế hoạch lén lút.' },
+  { id: 'bubble_diver', name: 'Bubble Dome', nameVi: 'Mũ Bóng Biển', sheet: 'hats_sheet_3', frame: 7, cost: 230, hpBonus: 68, atkBonus: 12, flavor: 'Keeps whiskers bone-dry inside sunken coral reefs.', flavorVi: 'Giữ ria mèo khô ráo tuyệt đối khi lặn rạn san hô.' },
+  { id: 'dragon_horns', name: 'Dragon Horns', nameVi: 'Sừng Rồng Mèo', sheet: 'hats_sheet_3', frame: 8, cost: 460, hpBonus: 92, atkBonus: 22, flavor: 'Blessed by Aurelion Whisker with eternal sunset fire!', flavorVi: 'Phúc lành từ Rồng Mèo Thiên Giới—ngầu phát sáng!' },
+  { id: 'astral_wizard', name: 'Moon Wizard', nameVi: 'Mũ Cú Ánh Sao', sheet: 'hats_sheet_3', frame: 9, cost: 320, hpBonus: 58, atkBonus: 20, flavor: 'Stitched with star charts. Still cannot find the tuna.', flavorVi: 'Thêu bản đồ sao lấp lánh—vẫn tìm chưa ra hộp cá ngừ.' },
+  { id: 'pirate_bicorne', name: 'Pirate Hat', nameVi: 'Mũ Đô Đốc Cua', sheet: 'hats_sheet_3', frame: 10, cost: 245, hpBonus: 54, atkBonus: 16, flavor: 'Official harbor captain hat. Zero fish tax allowed!', flavorVi: 'Mũ thuyền trưởng chính hiệu. Miễn thuế cá toàn cảng!' },
+  { id: 'acorn_beret', name: 'Acorn Beret', nameVi: 'Mũ Hạt Sồi', sheet: 'hats_sheet_3', frame: 11, cost: 85, hpBonus: 28, atkBonus: 5, flavor: 'Autumn chic straight from Willow Pond’s oldest oak.', flavorVi: 'Chuẩn gu mùa thu hái từ cây sồi già Vườn Ao Liễu.' },
+  { id: 'teacup_hat', name: 'Matcha Cup', nameVi: 'Mũ Tách Trà', sheet: 'hats_sheet_3', frame: 12, cost: 195, hpBonus: 50, atkBonus: 14, flavor: 'Warm frothy matcha balanced with one calm braincell.', flavorVi: 'Đội tách trà xanh bốc khói bằng một tế bào não bình tĩnh.' },
+  { id: 'frog_crown', name: 'Frog Hood', nameVi: 'Mũ Ếch Vàng', sheet: 'hats_sheet_3', frame: 13, cost: 285, hpBonus: 74, atkBonus: 16, flavor: 'Royal golden ribbit—instant VIP on every lily pad!', flavorVi: 'Ộp ộp hoàng kim—vé VIP trên mọi chiếc lá sen!' },
+];
+
+export const SEASONAL_HAT_IDS: readonly string[] = [
+  'non_la',
+  'khan_dong',
+  'tet_blossom',
+  'star_lantern',
+  'santa_cap',
+  'pumpkin_mask',
+  'reindeer_antlers',
 ];
 
 export const WEAPONS: readonly WeaponDef[] = [
@@ -71,6 +96,13 @@ export const WEAPONS: readonly WeaponDef[] = [
   { id: 'spatula', name: 'Grill Spatula', nameVi: 'Xẻng Nướng Cá', sheet: 'weapons_sheet_2', frame: 0, cost: 95, atkBonus: 12, critBonus: 0.11, flavor: 'Flips sardines and grumpy crows with equal wrist flair.', flavorVi: 'Lật cá mòi hay hất văng quạ quạu đều mượt như nhau.' },
   { id: 'sakura_fan', name: 'Sakura Fan', nameVi: 'Quạt Hoa Đào', sheet: 'weapons_sheet_2', frame: 1, cost: 150, atkBonus: 17, critBonus: 0.16, flavor: 'A polite breeze—followed by an extremely rude crit.', flavorVi: 'Một làn gió thoảng lịch sự—kèm cú chí mạng hơi bị đau.' },
   { id: 'golden_katana', name: 'Golden Katana', nameVi: 'Kiếm Vàng Katana', sheet: 'weapons_sheet_2', frame: 2, cost: 290, atkBonus: 28, critBonus: 0.22, flavor: 'Folded 1,000 times to slice sushi and gull egos alike.', flavorVi: 'Rèn gấp nghìn lần để thái sushi lẫn sĩ diện của hải âu.' },
+  // 6 expansion weapons (weapons_sheet_3, frames 0..5)
+  { id: 'li_xi_fan', name: 'Lì Xì Fan', nameVi: 'Quạt Lì Xì Tết', sheet: 'weapons_sheet_3', frame: 0, cost: 110, atkBonus: 15, critBonus: 0.14, flavor: 'Flutters lucky red envelopes straight into battle!', flavorVi: 'Phất nhẹ một cái là bay rợp trời bao lì xì đỏ!' },
+  { id: 'star_staff', name: 'Star Staff', nameVi: 'Gậy Đèn Ông Sao', sheet: 'weapons_sheet_3', frame: 1, cost: 180, atkBonus: 22, critBonus: 0.17, flavor: 'Dazzles grumpy crows with festival lantern sparks.', flavorVi: 'Chiếu lóa mắt bầy quạ bằng ánh sao đêm rằm.' },
+  { id: 'candy_cane', name: 'Candy Cane', nameVi: 'Gậy Kẹo Giáng Sinh', sheet: 'weapons_sheet_3', frame: 2, cost: 155, atkBonus: 19, critBonus: 0.15, flavor: 'Minty striped bonk stick. Slightly sticky after duels.', flavorVi: 'Gậy bạc hà sọc đỏ—đánh xong hơi dính lông một xíu.' },
+  { id: 'frost_popsicle', name: 'Fish Popsicle', nameVi: 'Chày Cá Đông Lạnh', sheet: 'weapons_sheet_3', frame: 3, cost: 340, atkBonus: 34, critBonus: 0.2, flavor: 'Inspired by Lord Shiver. Instant villain brainfreeze!', flavorVi: 'Hàng hiệu Lãnh Chúa Cánh Cụt—gõ cái là ê răng ngay!' },
+  { id: 'coral_trident', name: 'Coral Trident', nameVi: 'Đinh Ba San Hô', sheet: 'weapons_sheet_3', frame: 4, cost: 420, atkBonus: 40, critBonus: 0.23, flavor: 'Forks three giant sardines at once with regal grace.', flavorVi: 'Xiên một phát ba con cá mòi bự đầy khí chất đại dương.' },
+  { id: 'celestial_blade', name: 'Sunblade', nameVi: 'Thánh Kiếm Hoàng Hôn', sheet: 'weapons_sheet_3', frame: 5, cost: 540, atkBonus: 52, critBonus: 0.28, flavor: 'Forged from golden sunset rays—ultimate feast blade!', flavorVi: 'Rèn từ tia nắng hoàng hôn rực rỡ—bảo vệ mọi bữa tiệc!' },
 ];
 
 export const TRAILS: readonly TrailDef[] = [

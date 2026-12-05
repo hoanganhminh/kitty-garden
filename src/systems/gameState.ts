@@ -5,6 +5,7 @@ import type { Lang } from '../data/i18n.ts';
 import type { DailyQuestBoard } from './dailyQuests.ts';
 import type { SizeCrown } from './fishingSim.ts';
 import type { ActiveBentoBuff } from './grillSim.ts';
+import type { SeasonId } from './seasons.ts';
 import type { TouchMode } from './touchInput.ts';
 
 export type SkyMood = 'auto' | 'day' | 'sunset' | 'night';
@@ -40,6 +41,7 @@ export interface SettingsState {
   lang: Lang;
   autoBattle: boolean;
   touchControls: TouchMode;
+  season: SeasonId;
 }
 
 export const MAX_SQUAD_DECK = 6;
@@ -76,6 +78,7 @@ export interface StatsState {
   perfectBentosCooked: number;
   bossBaronDefeated: boolean;
   defeatedBosses: string[];
+  seasonsChanged: number;
 }
 
 export interface GameStateData {
@@ -161,6 +164,7 @@ export function createInitialGameState(): GameStateData {
       lang: 'en',
       autoBattle: false,
       touchControls: 'auto',
+      season: 'summer',
     },
     stats: {
       totalPets: 0,
@@ -182,6 +186,7 @@ export function createInitialGameState(): GameStateData {
       perfectBentosCooked: 0,
       bossBaronDefeated: false,
       defeatedBosses: [],
+      seasonsChanged: 0,
     },
   };
 }

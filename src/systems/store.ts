@@ -3,6 +3,7 @@ import type { CatBreedId } from '../data/cats.ts';
 import type { BaitId, FishingSpotId, RodId } from '../data/fish.ts';
 import type { SizeCrown } from './fishingSim.ts';
 import type { ActiveBentoBuff } from './grillSim.ts';
+import { isValidSeason, type SeasonId } from './seasons.ts';
 import type { TouchMode } from './touchInput.ts';
 import { sound } from '../audio/SoundEngine.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
@@ -312,6 +313,16 @@ class GameStore {
     } catch {
       // Safe no-op in headless/Node contexts
     }
+  }
+
+  setSeason(season: SeasonId): void {
+    if (!isValidSeason(season)) return;
+    if (this.state.settings.season !== season) {
+      this.state.settings.season = season;
+      this.state.stats.seasonsChanged = (this.state.stats.seasonsChanged ?? 0) + 1;
+    }
+    sound.syncSettings(this.state.settings);
+    this.emit(true);
   }
 
   buyOrToggleDecor(decorId: string, cost: number, defaultX: number, defaultY: number) {

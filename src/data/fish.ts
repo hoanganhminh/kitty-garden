@@ -1,5 +1,5 @@
 export type FishRarity = 'common' | 'uncommon' | 'rare' | 'legendary';
-export type FishingSpotId = 'pond' | 'harbor' | 'sakura' | 'lagoon' | 'moat';
+export type FishingSpotId = 'pond' | 'harbor' | 'sakura' | 'lagoon' | 'moat' | 'reef' | 'glacier' | 'volcano';
 export type RodId = 'bamboo' | 'oak' | 'coral' | 'starlight' | 'golden';
 export type BaitId = 'none' | 'worm' | 'shrimp' | 'royal';
 
@@ -7,8 +7,8 @@ export interface FishDef {
   id: string;
   name: string;
   nameVi: string;
-  sheet?: 'fish_sheet' | 'fish_sheet_2'; // defaults to 'fish_sheet'
-  frame: number; // col index 0..11 in sheet
+  sheet?: 'fish_sheet' | 'fish_sheet_2' | 'fish_sheet_3'; // defaults to 'fish_sheet'
+  frame: number; // col index in sheet (0..11 or 0..15)
   rarity: FishRarity;
   spots: readonly FishingSpotId[];
   minWeight: number; // kg
@@ -28,7 +28,7 @@ export interface FishingSpotDef {
   id: FishingSpotId;
   name: string;
   nameVi: string;
-  skyPreset: 'sunset' | 'day' | 'sakura' | 'night' | 'dusk';
+  skyPreset: 'sunset' | 'day' | 'sakura' | 'night' | 'dusk' | 'coral' | 'aurora' | 'volcano';
   waterColors: [number, number, number, number]; // foam, shallow, mid, deep
   unlockCost: number;
   description: string;
@@ -108,6 +108,33 @@ export const FISHING_SPOTS: readonly FishingSpotDef[] = [
     unlockCost: 240,
     description: 'Ancient stone waters beneath Sunset Castle guarding legends & chests.',
   },
+  {
+    id: 'reef',
+    name: 'Coral Reef',
+    nameVi: 'San Hô',
+    skyPreset: 'coral',
+    waterColors: [0xe6fffa, 0x3bc2b8, 0x1a878a, 0x0c4252],
+    unlockCost: 320,
+    description: 'Sunlit turquoise shallows teeming with radiant reef fish & pearls.',
+  },
+  {
+    id: 'glacier',
+    name: 'Glacier Fjord',
+    nameVi: 'Vịnh Băng',
+    skyPreset: 'aurora',
+    waterColors: [0xe8fbff, 0x5da8cc, 0x2a5f8a, 0x102542],
+    unlockCost: 460,
+    description: 'Starry aurora waters home to chilled char, narwhal pups & crystal rays.',
+  },
+  {
+    id: 'volcano',
+    name: 'Lava Spring',
+    nameVi: 'Suối Nóng',
+    skyPreset: 'volcano',
+    waterColors: [0xfff0d4, 0xd46a44, 0x87302c, 0x3b1219],
+    unlockCost: 620,
+    description: 'Crimson-gold geothermal caldera steaming with fiery embers & phoenix koi.',
+  },
 ];
 
 export const FISH_CATALOG: readonly FishDef[] = [
@@ -137,6 +164,24 @@ export const FISH_CATALOG: readonly FishDef[] = [
   { id: 'octopus', name: 'Cheeky Octopus', nameVi: 'Bạch Tuộc Tinh Nghịch', sheet: 'fish_sheet_2', frame: 9, rarity: 'rare', spots: ['harbor', 'moat'], minWeight: 1.8, maxWeight: 6.4, sellValue: 88, xpValue: 80, pullStrength: 0.90, depthMin: 0.54, depthMax: 0.90, speed: 38, colorHex: '#e86f8c', flavor: 'Could pet eight kittens at the exact same time!', flavorVi: 'Có thể nựng cùng lúc tám bé mèo con—quá đỉnh!' },
   { id: 'crystal_carp', name: 'Crystal Carp', nameVi: 'Cá Chép Pha Lê', sheet: 'fish_sheet_2', frame: 10, rarity: 'rare', spots: ['sakura', 'pond'], minWeight: 1.6, maxWeight: 4.8, sellValue: 82, xpValue: 76, pullStrength: 0.84, depthMin: 0.42, depthMax: 0.84, speed: 36, colorHex: '#b8f4ff', flavor: 'Scales chime faintly like glass windbells.', flavorVi: 'Lớp vảy long lanh khẽ ngân như tiếng chuông gió thủy tinh.' },
   { id: 'crown_leviathan', name: 'Crown Leviathan', nameVi: 'Thủy Quái Vương Miện', sheet: 'fish_sheet_2', frame: 11, rarity: 'legendary', spots: ['lagoon', 'moat'], minWeight: 18.0, maxWeight: 48.0, sellValue: 220, xpValue: 190, pullStrength: 1.16, depthMin: 0.72, depthMax: 0.95, speed: 60, colorHex: '#ffcf4d', flavor: 'Ancient monarch of the deep! Even Baron Crow trembles.', flavorVi: 'Bá chủ cổ đại dưới đáy sâu! Đến Nam Tước Quạ cũng phải rụng lông.' },
+  // 16 expansion species (fish_sheet_3, frames 0..15)
+  // Note: frames 0..2 use distinct IDs (`coral_clownfish`, `regal_tang`, `golden_seahorse`) to avoid colliding with `fish_sheet_2`.
+  { id: 'coral_clownfish', name: 'Royal Clownfish', nameVi: 'Cá Hề San Hô', sheet: 'fish_sheet_3', frame: 0, rarity: 'common', spots: ['reef'], minWeight: 0.15, maxWeight: 0.5, sellValue: 26, xpValue: 26, pullStrength: 0.50, depthMin: 0.14, depthMax: 0.50, speed: 42, colorHex: '#ff8a47', flavor: 'Reef stand-up comic wearing extra-bright stripes.', flavorVi: 'Danh hài rạn san hô diện áo sọc rực rỡ nhất vùng.' },
+  { id: 'regal_tang', name: 'Regal Blue Tang', nameVi: 'Cá Bảng Xanh', sheet: 'fish_sheet_3', frame: 1, rarity: 'common', spots: ['reef'], minWeight: 0.4, maxWeight: 1.3, sellValue: 28, xpValue: 28, pullStrength: 0.54, depthMin: 0.18, depthMax: 0.58, speed: 47, colorHex: '#3aa8ff', flavor: 'Swims in dazzling loops—pure turquoise energy.', flavorVi: 'Bơi vòng vèo siêu đẹp—tràn đầy năng lượng xanh ngọc.' },
+  { id: 'golden_seahorse', name: 'Sun Seahorse', nameVi: 'Cá Ngựa Nắng', sheet: 'fish_sheet_3', frame: 2, rarity: 'uncommon', spots: ['reef'], minWeight: 0.08, maxWeight: 0.35, sellValue: 52, xpValue: 48, pullStrength: 0.64, depthMin: 0.32, depthMax: 0.72, speed: 26, colorHex: '#ffd166', flavor: 'Curls its golden tail neatly around coral twigs.', flavorVi: 'Cuộn chiếc đuôi vàng gọn gàng quanh nhánh san hô.' },
+  { id: 'pearl_clam', name: 'Pearl Clam', nameVi: 'Sò Ngọc Trai', sheet: 'fish_sheet_3', frame: 3, rarity: 'uncommon', spots: ['reef'], minWeight: 0.6, maxWeight: 2.2, sellValue: 62, xpValue: 56, pullStrength: 0.66, depthMin: 0.68, depthMax: 0.94, speed: 18, colorHex: '#f5e6ff', flavor: 'Shy bivalve hiding a shiny moon-white pearl.', flavorVi: 'Bé sò hay ngại, ôm khư khư viên ngọc trắng lấp lánh.' },
+  { id: 'mantis_shrimp', name: 'Mantis Shrimp', nameVi: 'Tôm Tít Cầu Vồng', sheet: 'fish_sheet_3', frame: 4, rarity: 'rare', spots: ['reef'], minWeight: 0.4, maxWeight: 1.6, sellValue: 112, xpValue: 98, pullStrength: 0.94, depthMin: 0.50, depthMax: 0.88, speed: 54, colorHex: '#6df5c8', flavor: 'Punches like a tiny rainbow boxer. Respect!', flavorVi: 'Đấm cực mạnh như võ sĩ cầu vồng tí hon. Quá nể!' },
+  { id: 'crown_angelfish', name: 'Crown Angelfish', nameVi: 'Cá Thần Tiên Hoàng Kim', sheet: 'fish_sheet_3', frame: 5, rarity: 'legendary', spots: ['reef'], minWeight: 1.8, maxWeight: 4.9, sellValue: 265, xpValue: 225, pullStrength: 1.14, depthMin: 0.58, depthMax: 0.92, speed: 56, colorHex: '#ffe066', flavor: 'Glides through reefs like living stained glass!', flavorVi: 'Lướt qua rạn san hô hệt như bức tranh kính biết bơi!' },
+  { id: 'ice_minnow', name: 'Ice Minnow', nameVi: 'Cá Lòng Tong Băng', sheet: 'fish_sheet_3', frame: 6, rarity: 'common', spots: ['glacier'], minWeight: 0.1, maxWeight: 0.45, sellValue: 34, xpValue: 32, pullStrength: 0.56, depthMin: 0.14, depthMax: 0.48, speed: 44, colorHex: '#c4f2ff', flavor: 'Crunchy chilled snack straight out of the fjord.', flavorVi: 'Món ăn vặt mát lạnh ướp đá tự nhiên từ vịnh băng.' },
+  { id: 'arctic_char', name: 'Arctic Char', nameVi: 'Cá Hồi Bắc Cực', sheet: 'fish_sheet_3', frame: 7, rarity: 'uncommon', spots: ['glacier'], minWeight: 2.2, maxWeight: 6.8, sellValue: 68, xpValue: 62, pullStrength: 0.74, depthMin: 0.30, depthMax: 0.74, speed: 50, colorHex: '#ff9b85', flavor: 'Rosy belly glows warm beneath drifting ice floes.', flavorVi: 'Chiếc bụng hồng ửng sáng ấm áp dưới tảng băng trôi.' },
+  { id: 'snow_squid', name: 'Snow Squid', nameVi: 'Mực Tuyết', sheet: 'fish_sheet_3', frame: 8, rarity: 'uncommon', spots: ['glacier'], minWeight: 1.0, maxWeight: 3.6, sellValue: 76, xpValue: 68, pullStrength: 0.78, depthMin: 0.42, depthMax: 0.84, speed: 46, colorHex: '#e0f4ff', flavor: 'Squirts glittery frost puffs when startled!', flavorVi: 'Giật mình là phun ra đám khói tuyết lấp lánh!' },
+  { id: 'narwhal_pup', name: 'Narwhal Pup', nameVi: 'Kỳ Lân Biển Con', sheet: 'fish_sheet_3', frame: 9, rarity: 'rare', spots: ['glacier'], minWeight: 6.5, maxWeight: 18.0, sellValue: 138, xpValue: 118, pullStrength: 0.98, depthMin: 0.52, depthMax: 0.90, speed: 52, colorHex: '#a3d8ff', flavor: 'Uses its mini horn purely for booping bubbles.', flavorVi: 'Chiếc sừng bé xíu chỉ dùng để chọc bong bóng nước.' },
+  { id: 'aurora_ray', name: 'Aurora Ray', nameVi: 'Cá Đuối Cực Quang', sheet: 'fish_sheet_3', frame: 10, rarity: 'legendary', spots: ['glacier'], minWeight: 8.0, maxWeight: 24.0, sellValue: 320, xpValue: 270, pullStrength: 1.19, depthMin: 0.62, depthMax: 0.94, speed: 58, colorHex: '#7efad4', flavor: 'Its wings ripple with northern lights in the dark!', flavorVi: 'Đôi cánh dệt bằng ánh cực quang rực rỡ giữa đêm!' },
+  { id: 'ember_guppy', name: 'Ember Guppy', nameVi: 'Cá Bảy Màu Lửa', sheet: 'fish_sheet_3', frame: 11, rarity: 'common', spots: ['volcano'], minWeight: 0.1, maxWeight: 0.4, sellValue: 42, xpValue: 38, pullStrength: 0.62, depthMin: 0.14, depthMax: 0.50, speed: 48, colorHex: '#ff9248', flavor: 'Tiny spicy spark-tail that tastes faintly smoky.', flavorVi: 'Đuôi lửa bé xíu cay nhẹ, thoang thoảng mùi hun khói.' },
+  { id: 'cinder_eel', name: 'Cinder Eel', nameVi: 'Lươn Tro Nóng', sheet: 'fish_sheet_3', frame: 12, rarity: 'uncommon', spots: ['volcano'], minWeight: 1.8, maxWeight: 5.4, sellValue: 84, xpValue: 74, pullStrength: 0.82, depthMin: 0.44, depthMax: 0.86, speed: 54, colorHex: '#ff6b4a', flavor: 'Pre-grilled right out of the hot spring. Handy!', flavorVi: 'Câu lên là chín sẵn từ suối nóng. Quá tiện luôn!' },
+  { id: 'magma_puffer', name: 'Magma Puffer', nameVi: 'Cá Nóc Dung Nham', sheet: 'fish_sheet_3', frame: 13, rarity: 'uncommon', spots: ['volcano'], minWeight: 1.1, maxWeight: 3.4, sellValue: 92, xpValue: 82, pullStrength: 0.86, depthMin: 0.36, depthMax: 0.80, speed: 32, colorHex: '#ffae42', flavor: 'Puffs up like a grumpy glowing coal lantern.', flavorVi: 'Phồng lên tròn quay hệt cục than hồng đang dỗi.' },
+  { id: 'steam_crab', name: 'Steam Crab', nameVi: 'Cua Hấp Suối Nóng', sheet: 'fish_sheet_3', frame: 14, rarity: 'rare', spots: ['volcano'], minWeight: 2.0, maxWeight: 6.2, sellValue: 165, xpValue: 140, pullStrength: 1.02, depthMin: 0.66, depthMax: 0.94, speed: 34, colorHex: '#ff7066', flavor: 'Enjoys spa day so much it whistles like a kettle.', flavorVi: 'Mê tắm suối nóng tới mức kêu xì xì như ấm trà.' },
+  { id: 'phoenix_koi', name: 'Phoenix Koi', nameVi: 'Cá Koi Phượng Hoàng', sheet: 'fish_sheet_3', frame: 15, rarity: 'legendary', spots: ['volcano'], minWeight: 4.5, maxWeight: 12.5, sellValue: 390, xpValue: 320, pullStrength: 1.24, depthMin: 0.68, depthMax: 0.95, speed: 62, colorHex: '#ffcf4a', flavor: 'Mythic golden flame koi—blesses feasts forever!', flavorVi: 'Cá koi lửa vàng thần thoại—ban phước tiệc no mãi!' },
 ];
 
 export const FISH_MAP = Object.fromEntries(FISH_CATALOG.map((f) => [f.id, f])) as Record<string, FishDef>;

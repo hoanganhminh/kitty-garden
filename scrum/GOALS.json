@@ -2,8 +2,8 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.16.0",
-  "currentSprint": 17,
+  "version": "0.17.0",
+  "currentSprint": 18,
   "totalSprintsPlanned": 24,
   "autoEvolveThreshold": 25,
   "goals": [
@@ -223,7 +223,7 @@
       "id": "GOAL-17",
       "sprint": 17,
       "name": "Fishing & Wardrobe Mega-Pack (8 Fishing Maps, 48 Fish, 36+ Hats, 20 Weapons, 16+ Portraits & Seasonal Festivals)",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "8 playable cross-section fishing maps (+Volcanic Hot Spring, Glacier Ice Hole, Coral Reef Atoll) with unique Bayer skies & depth palettes",
         "48 total collectible fish species with golden shiny variants, size crowns, EN/VI flavor & 4-page Fishdex",

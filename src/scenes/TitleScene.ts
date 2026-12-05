@@ -144,7 +144,7 @@ export class TitleScene extends Phaser.Scene {
     });
 
     // Subtle version & hint footer bar
-    makePixelText(this, 8, 260, 'v0.16.0 • PIXEL COZY EDITION', {
+    makePixelText(this, 8, 260, 'v0.17.0 • PIXEL COZY EDITION', {
       font: 'pixel_sm_outline',
       size: 13,
       color: '#f5dec2',

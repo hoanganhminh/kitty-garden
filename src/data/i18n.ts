@@ -210,6 +210,13 @@ const EN = {
   deckPresetBal: 'BAL',
   deckPresetFast: 'FAST',
   deckFull: 'Deck full (6/6)!',
+  // Sanctuary seasons & Tết festival mode
+  seasonLabel: 'SEASON',
+  seasonSpring: 'SPRING',
+  seasonSummer: 'SUMMER',
+  seasonAutumn: 'AUTUMN',
+  seasonWinter: 'WINTER',
+  seasonTet: 'TET ★',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -424,6 +431,13 @@ const VI: Record<I18nKey, string> = {
   deckPresetBal: 'CÂN',
   deckPresetFast: 'NHANH',
   deckFull: 'Đủ 6 mèo rồi!',
+  // Sanctuary seasons & Tết festival mode
+  seasonLabel: 'MÙA',
+  seasonSpring: 'XUÂN',
+  seasonSummer: 'HẠ',
+  seasonAutumn: 'THU',
+  seasonWinter: 'ĐÔNG',
+  seasonTet: 'TẾT ★',
 };
 
 export function t(lang: Lang, key: I18nKey): string {
