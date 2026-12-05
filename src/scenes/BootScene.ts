@@ -24,11 +24,14 @@ export class BootScene extends Phaser.Scene {
     // Relative `./assets/...` paths for Web, itch.io, Discord Activity & Electron portability
     this.load.image('art_title_hero', './assets/art/title_hero.png');
     this.load.image('art_story_crow', './assets/art/story_crow_crown.png');
+    this.load.image('art_ending_feast', './assets/art/story_ending_feast.png');
 
     this.load.spritesheet('cats_sheet', './assets/sprites/cats_sheet.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('hats_sheet', './assets/sprites/hats_sheet.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('weapons_sheet', './assets/sprites/weapons_sheet.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('enemies_sheet', './assets/sprites/enemies_sheet.png', { frameWidth: 36, frameHeight: 36 });
+    this.load.spritesheet('bosses_sheet', './assets/sprites/bosses_sheet.png', { frameWidth: 36, frameHeight: 36 });
+    this.load.image('sardine_cannon', './assets/sprites/sardine_cannon.png');
     this.load.spritesheet('fish_sheet', './assets/sprites/fish_sheet.png', { frameWidth: 24, frameHeight: 16 });
     this.load.spritesheet('fish_sheet_2', './assets/sprites/fish_sheet_2.png', { frameWidth: 24, frameHeight: 16 });
     this.load.spritesheet('treasure_chest', './assets/sprites/treasure_chest.png', { frameWidth: 24, frameHeight: 24 });

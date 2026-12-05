@@ -208,14 +208,27 @@ class GameStore {
     this.emit();
   }
 
-  recordBattleVictory(stageId: string, coinsEarned: number, defeatedBoss: boolean): boolean {
+  recordBattleVictory(stageId: string, coinsEarned: number, defeatedBoss: boolean, bossId?: string): boolean {
     const isFirst = !this.state.clearedStages.includes(stageId);
     if (isFirst) this.state.clearedStages.push(stageId);
     this.state.coins += coinsEarned;
     this.state.stats.totalBattlesWon += 1;
-    if (defeatedBoss) this.state.stats.bossBaronDefeated = true;
+    if (defeatedBoss) {
+      if (!bossId || bossId === 'baron_crow') this.state.stats.bossBaronDefeated = true;
+      if (bossId && !this.state.stats.defeatedBosses.includes(bossId)) {
+        this.state.stats.defeatedBosses.push(bossId);
+      }
+    }
     this.emit(true);
     return isFirst;
+  }
+
+  recordEndlessResult(waveReached: number, coinsEarned: number): boolean {
+    this.state.coins += Math.max(0, Math.floor(coinsEarned));
+    const isBest = waveReached > this.state.stats.bestEndlessWave;
+    if (isBest) this.state.stats.bestEndlessWave = waveReached;
+    this.emit(true);
+    return isBest;
   }
 
   addCoins(amount: number): void {

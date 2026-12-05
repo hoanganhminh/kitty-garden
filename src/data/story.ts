@@ -7,7 +7,7 @@ export interface StoryBeat {
   speaker: string;
   speakerVi: string;
   color: string;
-  artKey: 'art_story_crow' | 'art_title_hero';
+  artKey: 'art_story_crow' | 'art_title_hero' | 'art_ending_feast';
   portraitFrame: number;
   text: string;
   textVi: string;
@@ -98,8 +98,8 @@ export const VICTORY_STORY_CH1: readonly StoryBeat[] = [
     color: '#b8a8d8',
     artKey: 'art_story_crow',
     portraitFrame: 3,
-    text: 'ACK—my dramatic cape! Fine, keep the spare glitter! The REAL crown headed past Sakura Causeway—CAW-tcha later!',
-    textVi: 'Á—áo choàng ngầu lòi của ta! Thôi trả lại đống kim tuyến này đấy! Vương miện THẬT qua Cầu Hoa Đào rồi—quạ-gặp lại sau!',
+    text: 'ACK—my dramatic cape! Fine, keep the spare glitter! Emperor Seagull flew the REAL crown past Mossy Aqueduct—CAW-tcha later!',
+    textVi: 'Á—áo choàng ngầu lòi của ta! Thôi trả lại đống kim tuyến này đấy! Hoàng Đế Hải Âu mang vương miện THẬT qua Cống Đá Rêu rồi—quạ-gặp lại sau!',
   },
   {
     speaker: 'Matcha',
@@ -116,7 +116,46 @@ export const VICTORY_STORY_CH1: readonly StoryBeat[] = [
     color: '#f8a64d',
     artKey: 'art_title_hero',
     portraitFrame: 0,
-    text: 'Purrrr... Sunset Feast is saved for tonight! After one tiny nap, we follow those petals to Sakura Causeway!',
-    textVi: 'Grừừừ... Tiệc Hoàng Hôn tối nay coi như ổn áp! Ngủ nướng một giấc xíu xiu rồi cả đội theo cánh hoa tới Cầu Hoa Đào nhé!',
+    text: 'Purrrr... Sunset Feast is saved for tonight! After one tiny nap, we march straight toward Mossy Aqueduct!',
+    textVi: 'Grừừừ... Tiệc Hoàng Hôn tối nay coi như ổn áp! Ngủ nướng một giấc xíu xiu rồi cả đội thẳng tiến Cống Đá Rêu nhé!',
+  },
+];
+
+export const ENDING_FEAST_BEATS: readonly StoryBeat[] = [
+  {
+    speaker: 'Narrator',
+    speakerVi: 'Người Kể Chuyện',
+    color: '#ffd57a',
+    artKey: 'art_ending_feast',
+    portraitFrame: 4,
+    text: 'With Emperor Seagull tumbling into a pile of feathers, the gleaming Golden Sardine Crown returned home to Willow Pond Garden!',
+    textVi: 'Hoàng Đế Hải Âu lăn lông lốc rút chạy, Vương Miện Cá Mòi Hoàng Kim cuối cùng đã trở về mái nhà Vườn Ao Liễu!',
+  },
+  {
+    speaker: 'Mochi',
+    speakerVi: 'Mochi',
+    color: '#f8a64d',
+    artKey: 'art_ending_feast',
+    portraitFrame: 0,
+    text: 'Hehe... this crown is SO much lighter than the iron helmet! Who wants extra-crispy sunset sardines?!',
+    textVi: 'Hihi... vương miện nhẹ hơn hẳn cái mũ sắt kia! Ai ăn thêm xiên cá mòi nướng giòn rụm hoàng hôn nào?!',
+  },
+  {
+    speaker: 'Cloud',
+    speakerVi: 'Mây Bông',
+    color: '#e6dccf',
+    artKey: 'art_ending_feast',
+    portraitFrame: 7,
+    text: 'Deliver three directly to my cardboard box, captain. And... invite the grumpy crow peeking behind that tree. He brought a napkin.',
+    textVi: 'Giao ba con thẳng vào thùng carton của mình nhé đội trưởng. À... mời luôn tên quạ quạu núp sau gốc cây kia đi. Hắn mang cả khăn ăn kìa.',
+  },
+  {
+    speaker: 'Baron Crow',
+    speakerVi: 'Nam Tước Quạ',
+    color: '#b8a8d8',
+    artKey: 'art_ending_feast',
+    portraitFrame: 3,
+    text: 'H-Hmph! *caw* ...Only one skewer. Purely for diplomatic quality inspection. (...okay, maybe two.)',
+    textVi: 'H-Hừm! *quạ* ...Một xiên thôi đấy. Thuần túy để kiểm định ngoại giao. (...thôi được, cho hai xiên.)',
   },
 ];

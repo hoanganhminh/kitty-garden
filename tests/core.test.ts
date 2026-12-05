@@ -3,10 +3,19 @@ import { HATS, TRAILS, WEAPONS } from '../src/data/cosmetics.ts';
 import { DECOR_CATALOG } from '../src/data/decor.ts';
 import { BAITS, FISH_CATALOG, FISH_MAP, FISHING_SPOTS, RODS } from '../src/data/fish.ts';
 import { t, type I18nKey } from '../src/data/i18n.ts';
-import { BOSS_BANTER_CH1, PROLOGUE_BEATS, VICTORY_STORY_CH1 } from '../src/data/story.ts';
+import { CHAPTERS, ENEMIES, STAGES } from '../src/data/stages.ts';
+import { BOSS_BANTER_CH1, ENDING_FEAST_BEATS, PROLOGUE_BEATS, VICTORY_STORY_CH1 } from '../src/data/story.ts';
 import { evaluateAchievements } from '../src/systems/achievements.ts';
 import { stepBoids, type Boid } from '../src/systems/boids.ts';
-import { calculateAttackDamage, calculateEnergyRate, calculateMaxEnergy, workerUpgradeCost } from '../src/systems/combatMath.ts';
+import {
+  buildEndlessWave,
+  calculateAttackDamage,
+  calculateCannonDamage,
+  calculateEnergyRate,
+  calculateMaxEnergy,
+  computeEndlessCoins,
+  workerUpgradeCost,
+} from '../src/systems/combatMath.ts';
 import {
   FIREFLY_BURR_PENALTY_SEC,
   catchFireflyAt,
@@ -756,5 +765,111 @@ describe('Fishing Expansion (Biomes, Gear, Variants, Treasure & Achievements)', 
     expect(unlocked).toContain('master_angler');
     expect(unlocked).toContain('shiny_hunter');
     expect(unlocked).toContain('treasure_diver');
+  });
+});
+
+describe('Campaign Expansion, Endless Mode, Cat Cannon & Ending Story', () => {
+  it('defines 5 chapters, 15 stages (3 per chapter), X-3 chapter bosses, and King Mudslime splitting', () => {
+    expect(CHAPTERS).toHaveLength(5);
+    expect(STAGES).toHaveLength(15);
+
+    const expectedBosses = [
+      'baron_crow',
+      'king_slime',
+      'admiral_crab',
+      'ronin_raccoon',
+      'emperor_seagull',
+    ] as const;
+
+    for (let ch = 1; ch <= 5; ch++) {
+      const chMeta = CHAPTERS[ch - 1];
+      expect(chMeta.id).toBe(ch);
+      expect(chMeta.name.trim().length).toBeGreaterThan(0);
+      expect(chMeta.nameVi.trim().length).toBeGreaterThan(0);
+
+      const chStages = STAGES.filter((s) => s.chapter === ch);
+      expect(chStages).toHaveLength(3);
+      expect(chStages.map((s) => s.number)).toEqual([1, 2, 3]);
+
+      const bossStage = chStages[2];
+      const expectedBoss = expectedBosses[ch - 1];
+      expect(bossStage.id).toBe(`ch${ch}_3`);
+      expect(bossStage.bossId).toBe(expectedBoss);
+      expect(bossStage.waves.some((w) => w.enemyId === expectedBoss)).toBe(true);
+      expect(ENEMIES[expectedBoss].isBoss).toBe(true);
+    }
+
+    expect(ENEMIES.king_slime.splitsInto).toBe('slime');
+    expect(ENEMIES.king_slime.splitCount).toBeGreaterThanOrEqual(2);
+  });
+
+  it('scales buildEndlessWave HP/ATK, rotates bosses every 3rd wave, and computes cannon & endless coins', () => {
+    const w1 = buildEndlessWave(1);
+    const w2 = buildEndlessWave(2);
+    const w5 = buildEndlessWave(5);
+    expect(w2[0].hpScale).toBeGreaterThan(w1[0].hpScale);
+    expect(w2[0].atkScale).toBeGreaterThan(w1[0].atkScale);
+    expect(w5[0].hpScale).toBeGreaterThan(w2[0].hpScale);
+    expect(w5[0].atkScale).toBeGreaterThan(w2[0].atkScale);
+
+    const bosses = ['baron_crow', 'king_slime', 'admiral_crab', 'ronin_raccoon', 'emperor_seagull'] as const;
+    for (const nonBossWave of [1, 2, 4, 5]) {
+      const entries = buildEndlessWave(nonBossWave);
+      expect(entries.some((e) => (bosses as readonly string[]).includes(e.enemyId))).toBe(false);
+    }
+
+    const rotationChecks: readonly [number, (typeof bosses)[number]][] = [
+      [3, 'baron_crow'],
+      [6, 'king_slime'],
+      [9, 'admiral_crab'],
+      [12, 'ronin_raccoon'],
+      [15, 'emperor_seagull'],
+      [18, 'baron_crow'],
+    ];
+    for (const [waveNum, bossId] of rotationChecks) {
+      const entries = buildEndlessWave(waveNum);
+      const last = entries[entries.length - 1];
+      expect(last.enemyId, `wave ${waveNum} boss`).toBe(bossId);
+      expect(last.count).toBe(1);
+    }
+
+    // Sardine Splash Cat Cannon damage scales with squad average level & worker level
+    const cBase = calculateCannonDamage(1, 1);
+    expect(cBase).toBe(82);
+    expect(calculateCannonDamage(5, 1)).toBeGreaterThan(cBase);
+    expect(calculateCannonDamage(1, 4)).toBeGreaterThan(cBase);
+
+    // Endless Mode coin rewards scale with wave + every-3rd-wave boss bonus
+    expect(computeEndlessCoins(0)).toBe(0);
+    expect(computeEndlessCoins(2)).toBe(56);
+    expect(computeEndlessCoins(3)).toBe(3 * 28 + 45);
+    expect(computeEndlessCoins(6)).toBe(6 * 28 + 90);
+  });
+
+  it('unlocks slime_buster, crown_reclaimed, and endless_survivor achievements', () => {
+    const s = createInitialGameState();
+    s.stats.bestEndlessWave = 5;
+    expect(evaluateAchievements(s).map((a) => a.id)).not.toContain('endless_survivor');
+
+    s.stats.defeatedBosses = ['king_slime', 'emperor_seagull'];
+    s.stats.bestEndlessWave = 6;
+    const unlocked = evaluateAchievements(s).map((a) => a.id);
+    expect(unlocked).toContain('slime_buster');
+    expect(unlocked).toContain('crown_reclaimed');
+    expect(unlocked).toContain('endless_survivor');
+  });
+
+  it('validates ENDING_FEAST_BEATS portrait frames (0..7), artKey, and EN/VI dialogue', () => {
+    expect(ENDING_FEAST_BEATS.length).toBeGreaterThanOrEqual(4);
+    for (const beat of ENDING_FEAST_BEATS) {
+      expect(beat.artKey).toBe('art_ending_feast');
+      expect(Number.isInteger(beat.portraitFrame)).toBe(true);
+      expect(beat.portraitFrame).toBeGreaterThanOrEqual(0);
+      expect(beat.portraitFrame).toBeLessThanOrEqual(7);
+      expect(beat.speaker.trim().length).toBeGreaterThan(0);
+      expect(beat.speakerVi.trim().length).toBeGreaterThan(0);
+      expect(beat.text.trim().length).toBeGreaterThan(0);
+      expect(beat.textVi.trim().length).toBeGreaterThan(0);
+    }
   });
 });

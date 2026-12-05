@@ -154,12 +154,33 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "06_battle.png"))
             print("Saved 06_battle.png")
 
+            # Switch to Finale Stage 5-3 Golden Belfry (Emperor Seagull + Giant Sardine Splash Cat Cannon!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('BattleScene', { stageIdx: 14 })")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.fireCannon)", timeout=10000)
+            page.wait_for_timeout(850)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.spawnBoss('emperor_seagull')")
+            page.wait_for_timeout(260)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.fireCannon()")
+            page.wait_for_timeout(220)
+            page.screenshot(path=str(OUT_DIR / "06b_battle_finale.png"))
+            print("Saved 06b_battle_finale.png")
+
             # Switch to FireflyScene (Dusk Firefly Catcher twilight clearing mini-game!)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.go('FireflyScene')")
             page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.finishDemo)", timeout=10000)
             page.wait_for_timeout(750)
             page.screenshot(path=str(OUT_DIR / "07_firefly.png"))
             print("Saved 07_firefly.png")
+
+            # Switch to Sunset Sardine Feast Ending StoryScene (advance to beat 2 Mochi & reveal full text!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('StoryScene', { mode: 'ending', nextScene: 'GardenScene' })")
+            page.wait_for_timeout(1600)
+            page.keyboard.press("Space")
+            page.wait_for_timeout(140)
+            page.keyboard.press("Space")
+            page.wait_for_timeout(260)
+            page.screenshot(path=str(OUT_DIR / "08_ending.png"))
+            print("Saved 08_ending.png")
 
             browser.close()
     finally:
@@ -175,7 +196,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 11 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 13 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

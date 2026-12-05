@@ -47,6 +47,12 @@ function isConditionMet(state: GameStateData, id: string): boolean {
       return state.stats.totalShinyCaught >= 1;
     case 'treasure_diver':
       return state.stats.totalTreasuresOpened >= 1;
+    case 'slime_buster':
+      return (state.stats.defeatedBosses ?? []).includes('king_slime') || state.clearedStages.includes('ch2_3');
+    case 'crown_reclaimed':
+      return (state.stats.defeatedBosses ?? []).includes('emperor_seagull') || state.clearedStages.includes('ch5_3');
+    case 'endless_survivor':
+      return (state.stats.bestEndlessWave ?? 0) >= 6;
     default:
       return false;
   }

@@ -55,7 +55,9 @@ export interface StatsState {
   bestFireflyScore: number;
   totalShinyCaught: number;
   totalTreasuresOpened: number;
+  bestEndlessWave: number;
   bossBaronDefeated: boolean;
+  defeatedBosses: string[];
 }
 
 export interface GameStateData {
@@ -146,7 +148,9 @@ export function createInitialGameState(): GameStateData {
       bestFireflyScore: 0,
       totalShinyCaught: 0,
       totalTreasuresOpened: 0,
+      bestEndlessWave: 0,
       bossBaronDefeated: false,
+      defeatedBosses: [],
     },
   };
 }

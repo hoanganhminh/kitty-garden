@@ -56,6 +56,7 @@ export class SoundEngine {
   private rainNode: AudioBufferSourceNode | null = null;
   private rainGain: GainNode | null = null;
   private rainActive = false;
+  private bossPhase = false;
   private settings: SettingsState = {
     masterVolume: 0.75,
     bgmVolume: 0.45,
@@ -156,7 +157,12 @@ export class SoundEngine {
     }
   }
 
+  setBossPhase(active: boolean): void {
+    this.bossPhase = active;
+  }
+
   playBgm(track: BgmTrack): void {
+    if (track !== 'battle') this.bossPhase = false;
     if (this.currentTrack === track) return;
     this.currentTrack = track;
     this.stepIdx = 0;
@@ -188,6 +194,16 @@ export class SoundEngine {
     const bassNote = pat.bass[i];
     if (bassNote && NOTE_HZ[bassNote]) {
       this.tone(NOTE_HZ[bassNote], 0.36, 'triangle', vol * 0.14, 0.015);
+    }
+    // Layered dynamic percussion during Boss phase in Battle BGM!
+    if (this.currentTrack === 'battle' && this.bossPhase) {
+      if (i % 4 === 0) {
+        this.tone(110, 0.09, 'sine', vol * 0.22, 0.002, 42);
+      } else if (i % 4 === 2) {
+        this.noise(0.055, 2400, vol * 0.11, 1.2);
+      } else if (i % 2 === 1) {
+        this.noise(0.025, 6200, vol * 0.04, 2.0);
+      }
     }
   }
 
@@ -266,6 +282,13 @@ export class SoundEngine {
     const g = this.sfxGain();
     this.tone(310, 0.08, 'sine', g * 0.11, 0.004, 520);
     this.noise(0.08, 1500, g * 0.06, 1.1);
+  }
+
+  cannonSplash(): void {
+    const g = this.sfxGain();
+    this.tone(180, 0.28, 'sawtooth', g * 0.14, 0.005, 58);
+    this.noise(0.32, 950, g * 0.22, 0.7);
+    this.tone(523, 0.16, 'triangle', g * 0.15, 0.01, 784, 0.06);
   }
 
   coin(): void {

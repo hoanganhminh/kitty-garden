@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { t } from '../data/i18n.ts';
-import { PROLOGUE_BEATS, VICTORY_STORY_CH1, type StoryBeat } from '../data/story.ts';
+import { ENDING_FEAST_BEATS, PROLOGUE_BEATS, VICTORY_STORY_CH1, type StoryBeat } from '../data/story.ts';
 import { sound } from '../audio/SoundEngine.ts';
 import { playSceneEnterTransition, transitionToScene } from '../fx/PixelTransition.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
@@ -11,7 +11,7 @@ export class StoryScene extends Phaser.Scene {
   private beatIdx = 0;
   private nextScene = 'GardenScene';
   private beats: readonly StoryBeat[] = PROLOGUE_BEATS;
-  private mode: 'prologue' | 'ch1_win' = 'prologue';
+  private mode: 'prologue' | 'ch1_win' | 'ending' = 'prologue';
   private artImg!: Phaser.GameObjects.Image;
   private portraitImg!: Phaser.GameObjects.Image;
   private speakerTxt!: Phaser.GameObjects.Text;
@@ -25,15 +25,22 @@ export class StoryScene extends Phaser.Scene {
     super('StoryScene');
   }
 
-  init(data?: { nextScene?: string; mode?: 'prologue' | 'ch1_win' }): void {
+  init(data?: { nextScene?: string; mode?: 'prologue' | 'ch1_win' | 'ending' }): void {
     this.beatIdx = 0;
     this.nextScene = data?.nextScene ?? 'GardenScene';
     this.mode = data?.mode ?? 'prologue';
-    this.beats = this.mode === 'ch1_win' ? VICTORY_STORY_CH1 : PROLOGUE_BEATS;
+    this.beats =
+      this.mode === 'ending'
+        ? ENDING_FEAST_BEATS
+        : this.mode === 'ch1_win'
+          ? VICTORY_STORY_CH1
+          : PROLOGUE_BEATS;
   }
 
   create(): void {
-    platform.setPresence(this.mode === 'ch1_win' ? 'Chapter 1 Epilogue' : 'Prologue Story');
+    platform.setPresence(
+      this.mode === 'ending' ? 'The Grand Sardine Feast' : this.mode === 'ch1_win' ? 'Chapter 1 Epilogue' : 'Prologue Story',
+    );
     playSceneEnterTransition(this, 'bayer', 240);
     sound.playBgm('title');
 
@@ -47,11 +54,15 @@ export class StoryScene extends Phaser.Scene {
 
     const lang = store.state.settings.lang;
     const header =
-      this.mode === 'ch1_win'
+      this.mode === 'ending'
         ? lang === 'vi'
-          ? 'CHƯƠNG 1 HOÀN THÀNH: ĐUỔI ĐƯỢC NAM TƯỚC QUẠ!'
-          : 'CHAPTER 1 CLEAR: FEATHERS SCATTERED!'
-        : t(lang, 'prologueHeader');
+          ? 'ĐẠI TIỆC CÁ MÒI HOÀNG HÔN — KẾT THÚC CHIẾN DỊCH!'
+          : 'THE GRAND SARDINE FEAST — CAMPAIGN FINALE!'
+        : this.mode === 'ch1_win'
+          ? lang === 'vi'
+            ? 'CHƯƠNG 1 HOÀN THÀNH: ĐUỔI ĐƯỢC NAM TƯỚC QUẠ!'
+            : 'CHAPTER 1 CLEAR: FEATHERS SCATTERED!'
+          : t(lang, 'prologueHeader');
     this.add
       .text(12, 8, header, pixelTextStyle(7, '#ffd57a', 2))
       .setOrigin(0, 0.5)

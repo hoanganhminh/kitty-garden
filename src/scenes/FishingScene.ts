@@ -122,9 +122,13 @@ export class FishingScene extends Phaser.Scene {
       // Distant Gothic castle ramparts across the moat!
       this.add.image(280, WATER_Y - 48, 'bg_castle_far').setScale(0.75).setAlpha(0.78).setDepth(3);
     } else if (this.spot.id === 'lagoon') {
-      // Shimmering moonlit pillar reflection near horizon
-      hills.fillStyle(0xbdefff, 0.25);
-      hills.fillRect(284, WATER_Y - 10, 28, 10);
+      // Delicate tapered horizontal moon-shimmer pixels hugging the waterline (centered under x=298 moon)
+      hills.fillStyle(0xdaf6ff, 0.2);
+      hills.fillRect(291, WATER_Y - 6, 14, 1);
+      hills.fillStyle(0xc8f2ff, 0.3);
+      hills.fillRect(286, WATER_Y - 4, 24, 1);
+      hills.fillStyle(0xeafcff, 0.42);
+      hills.fillRect(282, WATER_Y - 2, 32, 2);
     }
 
     // Dithered cross-section ocean/pond backdrop texture
@@ -450,9 +454,9 @@ export class FishingScene extends Phaser.Scene {
     makeWoodButton(this, {
       x: 336,
       y: 15,
-      w: 50,
+      w: 56,
       h: 16,
-      label: t(lang, 'tackleShop'),
+      label: lang === 'vi' ? 'ĐỒ CÂU' : 'TACKLE',
       fontSize: 5,
       fillHex: 0x7c5729,
       borderHex: 0xf5c242,
@@ -578,10 +582,11 @@ export class FishingScene extends Phaser.Scene {
 
       const qLabel = b.id === 'none' ? '' : ` (x${qty})`;
       root.add(this.add.text(264, by + 4, `${lang === 'vi' ? b.nameVi : b.name}${qLabel}`, pixelTextStyle(6, act ? '#ffe794' : '#eef7fa', 1.5)));
+      const chestLbl = lang === 'vi' ? 'rương' : 'chest';
       const sub =
         b.id === 'none'
           ? lang === 'vi' ? 'Câu tự nhiên' : 'No bonus'
-          : `+${Math.round(b.shinyBonus * 100)}%★ +${Math.round(b.chestBonus * 100)}%📦`;
+          : `+${Math.round(b.shinyBonus * 100)}%★ +${Math.round(b.chestBonus * 100)}% ${chestLbl}`;
       root.add(this.add.text(264, by + 16, sub, pixelTextStyle(5, '#c8e0b8', 1.5)));
 
       if (b.id !== 'none') {

@@ -29,6 +29,9 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'master_angler', title: 'Master Angler', titleVi: 'Bậc Thầy Câu Cá', desc: 'Discover 14 unique fish species.', descVi: 'Khám phá 14 loài cá khác nhau.', rewardCoins: 160, iconFrame: 7 },
   { id: 'shiny_hunter', title: 'Glitter Catch', titleVi: 'Thợ Săn Ánh Kim', desc: 'Catch a sparkling Golden Shiny fish.', descVi: 'Câu được một bé cá Ánh Kim lấp lánh.', rewardCoins: 140, iconFrame: 6 },
   { id: 'treasure_diver', title: 'Treasure Diver', titleVi: 'Thợ Vớt Kho Báu', desc: 'Reel up a sunken treasure chest.', descVi: 'Kéo lên một chiếc rương kho báu chìm.', rewardCoins: 110, iconFrame: 0 },
+  { id: 'slime_buster', title: 'Slime Buster', titleVi: 'Diệt Vua Slime', desc: 'Defeat King Mudslime in Ch.2-3.', descVi: 'Đánh bại Vua Slime Bùn ở màn 2-3.', rewardCoins: 190, iconFrame: 3 },
+  { id: 'crown_reclaimed', title: 'Crown Reclaimed!', titleVi: 'Chủ Nhân Vương Miện!', desc: 'Defeat Emperor Seagull & reclaim the Sardine Crown!', descVi: 'Hạ Hoàng Đế Hải Âu, đoạt lại Vương Miện Cá Mòi!', rewardCoins: 500, iconFrame: 6 },
+  { id: 'endless_survivor', title: 'Endless Whiskers', titleVi: 'Chiến Binh Bền Bỉ', desc: 'Reach Wave 6 in Endless Survival.', descVi: 'Đạt Đợt 6 trong chế độ Sinh Tồn Vô Tận.', rewardCoins: 180, iconFrame: 6 },
 ];
 
 export const ACHIEVEMENT_MAP = Object.fromEntries(

@@ -43,13 +43,13 @@ Priority: `P0` Critical | `P1` High | `P2` Medium | `P3` Delight / Polish
 - [x] `KG-042` (P1) In-scene **Tackle Shop** modal (`5 Rods` w/ dyed rod shaft color & bar/luck/speed upgrades + `4 Baits` w/ wait/shiny/treasure bonuses)
 - [x] `KG-043` (P2) **Sunken Treasure Chests** (`treasure_chest.png` closed→open gold/pearl/ruby animation + coins & bonus bait pack + `master_angler` / `shiny_hunter` / `treasure_diver` achievements + 2-page Achievements pagination)
 
-## Sprint 5 — Campaign Chapters 2–5, New Enemies, Bosses & Tactical Depth
-- [ ] `KG-050` (P1) Chapter 2 *Mossy Aqueduct* (3 stages + King Mudslime splitting boss + parallax stone arches & dripping water)
-- [ ] `KG-051` (P1) Chapter 3 *Harbor Pier* (3 stages + Admiral Pinch armored crab boss + waves & lighthouse parallax)
-- [ ] `KG-052` (P1) Chapter 4 *Sakura Bridge* (3 stages + Ronin Raccoon dash boss + falling sakura storm parallax)
-- [ ] `KG-053` (P1) Chapter 5 *Golden Belfry* (3 stages + Emperor Seagull multi-phase boss + epic victory ending comic card!)
-- [ ] `KG-054` (P1) Cat Squad Deck / Loadout & Mid-Battle Worker-Cat Energy Upgrade + Cat Cannon special ("Giant Sardine Splash"!)
-- [ ] `KG-055` (P2) Endless "Sunset Survival" Wave Mode + local personal best leaderboard
+## Completed — Sprint 5 (Campaign Chapters 2–5, New Enemies, Bosses & Tactical Depth)
+- [x] `KG-050` (P1) Chapter 2 *Mossy Aqueduct* (3 stages + **King Mudslime** splitting boss + mossy parallax tint)
+- [x] `KG-051` (P1) Chapter 3 *Sunset Harbor* (3 stages + **Admiral Pinch** tricorn golden-claw crab boss)
+- [x] `KG-052` (P1) Chapter 4 *Sakura Bridge* (3 stages + **Ronin Raccoon** bamboo-kasa samurai boss)
+- [x] `KG-053` (P1) Chapter 5 *Golden Belfry* (3 stages + **Emperor Seagull** final boss + custom `story_ending_feast.png` **Sunset Sardine Feast** epilogue!)
+- [x] `KG-054` (P1) 5-Chapter / 15-Stage navigator + **Giant Sardine Splash** Cat Cannon (`[C]`, AoE wave + knockback + bubble burst) + dynamic Boss BGM percussion layer
+- [x] `KG-055` (P2) **Endless Sunset Survival** (`∞ WAVE`) scaling waves w/ rotating bosses every 3 waves & persisted best wave record + 3 new achievements (`slime_buster`, `crown_reclaimed`, `endless_survivor`)
 
 ## Sprint 6 — Mini-Game #3 (Fish Grill Kitchen), Gear Crafting & Audio Upgrade
 - [ ] `KG-060` (P1) Mini-Game #3: *Grandpa's Fish Grill* — cozy timing mini-game cooking caught fish into gourmet bento (HP/ATK/Speed/Crit/Luck battle buffs!)

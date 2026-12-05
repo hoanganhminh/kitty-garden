@@ -121,6 +121,15 @@ const EN = {
   treasureOpen: 'OPEN CHEST',
   usesLeft: 'left',
   page: 'PAGE',
+  // Campaign chapters, Endless survival & Sardine Cannon
+  endlessMode: 'ENDLESS',
+  wave: 'WAVE',
+  bestWave: 'BEST WAVE',
+  cannonReady: 'CANNON READY!',
+  cannonBtn: 'CANNON',
+  cannonFire: 'SARDINE BLAST!!',
+  campaignCleared: 'CROWN RECLAIMED!',
+  chapterLabel: 'CHAPTER',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -246,6 +255,15 @@ const VI: Record<I18nKey, string> = {
   treasureOpen: 'MỞ RƯƠNG',
   usesLeft: 'lần',
   page: 'TRANG',
+  // Campaign chapters, Endless survival & Sardine Cannon
+  endlessMode: 'VÔ TẬN',
+  wave: 'ĐỢT',
+  bestWave: 'ĐỢT CAO NHẤT',
+  cannonReady: 'PHÁO SẴN SÀNG!',
+  cannonBtn: 'ĐẠI BÁC',
+  cannonFire: 'PHÁO CÁ MÒI!!',
+  campaignCleared: 'ĐÒI LẠI VƯƠNG MIỆN!',
+  chapterLabel: 'CHƯƠNG',
 };
 
 export function t(lang: Lang, key: I18nKey): string {

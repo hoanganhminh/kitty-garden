@@ -68,3 +68,14 @@
   - Un-warped in-scene **Tackle Shop** (5 Rods w/ colored rod shafts + 4 Baits w/ live counts), 2-page **Fishdex (`1/2`, `2/2`)** & 2-page **Achievements** (`20` total badges).
 - **Quality Gate**: `typecheck` PASS | `vitest` 27/27 PASS | `build` PASS | `verify:visual` PASS (11/11 scenes, 0 errors, **0 P0/P1 defects**).
 - **Visual Score**: **9.2 / 10** (`05b_fishing_lagoon.png`: **9.4 / 10**!).
+
+## Sprint 5 — 5-Chapter Campaign (15 Stages), 5 Bosses, Cat Cannon & Endless Mode (2026-12-05)
+- **Shipped**:
+  - `bosses_sheet.png` (4 new binary-alpha animated Chapter Bosses: *King Mudslime*, *Admiral Pinch*, *Ronin Raccoon*, *Emperor Seagull*) & `sardine_cannon.png` (**Giant Sardine Splash** flying wave missile).
+  - Custom 16-bit key art `story_ending_feast.png` & `_hd.png` (*The Grand Sardine Feast* ending epilogue with Baron Crow holding a napkin!).
+  - Complete **5 Chapters / 15 Campaign Stages** (`ch1_1`..`ch5_3`) with biome-tinted parallax skies/layers, King Mudslime split-on-death mechanic, dynamic Boss HP bar naming, and layered Boss BGM percussion in `SoundEngine.ts`.
+  - **Giant Sardine Splash Cat Cannon (`[C]`)** sweeping full-lane AoE splash wave + massive knockback + `cannonSplash()` SFX.
+  - **Endless Sunset Survival (`∞ WAVE`)** continuous scaling waves (`buildEndlessWave`) rotating all 5 bosses every 3 waves + saved `bestEndlessWave` record.
+  - Fixed Sprint 4 `Moonlit Lagoon` horizon reflection & `TACKLE` button breathing room (`05b_fishing_lagoon.png`: **9.6/10**!).
+- **Quality Gate**: `typecheck` PASS | `vitest` 31/31 PASS | `build` PASS | `verify:visual` PASS (13/13 scenes, 0 errors, **0 P0/P1 defects**).
+- **Visual Score**: **9.5 / 10** (`08_ending.png`: **9.6/10**, `06b_battle_finale.png`: **9.5/10**!).

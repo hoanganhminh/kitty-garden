@@ -5995,6 +5995,696 @@ def build_treasure_chest() -> Image.Image:
 
 
 # =============================================================================
+# 29. BOSSES SHEET — 144 x 144 (36x36, 4 cols x 4 rows, facing LEFT, y=33)
+# Cols: 0=idle/walk0, 1=walk1, 2=attack, 3=hurt (matches enemies_sheet.png!)
+# Rows: 0=king_slime, 1=admiral_crab, 2=ronin_raccoon, 3=emperor_seagull
+# =============================================================================
+def draw_boss_king_slime(anim: int) -> Image.Image:
+    """Ch.2 Boss: huge mossy emerald mudslime w/ golden lotus-crown, bubbles & lily leaf crest."""
+    c = PixelCanvas(36, 36)
+    g_sp = hx("#ebffde")
+    g_hi = hx("#96f07a")
+    g_lt = hx("#56c45e")
+    g_md = hx("#2d8a56")
+    g_dk = hx("#195443")
+    g_dp = hx("#103830")
+    bub_h = hx("#f0ffff")
+    bub_m = hx("#7cebe0")
+    lf_hi = hx("#95b254")
+    lf_md = hx("#69873d")
+    lf_dk = hx("#385426")
+    gd_sp = hx("#fffde0")
+    gd_hi = hx("#ffe566")
+    gd_md = hx("#e09619")
+    gd_dk = hx("#9c5d0c")
+    pk_hi = hx("#ffe0ec")
+    pk_md = hx("#ff6e9c")
+    pk_dk = hx("#b82e5c")
+
+    dx = -2 if anim == 2 else (2 if anim == 3 else 0)
+    bot_y = 31 if anim == 1 else 32
+    if anim == 1:    # tall bouncy upward stretch!
+        cx, top_y, rx = 18 + dx, 11, 11.4
+    elif anim == 2:  # huge dramatic slime-slam lunge left!
+        cx, top_y, rx = 17 + dx, 15, 14.2
+    elif anim == 3:  # flattened comic wobble recoil!
+        cx, top_y, rx = 19 + dx, 16, 13.8
+    else:
+        cx, top_y, rx = 18 + dx, 13, 12.6
+
+    # Huge organic translucent-feel emerald jelly dome!
+    for y in range(top_y, bot_y + 1):
+        t = (y - top_y) / max(1.0, bot_y - top_y)
+        half_w = rx * math.sin(min(1.0, t ** 0.70) * math.pi * 0.64)
+        if y == bot_y:
+            half_w *= 0.93
+        x0 = max(1, int(math.floor(cx - half_w)))
+        x1 = min(34, int(math.ceil(cx + half_w)))
+        for x in range(x0, x1 + 1):
+            nx = (x - cx) / max(1.0, rx)
+            ny = (t - 0.42) * 2.0
+            dot = -nx * 0.35 - ny * 0.65
+            dith = (BAYER_4X4[y & 3, x & 3] - 0.5) * 0.14
+            if y >= bot_y - 1:
+                col = g_dp
+            elif dot + dith > 0.50:
+                col = g_hi
+            elif dot + dith > 0.14:
+                col = g_lt
+            elif dot + dith > -0.26:
+                col = g_md
+            else:
+                col = g_dk
+            c.px(x, y, col)
+
+    # Splashy dramatic forward-left jelly wave crest on attack lunge!
+    if anim == 2:
+        c.poly([(6, 23), (2, 20), (4, 27), (6, 30)], g_lt)
+        c.line(2, 20, 5, 24, g_hi)
+        c.px(2, 20, g_sp)
+        c.px(4, 29, g_md)
+
+    # Glossy glass-like curved specular jelly reflection arcs!
+    c.line(int(cx - rx * 0.56), top_y + 5, int(cx - rx * 0.22), top_y + 2, g_sp)
+    c.line(int(cx - rx * 0.60), top_y + 7, int(cx - rx * 0.48), top_y + 5, g_sp)
+    c.px(int(cx - rx * 0.64), top_y + 9, hx("#ffffff"))
+    c.px(int(cx + rx * 0.48), top_y + 6, g_hi)
+
+    # Tiny suspended aqua-mint bubbles & mossy pebbles floating INSIDE the slime!
+    b_shift = -1 if anim == 1 else (1 if anim == 3 else 0)
+    for bx, by, big in [(cx + 6, bot_y - 7 + b_shift, True), (cx - 7, bot_y - 5, False), (cx + 3, bot_y - 11 + b_shift, False)]:
+        if c.is_solid(bx, by):
+            c.px(bx, by, bub_h)
+            if big and c.is_solid(bx + 1, by + 1):
+                c.px(bx + 1, by, bub_m)
+                c.px(bx, by + 1, bub_m)
+                c.px(bx + 1, by + 1, g_dk)
+    # Muddy sunken leaf/pebble flecks near bottom
+    for mx, my in [(cx - 6, bot_y - 2), (cx + 1, bot_y - 2), (cx + 6, bot_y - 3), (cx - 2, bot_y - 3)]:
+        if c.is_solid(mx, my):
+            c.px(mx, my, hx("#362b24"))
+
+    # Notched pond lily-pad leaf crest sitting jauntily atop dome!
+    ly = top_y
+    c.ellipse(cx + 1, ly + 1, 7.6, 2.2, lf_md)
+    c.hline(cx - 5, cx + 6, ly, lf_hi)
+    c.hline(cx - 4, cx + 7, ly + 2, lf_dk)
+    # Cute notched leaf V on right
+    c.px(cx + 7, ly + 1, g_lt)
+
+    # GLEAMING TILTED GOLDEN LOTUS-CROWN perched proudly atop lily pad!
+    cr_x = cx + (2 if anim == 3 else 0)
+    cr_y = ly - 1 - (1 if anim == 3 else 0)
+    tilt = 1 if anim == 3 else 0
+    c.poly([(cr_x - 6, cr_y - 1), (cr_x + 5, cr_y - 2 + tilt), (cr_x + 5, cr_y + 1 + tilt), (cr_x - 5, cr_y + 1)], gd_hi)
+    c.hline(cr_x - 5, cr_x + 5, cr_y + 1, gd_dk)
+    c.hline(cr_x - 5, cr_x + 4, cr_y, gd_md)
+    # Ornate pointed gold lotus-crown spires!
+    for ox, h_s in [(-5, 4), (-2, 5), (2, 5), (5, 4)]:
+        c.vline(cr_x + ox, max(2, cr_y - h_s), cr_y, gd_hi)
+        c.px(cr_x + ox, max(2, cr_y - h_s), gd_sp)
+        c.px(cr_x + ox + 1, max(2, cr_y - h_s + 2), gd_md)
+    # Blooming PINK ROYAL LOTUS blossom nestled right in center of crown!
+    c.poly([(cr_x - 2, cr_y), (cr_x, max(2, cr_y - 6)), (cr_x + 2, cr_y)], pk_md)
+    c.vline(cr_x, max(2, cr_y - 6), cr_y - 1, pk_hi)
+    c.px(cr_x - 2, cr_y - 1, pk_dk); c.px(cr_x + 2, cr_y - 1, pk_dk)
+    c.px(cr_x, cr_y - 1, gd_sp)
+
+    # Cute GRUMPY FURROWED KING EYES facing LEFT!
+    ey = top_y + int((bot_y - top_y) * 0.56)
+    ex_l, ex_r = cx - 6, cx + 1
+    if anim == 3:
+        # Comic X_X hurt eyes!
+        for ex in (ex_l, ex_r):
+            c.px(ex - 1, ey - 1, INK); c.px(ex + 1, ey + 1, INK)
+            c.px(ex + 1, ey - 1, INK); c.px(ex - 1, ey + 1, INK)
+            c.px(ex, ey, INK)
+        c.ellipse(cx - 3, ey + 3, 2.0, 1.1, g_dp)
+    else:
+        for ex in (ex_l, ex_r):
+            c.rect(ex - 1, ey - 1, ex + 1, ey + 1, hx("#fffdf2"))
+            c.rect(ex - 1, ey, ex, ey + 1, INK)
+            c.px(ex + 1, ey - 1, hx("#ffffff"))
+        # Grumpy diagonal king brows!
+        c.line(ex_l - 2, ey - 2, ex_l + 1, ey - 1, INK)
+        c.line(ex_r + 2, ey - 2, ex_r - 1, ey - 1, INK)
+        # Cute glossy cheeks
+        c.px(ex_l - 2, ey + 2, g_hi)
+        c.px(ex_r + 2, ey + 2, g_hi)
+        if anim == 2:
+            # Big royal slime roar mouth!
+            c.rect(cx - 5, ey + 2, cx, ey + 4, g_dp)
+            c.hline(cx - 4, cx - 1, ey + 2, hx("#ebffd9"))
+        else:
+            # Pompous wobbly king frown
+            c.hline(cx - 4, cx - 1, ey + 3, INK)
+            c.px(cx - 5, ey + 4, INK); c.px(cx, ey + 4, INK)
+
+    c.arr[33:, :] = 0
+    return c.outlined(INK)
+
+
+def draw_boss_admiral_crab(anim: int) -> Image.Image:
+    """Ch.3 Boss: crimson-and-brass naval crab w/ indigo-gold tricorn hat & HUGE golden snapping claw!"""
+    c = PixelCanvas(36, 36)
+    r_sp = hx("#ff998a")
+    r_hi = hx("#f26157")
+    r_md = hx("#c73238")
+    r_dk = hx("#821b27")
+    r_dp = hx("#4d0e1a")
+    gd_sp = hx("#fffde0")
+    gd_hi = hx("#ffe566")
+    gd_md = hx("#d99219")
+    gd_dk = hx("#8c520b")
+    nv_hi = hx("#4f5f9e")
+    nv_md = hx("#2a3363")
+    nv_dk = hx("#181d3d")
+    wh = hx("#ffffff")
+
+    dx = -1 if anim == 2 else (1 if anim == 3 else 0)
+    dy = -1 if anim == 1 else 0
+
+    # 6 sturdy jointed armored scuttling legs touching y=32 (outline y=33)!
+    lift_a = 1 if anim == 1 else 0
+    for i, (lx, dir_x) in enumerate([(13, -3), (17, -2), (21, 1), (25, 2), (28, 3)]):
+        lf = lift_a if (i % 2 == 0) else (0 if anim != 1 else 0)
+        foot_y = 32 - (1 if (anim == 1 and i % 2 == 1) else 0)
+        c.line(lx + dx, 26 + dy, lx + dir_x + dx, foot_y, r_dk, thick=2)
+        c.px(lx + dir_x + dx, 29 + dy, gd_md)  # Brass leg joint ring!
+        c.px(lx + dir_x + dx, foot_y, r_dp)
+
+    # Compact armored crimson-brass secondary back claw (right side)
+    c.line(28 + dx, 23 + dy, 31 + dx, 20 + dy, r_dk, thick=2)
+    c.ellipse_shaded(31 + dx, 19 + dy, 3.0, 2.5, r_hi, r_md, r_dk)
+    c.px(29 + dx, 19 + dy, INK)
+    c.px(32 + dx, 17 + dy, gd_hi)
+
+    # Wide imposing chunky crimson naval-armored carapace shell (tall dome anchoring hat solidly!)
+    c.ellipse_shaded(20 + dx, 21.5 + dy, 10.6, 7.6, r_hi, r_md, r_dk, spec=r_sp, lx=-0.25, ly=-0.65)
+    c.hline(12 + dx, 28 + dx, 28 + dy, r_dp)
+    # Chunky upper crimson brow dome supporting tricorn hat (zero floating gap!)
+    c.ellipse_shaded(19.5 + dx, 15.5 + dy, 7.2, 4.2, r_hi, r_md, r_dk, lx=-0.3, ly=-0.7)
+    # Compact navy-and-brass Admiral Naval Sash tucked across mid-shell (leaving rich crimson flanks visible!)
+    c.rect(15 + dx, 23 + dy, 26 + dx, 26 + dy, nv_md)
+    c.hline(15 + dx, 26 + dx, 23 + dy, gd_hi)
+    c.hline(15 + dx, 26 + dx, 26 + dy, gd_md)
+    for bx in (17, 20, 24):
+        c.px(bx + dx, 24 + dy, gd_sp)  # Shiny brass admiral coat buttons!
+    # Gleaming riveted brass carapace shoulder trim & golden fringe epaulette!
+    c.hline(13 + dx, 27 + dx, 20 + dy, gd_hi)
+    c.hline(13 + dx, 27 + dx, 21 + dy, gd_dk)
+    for rx in (15, 20, 25):
+        c.px(rx + dx, 20 + dy, gd_sp)
+    c.rect(26 + dx, 20 + dy, 30 + dx, 22 + dy, gd_hi)
+    c.px(27 + dx, 22 + dy, gd_dk); c.px(29 + dx, 22 + dy, gd_dk)  # Tassel fringe
+
+    # Grumpy protruding admiral crab eyes nestled right beneath tricorn brim + eyepatch & white mustache!
+    for ex, patch in [(15, False), (22, True)]:
+        c.rect(ex - 2 + dx, 14 + dy, ex + 1 + dx, 17 + dy, hx("#fffbe8"))
+        if anim == 3:
+            c.px(ex - 1 + dx, 15 + dy, INK)
+            c.px(ex + dx, 16 + dy, INK)
+        elif patch:
+            # Badass tiny admiral eyepatch on back eye + diagonal strap!
+            c.rect(ex - 2 + dx, 14 + dy, ex + 1 + dx, 17 + dy, INK)
+            c.px(ex + dx, 15 + dy, hx("#4e5669"))
+            c.line(ex - 2 + dx, 14 + dy, ex + 3 + dx, 13 + dy, INK)
+        else:
+            c.rect(ex - 2 + dx, 15 + dy, ex - 1 + dx, 16 + dy, INK)
+            c.px(ex + dx, 15 + dy, wh)
+            c.hline(ex - 2 + dx, ex + 1 + dx, 14 + dy, INK)
+    # Fluffy grumpy white salty sea-captain mustache!
+    c.hline(13 + dx, 23 + dx, 18 + dy, wh)
+    c.hline(14 + dx, 22 + dx, 19 + dy, hx("#d4dce6"))
+    c.px(12 + dx, 19 + dy, wh); c.px(18 + dx, 19 + dy, r_dk)
+    c.px(24 + dx, 19 + dy, wh)
+
+    # INDIGO-GOLD TRICORN ADMIRAL HAT seated snugly right onto crab's crimson brow!
+    hy = 12 + dy - (1 if anim == 3 else 0)
+    c.poly([(9 + dx, hy), (15 + dx, hy - 6), (24 + dx, hy - 6), (31 + dx, hy), (27 + dx, hy + 2), (12 + dx, hy + 2)], nv_md)
+    c.line(15 + dx, hy - 6, 24 + dx, hy - 6, nv_hi)
+    c.poly([(16 + dx, hy - 6), (20 + dx, hy - 2), (24 + dx, hy - 6)], nv_hi)
+    # Bold gleaming GOLDEN braided tricorn brim trim!
+    c.line(9 + dx, hy, 15 + dx, hy - 6, gd_hi)
+    c.line(24 + dx, hy - 6, 31 + dx, hy, gd_md)
+    c.line(10 + dx, hy + 1, 19 + dx, hy - 1, gd_sp)
+    c.line(19 + dx, hy - 1, 30 + dx, hy + 1, gd_md)
+    # Golden anchor emblem + tiny crimson-white cockade plume on hat peak!
+    c.px(19 + dx, hy - 4, gd_sp); c.px(19 + dx, hy - 3, gd_hi)
+    c.px(18 + dx, hy - 3, gd_md); c.px(20 + dx, hy - 3, gd_md)
+    c.poly([(24 + dx, hy - 6), (27 + dx, max(2, hy - 9)), (29 + dx, hy - 6)], r_hi)
+    c.px(27 + dx, max(2, hy - 9), wh)
+
+    # ONE HUGE GLEAMING GOLDEN SNAPPING CLAW hoisted dramatically on LEFT!
+    cl_x = 8 + dx - (1 if anim == 2 else 0)
+    cl_y = 20 + dy - (4 if anim == 1 else (1 if anim == 2 else -1))
+    # Heavy brass arm strut joining claw to carapace
+    c.line(13 + dx, 24 + dy, cl_x + 3, cl_y + 2, gd_dk, thick=3)
+    c.line(13 + dx, 23 + dy, cl_x + 3, cl_y + 1, gd_md, thick=2)
+    # Colossal golden pincer gauntlet!
+    if anim == 2:
+        # WIDE OPEN CRUSHING SNAP!!
+        c.poly([(cl_x + 5, cl_y), (cl_x + 1, cl_y - 6), (max(1, cl_x - 6), cl_y - 4), (cl_x - 1, cl_y - 1)], gd_hi)
+        c.line(cl_x + 1, cl_y - 6, max(1, cl_x - 5), cl_y - 4, gd_sp)
+        c.poly([(cl_x + 5, cl_y + 2), (cl_x + 1, cl_y + 7), (max(1, cl_x - 6), cl_y + 5), (cl_x - 1, cl_y + 2)], gd_md)
+        c.hline(max(1, cl_x - 5), cl_x + 1, cl_y + 6, gd_dk)
+        # Sharp gleaming serrated teeth inside open jaw!
+        c.px(max(2, cl_x - 4), cl_y - 2, gd_sp); c.px(max(2, cl_x - 2), cl_y - 1, gd_sp)
+        c.px(max(2, cl_x - 4), cl_y + 3, gd_hi)
+        c.ellipse_shaded(cl_x + 3, cl_y + 1, 3.6, 3.6, gd_hi, gd_md, gd_dk, spec=gd_sp)
+    else:
+        c.ellipse_shaded(cl_x, cl_y, 6.2, 4.8, gd_hi, gd_md, gd_dk, spec=gd_sp, lx=-0.35, ly=-0.65)
+        # Crisp curved snapping jaw slit + serrated tooth glint!
+        c.line(max(2, cl_x - 6), cl_y + 1, cl_x - 1, cl_y + 1, INK)
+        c.px(cl_x, cl_y, INK)
+        c.px(max(2, cl_x - 4), cl_y, gd_sp)
+        c.px(max(2, cl_x - 2), cl_y + 2, gd_sp)
+        # Bright metallic shine line across golden claw dome
+        c.line(cl_x - 3, cl_y - 3, cl_x + 2, cl_y - 3, gd_sp)
+
+    c.arr[33:, :] = 0
+    return c.outlined(INK)
+
+
+def draw_boss_ronin_raccoon(anim: int) -> Image.Image:
+    """Ch.4 Boss: bandit raccoon samurai w/ woven bamboo kasa hat, indigo sakura haori & fish-katana!"""
+    c = PixelCanvas(36, 36)
+    g_hi = hx("#b0acb8")
+    g_md = hx("#787382")
+    g_dk = hx("#4d4957")
+    mask = hx("#231e2c")
+    wh = hx("#f2efe9")
+    in_sp = hx("#6975bd")
+    in_hi = hx("#475194")
+    in_md = hx("#292e5e")
+    in_dk = hx("#171938")
+    sk_hi = hx("#ffd1e2")
+    sk_md = hx("#ff85b0")
+    bm_sp = hx("#fff2b8")
+    bm_hi = hx("#f2c866")
+    bm_md = hx("#bd8630")
+    bm_dk = hx("#784d16")
+    r_hi = hx("#eb4654")
+    r_dk = hx("#8f1b2c")
+    st_sp = hx("#ffffff")
+    st_hi = hx("#d4e0ed")
+    st_md = hx("#7c8ea3")
+    gd = hx("#ffe054")
+
+    dx = -1 if anim == 2 else (1 if anim == 3 else 0)
+    dy = -1 if anim == 1 else 0
+
+    # Fluffy banded striped raccoon tail billowing behind right (strictly inside x<=34!)
+    tpts = [(24, 27), (27, 25), (30, 23), (32, 20), (32, 17)]
+    for i, (tx, ty_p) in enumerate(tpts):
+        xx = min(33, tx + dx)
+        col = mask if (i % 2 == 1) else g_hi
+        c.rect(xx - 1, ty_p + dy - 1, xx + 1, ty_p + dy + 1, mask if (i % 2 == 1) else g_md)
+        c.px(xx - 1, ty_p + dy - 1, col)
+
+    # Sturdy samurai legs / wooden geta sandals touching y=32 (outline y=33)!
+    if anim == 1:
+        c.rect(13 + dx, 28, 16 + dx, 31, mask)
+        c.hline(12 + dx, 16 + dx, 31, bm_md)
+        c.rect(20 + dx, 28, 23 + dx, 32, mask)
+        c.hline(19 + dx, 23 + dx, 32, bm_md)
+    elif anim == 2:
+        c.rect(10 + dx, 28, 13 + dx, 32, mask)
+        c.hline(9 + dx, 13 + dx, 32, bm_md)
+        c.rect(21 + dx, 28, 24 + dx, 32, mask)
+        c.hline(20 + dx, 24 + dx, 32, bm_md)
+    else:
+        c.rect(13 + dx, 28, 16 + dx, 32, mask)
+        c.hline(12 + dx, 16 + dx, 32, bm_md)
+        c.rect(20 + dx, 28, 23 + dx, 32, mask)
+        c.hline(19 + dx, 23 + dx, 32, bm_md)
+
+    # Billowing DEEP-INDIGO HAORI SAMURAI CLOAK sweeping dynamically back-right!
+    flare = 2 if anim in (1, 2) else 0
+    c.poly(
+        [
+            (13 + dx, 17 + dy),
+            (24 + dx, 17 + dy),
+            (min(33, 30 + dx + flare), 28 + dy),
+            (11 + dx, 29 + dy),
+        ],
+        in_md,
+    )
+    c.line(14 + dx, 18 + dy, 12 + dx, 28 + dy, in_hi)
+    c.line(23 + dx, 18 + dy, min(32, 29 + dx + flare), 27 + dy, in_hi)
+    c.hline(11 + dx, min(33, 30 + dx + flare), 29 + dy, in_dk)
+    # Crisp white inner kimono V-collar + crimson obi sash belt!
+    c.poly([(15 + dx, 17 + dy), (19 + dx, 17 + dy), (17 + dx, 22 + dy)], wh)
+    c.hline(13 + dx, 24 + dx, 24 + dy, r_hi)
+    c.hline(13 + dx, 24 + dx, 25 + dy, r_dk)
+    c.px(17 + dx, 24 + dy, gd)  # Sash cord knot
+    # Adorable PASTEL-PINK SAKURA BLOSSOM CREST on billowing indigo haori!!
+    scx, scy = 24 + dx, 23 + dy
+    c.px(scx, scy - 1, sk_hi); c.px(scx - 1, scy, sk_md)
+    c.px(scx + 1, scy, sk_md); c.px(scx, scy + 1, sk_hi)
+    c.px(scx, scy, gd)
+    c.px(scx - 2, scy + 3, sk_md)  # Falling petal accent on hem!
+
+    # Raccoon head peeking coolly beneath deep kasa hat shadow!
+    hx_c, hy_c = 17 + dx, 15 + dy
+    c.ellipse_shaded(hx_c, hy_c, 6.2, 4.2, g_hi, g_md, g_dk, lx=-0.25, ly=-0.5)
+    # Dark bandit eye mask & fierce glowing golden samurai eyes squinting LEFT!
+    c.rect(hx_c - 5, hy_c - 1, hx_c + 4, hy_c + 1, mask)
+    c.rect(hx_c - 6, hy_c + 1, hx_c - 1, hy_c + 2, wh)  # Pointy white snout
+    c.px(hx_c - 6, hy_c + 1, mask)                      # Nose tip
+    # Crimson kasa hat chin-strap ribbon!
+    c.line(hx_c - 2, hy_c + 2, hx_c + 1, hy_c + 4, r_hi)
+    if anim == 3:
+        c.rect(hx_c - 4, hy_c - 1, hx_c - 3, hy_c, wh)
+        c.rect(hx_c, hy_c - 1, hx_c + 1, hy_c, wh)
+    else:
+        c.hline(hx_c - 4, hx_c - 3, hy_c, gd)
+        c.px(hx_c - 4, hy_c, hx("#fffbe0"))
+        c.hline(hx_c, hx_c + 1, hy_c, gd)
+
+    # WIDE CONICAL WOVEN BAMBOO KASA SAMURAI HAT (x=4..31, y=4..13)!
+    ky = 12 + dy - (1 if anim == 3 else 0)
+    tip_y = max(3, ky - 8)
+    c.poly([(max(2, 5 + dx), ky), (17 + dx, tip_y), (min(33, 30 + dx), ky)], bm_md)
+    # Radiating woven bamboo ribs & sunny left conical highlight!
+    c.poly([(max(2, 5 + dx), ky), (17 + dx, tip_y), (16 + dx, ky)], bm_hi)
+    c.line(max(3, 6 + dx), ky, 17 + dx, tip_y, bm_sp)
+    for rx in (10, 14, 18, 22, 26):
+        c.line(17 + dx, tip_y + 1, min(32, rx + dx), ky, bm_dk)
+    # Concentric horizontal bamboo weave rings!
+    c.hline(12 + dx, 22 + dx, tip_y + 4, bm_dk)
+    c.hline(max(2, 5 + dx), min(33, 30 + dx), ky, bm_dk)
+    c.hline(max(3, 6 + dx), 18 + dx, ky - 1, bm_sp)
+    # Cute little woven top knot cap
+    c.rect(16 + dx, tip_y, 18 + dx, tip_y + 1, r_hi)
+    c.px(17 + dx, tip_y, gd)
+
+    # GLEAMING FISH-SKEWER KATANA BLADE held pointed LEFT!
+    if anim == 2:
+        # Dramatic horizontal Iaido slash lunge ALL THE WAY left!
+        c.hline(1, 14, 21, st_sp)
+        c.hline(2, 14, 22, st_hi)
+        c.hline(4, 14, 23, st_md)
+        c.vline(14, 19, 24, gd)          # Golden tsuba guard!
+        c.rect(15, 21, 18, 22, r_hi)     # Wrapped hilt
+        c.rect(15, 20, 17, 23, mask)     # Front paw gripping hilt
+        # Hilarious tiny roasted fish-skewer charm dangling/mounted on blade base!
+        c.rect(9, 20, 11, 21, hx("#ff9c73"))
+        c.px(10, 20, hx("#fff0c2"))
+    elif anim == 3:
+        # Knocked slightly tilted up on hurt recoil
+        c.line(15, 21, 5, 16, st_hi)
+        c.line(15, 22, 6, 17, st_md)
+        c.rect(14, 20, 15, 22, gd)
+    else:
+        by_k = 22 + dy
+        c.line(14 + dx, by_k, max(1, 2 + dx), by_k - 2, st_sp)
+        c.line(14 + dx, by_k + 1, max(2, 3 + dx), by_k - 1, st_md)
+        c.vline(14 + dx, by_k - 2, by_k + 2, gd)      # Golden fish-tsuba guard!
+        c.hline(15 + dx, 18 + dx, by_k, r_hi)         # Wrapped katana hilt
+        c.rect(14 + dx, by_k, 16 + dx, by_k + 2, mask)
+        # Cute tiny golden-coral grilled fish-skewer silhouette skewered on tip!
+        c.rect(7 + dx, by_k - 2, 9 + dx, by_k, hx("#ff9966"))
+        c.px(8 + dx, by_k - 2, hx("#ffe8a3"))
+        c.px(10 + dx, by_k - 1, hx("#d45d3b"))
+
+    c.arr[33:, :] = 0
+    return c.outlined(INK)
+
+
+def draw_boss_emperor_seagull(anim: int) -> Image.Image:
+    """Ch.5 FINAL BOSS: rotund pompous snowy-white Emperor Seagull w/ sideways Golden Sardine Crown & plum ermine cape!"""
+    c = PixelCanvas(36, 36)
+    wh_sp = hx("#ffffff")
+    wh_lt = hx("#f5f2eb")
+    wh_md = hx("#d4dae6")
+    wh_dk = hx("#9aa6ba")
+    sl_hi = hx("#92a1b5")
+    sl_md = hx("#617085")
+    sl_dk = hx("#394254")
+    sl_dp = hx("#212633")
+    pl_hi = hx("#b0428a")
+    pl_md = hx("#75225c")
+    pl_dk = hx("#451138")
+    gd_sp = hx("#fffde0")
+    gd_hi = hx("#ffe566")
+    gd_md = hx("#e09619")
+    gd_dk = hx("#9c5d0c")
+    bk_hi = hx("#ffe05c")
+    bk_md = hx("#f09d1f")
+    bk_dk = hx("#a65a0e")
+    ruby = hx("#ff2e54")
+    aqua = hx("#45e8d8")
+
+    dx = -1 if anim == 2 else (1 if anim == 3 else 0)
+    dy = -1 if anim == 1 else 0
+
+    # DRAMATIC ROYAL PLUM-AND-GOLD VELVET CAPE billowing behind right!
+    flare = 2 if anim in (1, 2) else 0
+    c.poly(
+        [
+            (17 + dx, 15 + dy),
+            (min(33, 30 + dx + flare), 16 + dy - (1 if anim == 1 else 0)),
+            (34, 30),
+            (22 + dx, 31),
+            (18 + dx, 25 + dy),
+        ],
+        pl_md,
+    )
+    c.line(19 + dx, 16 + dy, min(32, 29 + dx + flare), 17 + dy, pl_hi)
+    c.line(23 + dx, 22 + dy, 33, 25, pl_hi)
+    c.line(24 + dx, 26, 33, 29, pl_dk)
+    c.hline(22 + dx, 33, 30, gd_hi)  # Embroidered gold royal hem!
+    c.hline(23 + dx, 33, 31, gd_dk)
+
+    # Sturdy webbed orange seagull feet grounded at y=32 (outline y=33)!
+    if anim == 1:
+        c.rect(12 + dx, 29, 14 + dx, 31, bk_md); c.hline(9 + dx, 15 + dx, 31, bk_hi)
+        c.rect(19 + dx, 29, 21 + dx, 32, bk_md); c.hline(16 + dx, 22 + dx, 32, bk_hi)
+    else:
+        c.rect(12 + dx, 28, 14 + dx, 32, bk_md); c.hline(8 + dx, 15 + dx, 32, bk_hi)
+        c.rect(19 + dx, 28, 21 + dx, 32, bk_md); c.hline(16 + dx, 22 + dx, 32, bk_hi)
+
+    # HILARIOUSLY ROUND ABSOLUTE-UNIT SNOWY-WHITE SEAGULL BODY!!
+    c.ellipse_shaded(16.5 + dx, 22.5 + dy, 10.2, 8.2, wh_lt, wh_md, wh_dk, spec=wh_sp, lx=-0.4, ly=-0.6)
+    # Puffed smug glistening belly chest highlight!
+    c.ellipse(12 + dx, 22 + dy, 4.8, 5.2, wh_sp)
+    c.ellipse(13 + dx, 23 + dy, 4.0, 4.5, wh_lt)
+    # Fluffy chest feather scallops
+    c.px(10 + dx, 25 + dy, wh_md); c.px(13 + dx, 27 + dy, wh_dk)
+
+    # Spotted snow-white ERMINE ROYAL COLLAR & giant ruby imperial brooch!
+    c.ellipse(15.5 + dx, 16.5 + dy, 8.4, 2.4, hx("#faf2e1"))
+    c.hline(9 + dx, 22 + dx, 18 + dy, hx("#d9ccb2"))
+    for sx in (10, 14, 18, 21):
+        c.px(sx + dx, 16 + dy, INK)
+    c.rect(11 + dx, 17 + dy, 13 + dx, 19 + dy, gd_hi)
+    c.px(12 + dx, 18 + dy, ruby)
+    c.px(11 + dx, 17 + dy, gd_sp)
+
+    # Plump pompous round snowy gull head
+    hx_c, hy_c = 14 + dx, 12 + dy
+    c.ellipse_shaded(hx_c, hy_c, 6.4, 5.0, wh_lt, wh_md, wh_dk, spec=wh_sp, lx=-0.35, ly=-0.7)
+    # Slate-grey gull back mantle wrapping into WIDE REGAL FLAPPING WINGS!
+    if anim in (1, 2):
+        # Wide soaring dramatic slate-grey wing w/ crisp charcoal flight-feather tips!
+        c.poly([(17 + dx, 19 + dy), (25 + dx, 7 + dy), (33, 9 + dy), (34, 15 + dy), (25 + dx, 23 + dy)], sl_md)
+        c.line(18 + dx, 18 + dy, 26 + dx, 8 + dy, sl_hi)
+        c.line(25 + dx, 8 + dy, 33, 9 + dy, wh_sp)  # Crisp white gull wing leading edge!
+        c.poly([(29, 9 + dy), (33, 9 + dy), (34, 15 + dy), (29, 16 + dy)], sl_dp)
+        c.px(32, 11 + dy, wh_sp); c.px(32, 14 + dy, wh_sp)  # Gull wingtip mirrors!
+        c.line(22 + dx, 20 + dy, 30, 14 + dy, sl_dk)
+    elif anim == 3:
+        # Hilariously flailing ruffled wing!
+        c.poly([(18 + dx, 20 + dy), (29 + dx, 13 + dy), (32, 19 + dy), (23 + dx, 25 + dy)], sl_md)
+        c.line(20 + dx, 19 + dy, 28 + dx, 14 + dy, sl_hi)
+        c.rect(28, 15 + dy, 31, 18 + dy, sl_dp)
+    else:
+        # Smug folded regal slate-grey wing w/ charcoal tip!
+        c.ellipse_shaded(22 + dx, 21 + dy, 6.6, 4.4, sl_hi, sl_md, sl_dk, lx=-0.3, ly=-0.6)
+        c.poly([(25 + dx, 20 + dy), (30 + dx, 22 + dy), (27 + dx, 25 + dy), (23 + dx, 24 + dy)], sl_dp)
+        c.px(28 + dx, 22 + dy, wh_sp)
+        c.line(17 + dx, 20 + dy, 24 + dx, 19 + dy, wh_lt)
+
+    # ANGRY HOOKED GOLDEN SEAGULL BEAK (w/ iconic red seagull lower-bill spot!)
+    if anim == 2:
+        # Wide open shrieking "MINE!!" final-boss roar!
+        c.poly([(9 + dx, 10 + dy), (1, 9 + dy), (9 + dx, 13 + dy)], bk_hi)
+        c.line(8 + dx, 10 + dy, 2, 9 + dy, hx("#fff7b8"))
+        c.poly([(9 + dx, 14 + dy), (2, 18 + dy), (9 + dx, 17 + dy)], bk_md)
+        c.px(4, 16 + dy, ruby)  # Authentic red seagull bill spot!
+        c.rect(5 + dx, 13 + dy, 8 + dx, 14 + dy, hx("#d43b55"))
+    else:
+        c.poly([(9 + dx, 11 + dy), (1, 13 + dy), (2, 15 + dy), (9 + dx, 15 + dy)], bk_hi)
+        c.line(8 + dx, 11 + dy, 2, 12 + dy, hx("#fff7b8"))
+        c.hline(3, 8 + dx, 15 + dy, bk_md)
+        c.px(1, 14 + dy, bk_dk)
+        c.px(4, 15 + dy, ruby)  # Authentic red seagull bill spot!
+        c.hline(3, 8 + dx, 14 + dy, INK_SOFT)
+
+    # Pompous angry glaring seagull eye!
+    if anim == 3:
+        c.rect(hx_c - 4, hy_c - 2, hx_c - 1, hy_c + 1, gd_hi)
+        c.rect(hx_c - 3, hy_c - 1, hx_c - 2, hy_c, wh_sp)
+        c.px(hx_c - 3, hy_c, INK)
+    else:
+        c.rect(hx_c - 4, hy_c - 1, hx_c - 1, hy_c + 1, gd_hi)
+        c.px(hx_c - 3, hy_c, INK)
+        c.px(hx_c - 2, hy_c - 1, wh_sp)
+        # Dramatic thick scowling gull brow!
+        c.line(hx_c - 5, hy_c - 2, hx_c - 1, hy_c - 1, INK)
+        c.hline(hx_c - 4, hx_c - 1, hy_c - 2, sl_md)
+
+    # THE STOLEN GOLDEN SARDINE CROWN — TILTED SIDEWAYS JAUNTILY ON HEAD!!
+    cy_l = 7 + dy - (1 if anim == 3 else 0)
+    cy_r = 4 + dy - (1 if anim == 3 else 0)
+    c.poly([(9 + dx, cy_l), (20 + dx, cy_r), (21 + dx, cy_r + 3), (10 + dx, cy_l + 3)], gd_hi)
+    c.line(10 + dx, cy_l + 2, 21 + dx, cy_r + 2, gd_md)
+    c.line(10 + dx, cy_l + 3, 20 + dx, cy_r + 3, gd_dk)
+    # Forked golden sardine tail fin poking up-right!
+    c.poly([(20 + dx, cy_r + 1), (24 + dx, max(1, cy_r - 2)), (23 + dx, cy_r + 4)], gd_hi)
+    c.px(24 + dx, max(1, cy_r - 2), gd_sp)
+    # Tiny sardine eye on left snout of tilted crown
+    c.px(8 + dx, cy_l + 1, gd_hi); c.px(10 + dx, cy_l + 1, INK)
+    # Tilted royal crown spikes!
+    for sx, sy, sh in [(11, cy_l, 3), (14, cy_l - 1, 4), (18, cy_r + 1, 3)]:
+        c.vline(sx + dx, max(1, sy - sh), sy, gd_hi)
+        c.px(sx + dx, max(1, sy - sh), gd_sp)
+        c.px(sx + dx + 1, max(1, sy - sh + 1), gd_md)
+    # Gleaming center RUBY & side AQUA jewels!
+    c.rect(14 + dx, cy_l - 1, 15 + dx, cy_l, ruby)
+    c.px(14 + dx, cy_l - 1, hx("#ffc2cf"))
+    c.px(12 + dx, cy_l + 1, aqua)
+    c.px(18 + dx, cy_r + 1, aqua)
+
+    c.arr[33:, :] = 0
+    return c.outlined(INK)
+
+
+def build_bosses_sheet() -> Image.Image:
+    """144 x 144 (36x36, 4 cols x 4 rows, facing LEFT, grounded y=33) Chapter 2-5 Bosses."""
+    sheet = Image.new("RGBA", (144, 144), TRANSPARENT)
+    drawers = [
+        draw_boss_king_slime,
+        draw_boss_admiral_crab,
+        draw_boss_ronin_raccoon,
+        draw_boss_emperor_seagull,
+    ]
+    for r, fn in enumerate(drawers):
+        for col in range(4):
+            paste_frame(sheet, fn(col), col, r, 36, 36)
+    return sheet
+
+
+# =============================================================================
+# 30. SARDINE CANNON MISSILE — 48 x 24 (facing RIGHT)
+# Comical giant gleaming silver-gold flying Sardine Wave Missile w/ frothy splash crest!
+# =============================================================================
+def build_sardine_cannon() -> Image.Image:
+    """48 x 24 giant gleaming silver-gold Sardine Wave Missile wrapped in frothy aqua-cream splash."""
+    c = PixelCanvas(48, 24)
+    w_w = hx("#ffffff")
+    w_fm = hx("#e8f5ee")   # Foam cream
+    w_aq = hx("#7ce8f2")   # Bright shallow aqua
+    w_md = hx("#349ab0")   # Mid ocean teal
+    w_dk = hx("#1c5870")   # Deep wave shadow
+    sv_sp = hx("#f5fbff")
+    sv_hi = hx("#d4ecf2")
+    sv_md = hx("#89bac7")
+    sv_dk = hx("#2b667d")
+    gd_sp = hx("#fffde0")
+    gd_hi = hx("#ffe566")
+    gd_md = hx("#e09619")
+    gd_dk = hx("#9c5d0c")
+
+    # Rear jet-stream foaming wave wake shooting LEFT behind tail (x=2..26, y=3..20)!
+    c.poly([(2, 12), (10, 6), (26, 4), (32, 12), (26, 20), (10, 18)], w_md)
+    c.poly([(5, 12), (14, 7), (26, 6), (28, 12), (24, 17), (12, 16)], w_aq)
+    c.hline(3, 16, 12, w_fm)
+    c.line(6, 9, 19, 6, w_fm)
+    c.line(6, 15, 19, 18, w_dk)
+    # Curling frothy upper & lower wave crests flanking the missile!
+    c.poly([(14, 5), (20, 2), (29, 3), (35, 6), (26, 7)], w_aq)
+    c.line(16, 4, 21, 2, w_w); c.hline(21, 28, 2, w_fm)
+    c.poly([(14, 19), (21, 22), (31, 21), (36, 18), (26, 17)], w_dk)
+    c.line(16, 20, 22, 22, w_aq); c.hline(22, 30, 21, w_md)
+
+    # GIANT FORKED GOLDEN-SILVER TURBINE TAIL FIN kicking LEFT (x=7..15)!
+    c.poly([(15, 12), (7, 4), (11, 12), (7, 20)], gd_hi)
+    c.line(14, 10, 8, 4, gd_sp)
+    c.line(14, 14, 8, 20, gd_dk)
+    c.poly([(15, 12), (10, 7), (12, 12), (10, 17)], sv_md)
+
+    # HERO GIANT TORPEDO-PLUMP FLYING SARDINE BODY (x=13..43, y=5..19)!
+    c.ellipse_shaded(28, 12, 14.8, 6.2, sv_hi, sv_md, sv_dk, spec=sv_sp, lx=0.1, ly=-0.75)
+    # Rich metallic deep ocean-teal dorsal back
+    c.ellipse(28, 8.0, 12.6, 2.4, sv_dk)
+    c.hline(19, 37, 6, hx("#438da6"))
+    # Dazzling gleaming horizontal silver-white missile reflection stripe!
+    c.hline(16, 40, 11, w_w)
+    c.hline(17, 39, 12, sv_sp)
+    c.hline(18, 37, 16, sv_hi)
+    # Iconic sardine lateral dark teal shimmer spots
+    for sx in (19, 22, 25, 28, 31):
+        c.px(sx, 9, hx("#194054"))
+        c.px(sx, 10, w_aq)
+
+    # ROYAL GOLDEN ARMOR MISSILE BANDS & ROCKET NOSE-CONE RING!
+    for gx in (21, 33):
+        for y in range(6, 19):
+            if c.is_solid(gx, y):
+                c.px(gx, y, gd_sp if 10 <= y <= 12 else (gd_hi if y < 14 else gd_md))
+                c.px(gx - 1, y, gd_hi if y < 14 else gd_dk)
+    # Golden racing nose-tip cap pointing RIGHT (x=41..44)!
+    c.poly([(40, 9), (44, 12), (40, 15)], gd_hi)
+    c.line(40, 9, 43, 11, gd_sp)
+    c.line(40, 15, 43, 13, gd_dk)
+    c.px(44, 12, w_w)
+
+    # Swept golden dorsal & ventral rocket fins!
+    c.poly([(24, 6), (20, 2), (28, 5)], gd_hi)
+    c.line(21, 2, 27, 5, gd_sp)
+    c.poly([(23, 18), (20, 21), (27, 18)], gd_md)
+    # Swept golden side pectoral wing-fin
+    c.poly([(29, 13), (24, 16), (29, 16)], gd_hi)
+    c.line(29, 13, 25, 15, gd_sp)
+
+    # HILARIOUS DETERMINED HEROIC WIDE SARDINE EYE & BATTLE GRIN!!
+    c.rect(35, 9, 38, 12, w_w)
+    c.rect(37, 10, 38, 11, INK)
+    c.px(36, 10, w_w)
+    c.px(38, 10, w_w)
+    # Fierce angled heroic eyebrow!
+    c.line(35, 8, 38, 9, INK)
+    c.px(35, 9, INK)
+    # Cheeky heroic battle-smirk & gill crescent!
+    c.hline(39, 41, 14, INK)
+    c.px(38, 13, INK_SOFT)
+    c.vline(34, 10, 14, sv_dk)
+
+    # FOREGROUND CURLING FROTHY BOW-SPLASH COLLAR wrapping around flanks & belly!
+    c.poly([(31, 18), (37, 15), (42, 16), (38, 19), (30, 21)], w_aq)
+    c.line(33, 17, 41, 16, w_w)
+    c.hline(31, 38, 19, w_fm)
+    c.poly([(31, 6), (37, 8), (41, 7), (36, 4), (29, 4)], w_fm)
+    c.line(32, 4, 39, 6, w_w)
+    # Dynamic speed-foam ribs hugging waist
+    for fx, fy in [(20, 15), (21, 16), (22, 16), (16, 14), (17, 8), (18, 7), (35, 16), (36, 15)]:
+        c.px(fx, fy, w_w)
+
+    img = c.outlined(INK)
+    # Un-outlined high-speed pixel spray droplets & supersonic golden nose glints!
+    arr = np.array(img, dtype=np.uint8)
+    for dx_p, dy_p, col in [
+        (1, 7, w_fm), (2, 17, w_aq), (4, 4, w_w), (5, 19, w_fm), (11, 2, w_w), (12, 21, w_aq),
+        (45, 7, w_w), (46, 7, gd_hi), (45, 6, gd_hi), (45, 8, gd_hi), (44, 7, gd_hi),
+        (45, 16, w_fm), (46, 12, w_w),
+    ]:
+        arr[dy_p, dx_p] = col
+    return Image.fromarray(arr, mode="RGBA")
+
+
+# =============================================================================
 # VERIFICATION & CONTACT SHEET GENERATOR
 # =============================================================================
 EXPECTED_FILES: List[Tuple[Path, int, int]] = [
@@ -6002,6 +6692,8 @@ EXPECTED_FILES: List[Tuple[Path, int, int]] = [
     (SPRITES_DIR / "hats_sheet.png", 320, 32),
     (SPRITES_DIR / "weapons_sheet.png", 192, 32),
     (SPRITES_DIR / "enemies_sheet.png", 144, 180),
+    (SPRITES_DIR / "bosses_sheet.png", 144, 144),
+    (SPRITES_DIR / "sardine_cannon.png", 48, 24),
     (SPRITES_DIR / "fish_sheet.png", 288, 32),
     (SPRITES_DIR / "fish_sheet_2.png", 288, 32),
     (SPRITES_DIR / "treasure_chest.png", 48, 24),
@@ -6222,6 +6914,8 @@ def generate_all(make_contact: bool = False) -> None:
         (SPRITES_DIR / "hats_sheet.png", build_hats_sheet()),
         (SPRITES_DIR / "weapons_sheet.png", build_weapons_sheet()),
         (SPRITES_DIR / "enemies_sheet.png", build_enemies_sheet()),
+        (SPRITES_DIR / "bosses_sheet.png", build_bosses_sheet()),
+        (SPRITES_DIR / "sardine_cannon.png", build_sardine_cannon()),
         (SPRITES_DIR / "fish_sheet.png", build_fish_sheet()),
         (SPRITES_DIR / "fish_sheet_2.png", build_fish_sheet_2()),
         (SPRITES_DIR / "treasure_chest.png", build_treasure_chest()),

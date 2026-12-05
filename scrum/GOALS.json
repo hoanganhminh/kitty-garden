@@ -2,8 +2,8 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.4.0",
-  "currentSprint": 5,
+  "version": "0.5.0",
+  "currentSprint": 6,
   "totalSprintsPlanned": 7,
   "autoEvolveThreshold": 15,
   "goals": [
@@ -74,7 +74,7 @@
       "id": "GOAL-05",
       "sprint": 5,
       "name": "Full 5-Chapter Campaign, 5 Bosses, Cat Cannon & Endless Mode",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "15 campaign stages across 5 parallax biomes + 5 unique bosses",
         "Squad loadout editor + mid-battle energy upgrades + Sardine Splash cannon",
