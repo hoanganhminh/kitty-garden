@@ -116,6 +116,10 @@ function isConditionMet(state: GameStateData, id: string): boolean {
       return (state.regatta?.racesCompleted ?? 0) >= 1;
     case 'zen_pruner':
       return (state.bonsai?.bestHarmony ?? 0) >= 85;
+    case 'kitten_keeper':
+      return (state.nursery?.kittens?.length ?? 0) >= 1;
+    case 'festival_host':
+      return (state.festivals?.hostedFestivals?.length ?? 0) >= 1;
     default:
       return false;
   }

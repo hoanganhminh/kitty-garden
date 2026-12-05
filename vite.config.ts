@@ -13,10 +13,15 @@ export default defineConfig({
           if (normalized.includes('/node_modules/phaser/')) {
             return 'phaser';
           }
-          if (normalized.includes('/src/data/') || normalized.includes('/src/systems/')) {
+          if (
+            normalized.includes('/src/data/') ||
+            normalized.includes('/src/systems/') ||
+            normalized.includes('/src/audio/') ||
+            normalized.includes('/src/platform/')
+          ) {
             return 'game-data';
           }
-          if (normalized.includes('/src/ui/') || normalized.includes('/src/fx/') || normalized.includes('/src/audio/')) {
+          if (normalized.includes('/src/ui/') || normalized.includes('/src/fx/')) {
             return 'game-ui';
           }
           if (

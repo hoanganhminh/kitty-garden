@@ -5,6 +5,8 @@ import type { Lang } from '../data/i18n.ts';
 import { createDefaultBonsaiState, type BonsaiSaveState } from './bonsaiSim.ts';
 import { createDefaultCavernState, type CavernSaveState } from './cavernSim.ts';
 import { createDefaultCottageState, type CottageSaveState } from './cottageLayout.ts';
+import { createDefaultFestivalState, type FestivalSaveState } from './festivals.ts';
+import { createDefaultNurseryState, type NurserySaveState } from './kittenTraits.ts';
 import { createDefaultRegattaState, type RegattaSaveState } from './regattaSim.ts';
 import type { DailyQuestBoard } from './dailyQuests.ts';
 import type { SizeCrown } from './fishingSim.ts';
@@ -111,6 +113,8 @@ export interface GameStateData {
   cavern: CavernSaveState;
   regatta: RegattaSaveState;
   bonsai: BonsaiSaveState;
+  nursery: NurserySaveState;
+  festivals: FestivalSaveState;
   fishBag: Record<string, number>; // fishId -> count
   fishDex: Record<string, FishDexEntry>;
   activeBento: ActiveBentoBuff | null;
@@ -161,6 +165,8 @@ export function createInitialGameState(): GameStateData {
     cavern: createDefaultCavernState(),
     regatta: createDefaultRegattaState(),
     bonsai: createDefaultBonsaiState(),
+    nursery: createDefaultNurseryState(),
+    festivals: createDefaultFestivalState(),
     fishBag: { sardine: 1 },
     fishDex: {},
     activeBento: null,

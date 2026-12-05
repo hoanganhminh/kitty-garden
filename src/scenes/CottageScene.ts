@@ -3,6 +3,7 @@ import { sound } from '../audio/SoundEngine.ts';
 import { CAT_BREEDS, CAT_BREED_MAP, type CatBreedId } from '../data/cats.ts';
 import { t, type Lang } from '../data/i18n.ts';
 import { BONSAI_SPECIES_MAP } from '../systems/bonsaiSim.ts';
+import { getKittenFrame } from '../systems/kittenTraits.ts';
 import { spawnFloatingText, spawnParticleBurst } from '../fx/FloatingText.ts';
 import {
   attachAtmospherePostFX,
@@ -345,10 +346,11 @@ export class CottageScene extends Phaser.Scene {
     this.redrawWindowFrame();
     this.buildExitDoormat();
 
-    // Populate furniture props, saved Zen Bonsai trophies & indoor cats
+    // Populate furniture props, saved Zen Bonsai trophies, indoor cats & adopted kittens
     this.rebuildFurnitureNodes();
     this.renderBonsaiTrophies();
     this.rebuildCats();
+    this.renderIndoorKittens();
 
     // HUD & hint strip
     this.buildHud();
@@ -479,6 +481,40 @@ export class CottageScene extends Phaser.Scene {
   // ---------------------------------------------------------------------------
   // Cozy Timber-Framed Room Architecture
   // ---------------------------------------------------------------------------
+
+  private renderIndoorKittens(): void {
+    const list = store.state.nursery?.kittens ?? [];
+    if (list.length === 0 || !this.textures.exists('kittens_sheet')) return;
+    const spots: readonly [number, number, 0 | 3][] = [
+      [122, 166, 3], // curled napping near fireplace hearth!
+      [284, 194, 0], // sitting playfully on central rug
+      [208, 178, 3], // cozy loaf beside kotatsu
+    ];
+    list.slice(0, 3).forEach((k, idx) => {
+      const [kx, ky, col] = spots[idx];
+      this.add.ellipse(kx, ky + 1, 11, 4, 0x160f1a, 0.32).setDepth(ky - 1);
+      const sprite = this.add
+        .image(kx, ky, 'kittens_sheet', getKittenFrame(k.coat, col))
+        .setOrigin(0.5, 14 / 16)
+        .setDepth(ky)
+        .setInteractive({ useHandCursor: true });
+      sprite.on('pointerup', (ptr: Phaser.Input.Pointer) => {
+        if (ptr.rightButtonReleased() || this.photoModeActive || this.decorOpen) return;
+        sound.unlock();
+        sound.kittenMew();
+        const res = store.petKitten(k.id);
+        if (res.ok) {
+          sprite.setFrame(getKittenFrame(k.coat, 1));
+          this.time.delayedCall(260, () => {
+            if (sprite.active) sprite.setFrame(getKittenFrame(k.coat, col));
+          });
+          spawnParticleBurst(this, kx, ky - 8, 2, 5, 0xff9ec2, 18, ky + 6);
+          const nm = store.state.settings.lang === 'vi' ? k.nameVi : k.name;
+          spawnFloatingText(this, kx, ky - 16, `${nm} +${res.affectionGain}♥`, '#ffb8d4', 7);
+        }
+      });
+    });
+  }
 
   private renderBonsaiTrophies(): void {
     const trophies = store.state.bonsai?.savedTrophies ?? [];

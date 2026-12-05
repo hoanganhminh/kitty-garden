@@ -581,6 +581,19 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "52_regatta_race.png"))
             print("Saved 52_regatta_race.png")
 
+            # Sprint 23 (GOAL-22): Kitten Nursery Modal & Evening Lantern Festival in GardenScene
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('GardenScene')")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.demoFestival)", timeout=10000)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.demoFestival('lantern_night')")
+            page.wait_for_timeout(520)
+            page.screenshot(path=str(OUT_DIR / "56_garden_lantern_festival.png"))
+            print("Saved 56_garden_lantern_festival.png")
+
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.openNursery('kittens')")
+            page.wait_for_timeout(320)
+            page.screenshot(path=str(OUT_DIR / "55_nursery_modal.png"))
+            print("Saved 55_nursery_modal.png")
+
             browser.close()
     finally:
         server.terminate()
@@ -595,7 +608,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 62 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 64 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

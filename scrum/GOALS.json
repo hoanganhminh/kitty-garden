@@ -2,9 +2,9 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.22.0",
-  "currentSprint": 23,
-  "totalSprintsPlanned": 28,
+  "version": "0.23.0",
+  "currentSprint": 24,
+  "totalSprintsPlanned": 30,
   "autoEvolveThreshold": 25,
   "goals": [
     {
@@ -300,7 +300,7 @@
       "id": "GOAL-22",
       "sprint": 23,
       "name": "Kitten Nursery, Playful Traits & Sanctuary Festivals",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "Adoptable miniature 16x16 pixel kittens (kittens_sheet.png) with 6 combinable coat/ear/stripe genetics inherited from pair-bonded cats, milk-bowl care, nursery pillows & bouncy hop, pounce & curled-nap animations",
         "Pure kittenTraits.ts playful perk traits (Lucky Paws, Nap Aura, Bubble Chaser, Sunbeam Scout) with bilingual EN/VI bios & mentor-following AI in Garden & Cottage",
@@ -372,6 +372,32 @@
         "Meteor shower wish harvesting & celestial star-fragment indoor/outdoor decor",
         "Illustrated Cozy Almanac modal (AlmanacModal.ts) uniting lifetime stats, postcards & completion rings (EN/VI)",
         "Analog thumbstick portrait aiming, astronomer cosmetics, Vitest graph tests & Playwright capture"
+      ]
+    },
+    {
+      "id": "GOAL-28",
+      "sprint": 29,
+      "name": "Glasshouse Botanical Conservatory & Herbal Tea Bar",
+      "status": "pending",
+      "criteria": [
+        "Sunlit arched glasshouse conservatory scene (GreenhouseScene.ts + greenhouse_sheet.png) with 8 planter boxes, hanging ferns & gentle mist",
+        "Pure herb & catnip growth simulator (greenhouseSim.ts) with 8 botanicals and gentle progress ticks",
+        "Steaming herbal tea brewing counter crafting 6 aromatic buff teas across Cavern, Fishing, Regatta & Nursery",
+        "Butterfly terrarium & ladybug companions plus Botanist Hat & Brass Watering Can",
+        "Mobile portrait controls, 2 achievements, additive save migration & Playwright capture"
+      ]
+    },
+    {
+      "id": "GOAL-29",
+      "sprint": 30,
+      "name": "Wandering Airship Bazaar & Traveling Cat Traders",
+      "status": "pending",
+      "criteria": [
+        "Animated cat-eared wooden dirigible docking above the northern ridge (airship_sheet.png)",
+        "Deterministic rotating trader simulator (airshipSim.ts) featuring 3 quirky traveling merchants & bundle trade orders",
+        "Bilingual EN/VI illustrated pen-pal postcards from faraway cat islands with humor & gift packages",
+        "Aviator Goggles cosmetic & warm brass airship steam-whistle SFX in SoundEngine.ts",
+        "Vitest order/rotation tests, additive save migration & Playwright verification"
       ]
     }
   ]

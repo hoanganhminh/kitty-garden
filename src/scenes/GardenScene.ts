@@ -35,6 +35,8 @@ import {
 } from '../systems/gameState.ts';
 import { createGrassTuft, stepGrassTufts, type GrassPusher, type GrassTuftState } from '../systems/grassPhysics.ts';
 import { spawnGrassSecret, stepGrassSecrets, tryCollectGrassSecret, type GrassSecret } from '../systems/grassSecrets.ts';
+import { FESTIVAL_MAP, FESTIVAL_PROP_FRAME, type FestivalId } from '../systems/festivals.ts';
+import { getKittenFrame, type KittenCoatId } from '../systems/kittenTraits.ts';
 import { areBondedPair } from '../systems/pairBonds.ts';
 import { mobileBridge } from '../systems/mobileBridge.ts';
 import { SEASON_MAP, isValidSeason, type SeasonId } from '../systems/seasons.ts';
@@ -48,8 +50,9 @@ import {
 import { getWeatherLabel, getWeatherMist, getWeatherWindMultiplier, type WeatherKind } from '../systems/weather.ts';
 import { projectWorldToMap } from '../systems/worldMap.ts';
 import { MapModalController, type MapTab } from '../ui/MapModal.ts';
-import { MenuDrawerController } from '../ui/MenuDrawer.ts';
+import { MenuDrawerController, type MenuModalKind } from '../ui/MenuDrawer.ts';
 import { ModalController, type ModalKind } from '../ui/Modals.ts';
+import { NurseryModalController, type NurseryTab } from '../ui/NurseryModal.ts';
 import { TouchControls } from '../ui/TouchControls.ts';
 import {
   bindAchievementToast,
@@ -292,6 +295,27 @@ export class GardenScene extends Phaser.Scene {
   private globalBarkCd = 4.5;
   private pairBondScanCd = 1.2;
   private pairHeartSprites: Phaser.GameObjects.Image[] = [];
+  private nurseryModal!: NurseryModalController;
+  private kittenActors: Array<{
+    id: string;
+    coat: KittenCoatId;
+    mentorCatId: string;
+    img: Phaser.GameObjects.Image;
+    shadow: Phaser.GameObjects.Ellipse;
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    mode: 'idle' | 'follow' | 'pounce' | 'nap';
+    timer: number;
+    animPhase: number;
+    facingRight: boolean;
+  }> = [];
+  private milkBowlImg: Phaser.GameObjects.Image | null = null;
+  private festivalGfx: Phaser.GameObjects.Graphics | null = null;
+  private festivalGlaze: Phaser.GameObjects.Rectangle | null = null;
+  private festivalProps: Phaser.GameObjects.Image[] = [];
+  private skyLanterns: Array<{ img: Phaser.GameObjects.Image; x: number; y: number; speed: number; phase: number; scale: number }> = [];
   private pondFishShadows: { angle: number; rx: number; ry: number; speed: number; color: number }[] = [];
   private unsubStore?: () => void;
 
@@ -348,6 +372,14 @@ export class GardenScene extends Phaser.Scene {
     this.globalBarkCd = 4.5;
     this.pairBondScanCd = 1.2;
     this.pairHeartSprites = [];
+    this.kittenActors = [];
+    this.milkBowlImg = null;
+    this.festivalProps = [];
+    this.skyLanterns = [];
+    this.festivalGfx = this.add.graphics().setDepth(640);
+    this.festivalGlaze = this.add
+      .rectangle(SANCTUARY_W / 2, SANCTUARY_H / 2, SANCTUARY_W, SANCTUARY_H, 0x000000, 0)
+      .setDepth(836);
     this.zoneBtn = null;
     this.currentZone = 'meadow';
     this.zoomLevel = 1;
@@ -487,7 +519,13 @@ export class GardenScene extends Phaser.Scene {
     this.menuDrawer = new MenuDrawerController(this, {
       onGoScene: (sceneKey, payload) => transitionToScene(this, sceneKey, payload ?? {}, sceneKey === 'FireflyScene' || sceneKey === 'LilyHopScene' ? 'iris' : 'bayer'),
       onOpenMap: (tab = 'sanctuary') => this.openMapOverlay(tab),
-      onOpenModal: (kind) => this.openExclusiveModal(kind),
+      onOpenModal: (kind: MenuModalKind) => {
+        if (kind === 'nursery' || kind === 'festivals') {
+          this.openNurseryOverlay(kind === 'festivals' ? 'festivals' : 'kittens');
+        } else {
+          this.openExclusiveModal(kind);
+        }
+      },
       onOpenPhotoMode: () => this.setPhotoMode(true),
       onAtmosphereChanged: () => {
         this.seasonAccentDrawn = null;
@@ -505,6 +543,24 @@ export class GardenScene extends Phaser.Scene {
         this.pushMobileSnapshot();
       },
     });
+
+    this.nurseryModal = new NurseryModalController(this, {
+      onChanged: () => {
+        this.syncKittenActors();
+        this.rebuildFestivalLayer();
+        this.refreshHud();
+        this.pushMobileSnapshot();
+      },
+      onMount: () => this.syncCameraLayers(),
+      onStateChange: () => {
+        this.syncTouchControlsVisibility();
+        this.syncZonePillVisibility();
+        this.pushMobileSnapshot();
+      },
+    });
+
+    this.syncKittenActors();
+    this.rebuildFestivalLayer();
 
     const unsubPortrait = mobileBridge.onPortraitChange(() => {
       this.syncHudPortraitVisibility();
@@ -589,8 +645,15 @@ export class GardenScene extends Phaser.Scene {
       this.unsubStore?.();
       this.mapModal?.destroy();
       this.menuDrawer?.destroy();
+      this.nurseryModal?.destroy();
       this.clearActiveBark();
       this.pairHeartSprites = [];
+      this.kittenActors = [];
+      this.milkBowlImg = null;
+      this.festivalProps = [];
+      this.skyLanterns = [];
+      this.festivalGfx = null;
+      this.festivalGlaze = null;
       this.touchControls?.destroy();
       this.events.off(Phaser.Scenes.Events.POST_UPDATE, this.syncCameraLayers, this);
       sound.setRainAmbience(false);
@@ -855,6 +918,28 @@ export class GardenScene extends Phaser.Scene {
         this.syncTouchControlsVisibility();
         this.pushMobileSnapshot();
       },
+      openNursery: (tab: NurseryTab = 'kittens') => this.openNurseryOverlay(tab),
+      demoFestival: (id: FestivalId = 'lantern_night') => {
+        store.state.festivals.activeFestival = id;
+        if (id !== 'none' && !store.state.festivals.hostedFestivals.includes(id)) {
+          store.state.festivals.hostedFestivals.push(id);
+        }
+        store.state.settings.skyMood = id === 'sakura_picnic' ? 'sunset' : 'night';
+        if (store.state.nursery.kittens.length === 0) {
+          store.state.nursery.kittens = [
+            { id: 'demo_pip', name: 'Pip', nameVi: 'Bíp', coat: 'calico', trait: 'lucky_paws', mentorCatId: 'mochi', affection: 34, fedCount: 2 },
+            { id: 'demo_boba', name: 'Boba', nameVi: 'Trân Châu', coat: 'tuxedo', trait: 'nap_aura', mentorCatId: 'mochi', affection: 28, fedCount: 1 },
+            { id: 'demo_miso', name: 'Miso', nameVi: 'Miso', coat: 'siamese', trait: 'bubble_chaser', mentorCatId: 'mochi', affection: 42, fedCount: 2 },
+            { id: 'demo_yuzu', name: 'Yuzu', nameVi: 'Quýt Nhỏ', coat: 'starry_ginger', trait: 'star_dreamer', mentorCatId: 'mochi', affection: 50, fedCount: 3 },
+          ];
+        }
+        this.jumpToZone('meadow', true);
+        this.syncKittenActors();
+        this.rebuildFestivalLayer();
+        this.updateSkyTint(this.time.now / 1000);
+        this.dismissPetMeTag();
+        this.refreshHud();
+      },
       closeOverlays: () => {
         this.closeAllOverlays();
         this.syncTouchControlsVisibility();
@@ -892,13 +977,28 @@ export class GardenScene extends Phaser.Scene {
   }
 
   private isAnyOverlayOpen(): boolean {
-    return Boolean(this.modals?.isOpen() || this.mapModal?.isOpen() || this.menuDrawer?.isOpen());
+    return Boolean(
+      this.modals?.isOpen() ||
+        this.mapModal?.isOpen() ||
+        this.menuDrawer?.isOpen() ||
+        this.nurseryModal?.isOpen(),
+    );
   }
 
   private closeAllOverlays(): void {
     if (this.modals?.isOpen()) this.modals.close();
     if (this.mapModal?.isOpen()) this.mapModal.close();
     if (this.menuDrawer?.isOpen()) this.menuDrawer.close();
+    if (this.nurseryModal?.isOpen()) this.nurseryModal.close();
+  }
+
+  private openNurseryOverlay(tab: NurseryTab = 'kittens'): void {
+    this.closeAllOverlays();
+    this.nurseryModal.open(tab);
+    this.syncCameraLayers();
+    this.syncTouchControlsVisibility();
+    this.syncZonePillVisibility();
+    this.pushMobileSnapshot();
   }
 
   private openExclusiveModal(kind: ModalKind): void {
@@ -935,7 +1035,7 @@ export class GardenScene extends Phaser.Scene {
     const focusNormX = Phaser.Math.Clamp(screenX / VIEW_W, 0.12, 0.88);
     const zoneDef = GARDEN_ZONES.find((z) => z.id === this.currentZone) ?? GARDEN_ZONES[0];
     const seasonDef = SEASON_MAP[store.state.settings.season] ?? SEASON_MAP.summer;
-    const modalOpen = this.modals?.isOpen() ?? false;
+    const modalOpen = Boolean(this.modals?.isOpen() || this.nurseryModal?.isOpen());
     const mapOpen = this.mapModal?.isOpen() ?? false;
     const menuOpen = this.menuDrawer?.isOpen() ?? false;
 
@@ -4519,6 +4619,284 @@ export class GardenScene extends Phaser.Scene {
   /**
    * Subtle diagonal golden sunbeams (day/sunset, non-drizzle) + seasonal Winter frost drifts & Tết glowing lanterns.
    */
+  private syncKittenActors(): void {
+    for (const k of this.kittenActors) {
+      k.img.destroy();
+      k.shadow.destroy();
+    }
+    this.kittenActors = [];
+    if (this.milkBowlImg) {
+      this.milkBowlImg.destroy();
+      this.milkBowlImg = null;
+    }
+
+    const list = store.state.nursery?.kittens ?? [];
+    if (list.length === 0 || !this.textures.exists('kittens_sheet')) return;
+
+    // Interactive ceramic milk saucer nestled in Mochi's Meadow
+    if (this.textures.exists('festival_props')) {
+      const bowl = this.add
+        .image(176, 152, 'festival_props', FESTIVAL_PROP_FRAME.milkBowl)
+        .setOrigin(0.5, 29 / 32)
+        .setScale(0.72)
+        .setDepth(152)
+        .setInteractive({ useHandCursor: true });
+      bowl.on('pointerup', (ptr: Phaser.Input.Pointer) => {
+        if (ptr.rightButtonReleased() || this.photoModeActive || this.isAnyOverlayOpen()) return;
+        sound.unlock();
+        sound.kittenMew();
+        this.openNurseryOverlay('kittens');
+      });
+      this.milkBowlImg = bowl;
+    }
+
+    const spawns: readonly [number, number][] = [
+      [158, 162],
+      [204, 174],
+      [142, 184],
+      [234, 192],
+      [194, 128],
+      [126, 156],
+    ];
+    list.forEach((data, idx) => {
+      const [sx, sy] = spawns[idx % spawns.length];
+      const shadow = this.add.ellipse(sx, sy + 1, 11, 4, 0x161c12, 0.36).setDepth(2);
+      const img = this.add
+        .image(sx, sy, 'kittens_sheet', getKittenFrame(data.coat, idx === 3 ? 3 : 0))
+        .setOrigin(0.5, 14 / 16)
+        .setDepth(sy)
+        .setInteractive({ useHandCursor: true });
+      const actor = {
+        id: data.id,
+        coat: data.coat,
+        mentorCatId: data.mentorCatId,
+        img,
+        shadow,
+        x: sx,
+        y: sy,
+        vx: 0,
+        vy: 0,
+        mode: (idx % 3 === 2 ? 'nap' : 'idle') as 'idle' | 'follow' | 'pounce' | 'nap',
+        timer: 1.5 + idx * 0.8,
+        animPhase: idx * 1.4,
+        facingRight: idx % 2 === 0,
+      };
+      img.on('pointerup', (ptr: Phaser.Input.Pointer) => {
+        if (ptr.rightButtonReleased() || this.photoModeActive || this.isAnyOverlayOpen()) return;
+        sound.unlock();
+        sound.kittenMew();
+        const res = store.petKitten(data.id);
+        if (res.ok) {
+          actor.mode = 'pounce';
+          actor.timer = 0.7;
+          spawnParticleBurst(this, actor.x, actor.y - 8, 2, 5, 0xff9ec2, 20, Math.round(actor.y) + 8);
+          const nm = store.state.settings.lang === 'vi' ? data.nameVi : data.name;
+          spawnFloatingText(this, actor.x, actor.y - 16, `${nm} +${res.affectionGain}♥`, '#ffb8d4', 7);
+          this.refreshHud();
+        }
+      });
+      this.kittenActors.push(actor);
+    });
+  }
+
+  private updateKittenActors(tSec: number, dt: number): void {
+    for (const k of this.kittenActors) {
+      k.animPhase += dt * 5.2;
+      k.timer -= dt;
+      const mentor =
+        this.actors.find((a) => a.breedId === k.mentorCatId) ??
+        this.actors.find((a) => a.isHero) ??
+        this.actors[0];
+      if (k.timer <= 0) {
+        const dist = mentor ? Math.hypot(mentor.x - k.x, mentor.y - k.y) : 0;
+        if (mentor && dist > 56 && dist < 240) {
+          k.mode = 'follow';
+          k.timer = 2.0 + Math.random() * 1.6;
+        } else {
+          const roll = Math.random();
+          k.mode = roll < 0.34 ? 'nap' : roll < 0.62 ? 'idle' : 'pounce';
+          k.timer = 1.6 + Math.random() * 2.2;
+        }
+      }
+      if (k.mode === 'follow' && mentor) {
+        const dx = mentor.x - 16 - k.x;
+        const dy = mentor.y + 8 - k.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 14) {
+          const sp = 34;
+          const nx = k.x + (dx / d) * sp * dt;
+          const ny = k.y + (dy / d) * sp * dt;
+          if (!this.isInsidePond(nx, ny, 8) && !this.isInsideCove(nx, ny, 8)) {
+            k.x = Phaser.Math.Clamp(nx, 28, SANCTUARY_W - 28);
+            k.y = Phaser.Math.Clamp(ny, 48, SANCTUARY_H - 28);
+          }
+          k.facingRight = dx >= 0;
+        } else {
+          k.mode = 'idle';
+          k.timer = 1.4;
+        }
+      }
+      const col: 0 | 1 | 2 | 3 =
+        k.mode === 'nap'
+          ? 3
+          : k.mode === 'pounce'
+            ? 2
+            : k.mode === 'follow'
+              ? (Math.floor(k.animPhase * 1.4) % 2 === 0 ? 1 : 0)
+              : 0;
+      const hopY = k.mode === 'follow' && col === 1 ? -2 : k.mode === 'pounce' ? -Math.abs(Math.sin(tSec * 8 + k.animPhase)) * 2 : 0;
+      k.img
+        .setFrame(getKittenFrame(k.coat, col))
+        .setFlipX(!k.facingRight)
+        .setPosition(Math.round(k.x), Math.round(k.y + hopY))
+        .setDepth(Math.round(k.y));
+      k.shadow.setPosition(Math.round(k.x), Math.round(k.y + 1));
+    }
+  }
+
+  private rebuildFestivalLayer(): void {
+    for (const p of this.festivalProps) p.destroy();
+    this.festivalProps = [];
+    for (const l of this.skyLanterns) l.img.destroy();
+    this.skyLanterns = [];
+    if (this.festivalGfx?.active) this.festivalGfx.clear();
+
+    const active = store.state.festivals?.activeFestival ?? 'none';
+    const def = FESTIVAL_MAP[active] ?? FESTIVAL_MAP.none;
+    if (this.festivalGlaze?.active) {
+      this.festivalGlaze.setFillStyle(def.skyGlazeHex, def.skyGlazeAlpha);
+    }
+    if (active === 'none' || !this.textures.exists('festival_props')) return;
+
+    if (active === 'lantern_night') {
+      const seeds: readonly [number, number, number, number][] = [
+        [72, 118, 9, 0.72],
+        [136, 74, 7, 0.86],
+        [214, 96, 8, 0.68],
+        [296, 68, 10, 0.92],
+        [364, 112, 7.5, 0.78],
+        [428, 84, 8.5, 0.84],
+        [184, 188, 6.5, 0.65],
+        [326, 152, 7, 0.7],
+      ];
+      seeds.forEach(([lx, ly, sp, sc], idx) => {
+        const img = this.add
+          .image(lx, ly, 'festival_props', FESTIVAL_PROP_FRAME.skyLantern)
+          .setScale(sc)
+          .setDepth(645)
+          .setInteractive({ useHandCursor: true });
+        img.on('pointerup', (ptr: Phaser.Input.Pointer) => {
+          if (ptr.rightButtonReleased() || this.photoModeActive || this.isAnyOverlayOpen()) return;
+          sound.unlock();
+          sound.festivalChime();
+          store.recordLanternReleased();
+          spawnParticleBurst(this, img.x, img.y, 2, 6, 0xffe27a, 24, 650);
+          spawnFloatingText(this, img.x, img.y - 12, '★ +2g WISH!', '#ffe88a', 7);
+          this.refreshHud();
+        });
+        this.skyLanterns.push({ img, x: lx, y: ly, speed: sp, phase: idx * 1.35, scale: sc });
+      });
+    } else if (active === 'sakura_picnic') {
+      const mat = this.add
+        .image(186, 198, 'festival_props', FESTIVAL_PROP_FRAME.picnicMat)
+        .setOrigin(0.5, 29 / 32)
+        .setScale(1.15)
+        .setDepth(18);
+      this.festivalProps.push(mat);
+    } else if (active === 'harvest_moon') {
+      const stand = this.add
+        .image(252, 184, 'festival_props', FESTIVAL_PROP_FRAME.dangoStand)
+        .setOrigin(0.5, 29 / 32)
+        .setDepth(184)
+        .setInteractive({ useHandCursor: true });
+      stand.on('pointerup', (ptr: Phaser.Input.Pointer) => {
+        if (ptr.rightButtonReleased() || this.photoModeActive || this.isAnyOverlayOpen()) return;
+        sound.unlock();
+        sound.comboChime(5, true);
+        spawnFloatingText(
+          this,
+          252,
+          158,
+          store.state.settings.lang === 'vi' ? 'Bánh dango ngọt lịm! ★' : 'Sweet harvest dango! ★',
+          '#fff0a6',
+          7,
+        );
+      });
+      this.festivalProps.push(stand);
+    }
+  }
+
+  private drawFestivalFx(tSec: number, dt: number): void {
+    const g = this.festivalGfx;
+    if (!g?.active) return;
+    g.clear();
+    const active = store.state.festivals?.activeFestival ?? 'none';
+    if (active === 'none') return;
+
+    if (active === 'lantern_night') {
+      // Cozy catenary warm festival string lights arched across NW meadow
+      const drawString = (x1: number, y1: number, x2: number, y2: number, sag: number, count: number) => {
+        g.lineStyle(1, 0x241729, 0.72);
+        let px = x1;
+        let py = y1;
+        for (let i = 1; i <= count; i++) {
+          const u = i / count;
+          const nx = x1 + (x2 - x1) * u;
+          const ny = y1 + (y2 - y1) * u + Math.sin(u * Math.PI) * sag;
+          g.lineBetween(px, py, nx, ny);
+          px = nx;
+          py = ny;
+          if (i < count) {
+            const pulse = 0.78 + 0.22 * Math.sin(tSec * 3.4 + i * 1.1);
+            g.fillStyle(0xffa938, 0.16 * pulse);
+            g.fillCircle(nx, ny + 1, 7);
+            g.fillStyle(0xffe680, 0.95 * pulse);
+            g.fillCircle(nx, ny + 1, 1.5);
+          }
+        }
+      };
+      drawString(44, 52, 152, 46, 12, 7);
+      drawString(152, 46, 266, 56, 14, 7);
+      drawString(266, 56, 434, 62, 14, 8);
+
+      // Gently drifting rising glowing paper sky lanterns + pond shimmer reflections
+      for (const l of this.skyLanterns) {
+        l.y -= l.speed * dt;
+        if (l.y < -22) l.y = 258;
+        const drawX = l.x + Math.sin(tSec * 0.9 + l.phase) * 7;
+        const pulse = 0.85 + 0.15 * Math.sin(tSec * 4.2 + l.phase);
+        g.fillStyle(0xff9e32, 0.11 * pulse);
+        g.fillCircle(drawX, l.y, 18 * l.scale);
+        g.fillStyle(0xffd866, 0.18 * pulse);
+        g.fillCircle(drawX, l.y, 10 * l.scale);
+        l.img.setPosition(Math.round(drawX), Math.round(l.y));
+      }
+
+      // Warm golden shimmer reflection discs resting softly on NW Koi Pond
+      g.fillStyle(0xffc95e, 0.14);
+      g.fillEllipse(324, 142, 22, 6);
+      g.fillEllipse(366, 156, 18, 5);
+    } else if (active === 'sakura_picnic') {
+      // Swirling pink cherry blossom petals across meadow
+      for (let i = 0; i < 16; i++) {
+        const px = ((i * 53 + tSec * (14 + (i % 4) * 3)) % 490) - 5;
+        const py = ((i * 37 + tSec * (11 + (i % 3) * 4)) % 256) + 4;
+        g.fillStyle(i % 2 === 0 ? 0xffb8d4 : 0xffe6f0, 0.88);
+        g.fillRect(Math.round(px), Math.round(py), 2, 2);
+      }
+    } else if (active === 'harvest_moon') {
+      // Radiant full moon reflection shimmering in NW Koi Pond
+      const sway = Math.sin(tSec * 2.1) * 2;
+      g.fillStyle(0xffe878, 0.18);
+      g.fillCircle(342, 148, 18);
+      g.fillStyle(0xfff2a8, 0.36);
+      g.fillEllipse(342 + sway * 0.4, 148, 22, 12);
+      g.fillStyle(0xfffbe0, 0.55);
+      g.fillRect(Math.round(335 + sway), 146, 14, 2);
+      g.fillRect(Math.round(338 - sway * 0.6), 150, 9, 1);
+    }
+  }
+
   private drawSunbeamsAndSeasonAccents(tSec: number): void {
     const sb = this.sunbeamGfx;
     if (sb?.active) {
@@ -4981,6 +5359,8 @@ export class GardenScene extends Phaser.Scene {
 
     this.updateSkyTint(tSec);
     this.drawSunbeamsAndSeasonAccents(tSec);
+    this.drawFestivalFx(tSec, dt);
+    this.updateKittenActors(tSec, dt);
     this.drawAnimatedPond(tSec, dt);
     this.drawSanctuaryFx(tSec, dt);
     this.drawCornerMinimap(tSec);

@@ -736,6 +736,22 @@ export class SoundEngine {
     this.tone(523.25, 0.12, 'triangle', g * 0.14, 0.005, 783.99);
     this.tone(783.99, 0.16, 'sine', g * 0.12, 0.005, 1046.5, 0.045);
   }
+
+  kittenMew(): void {
+    const g = this.sfxGain();
+    // Tiny high-pitched joyful baby kitten squeak-mew!
+    const base = 920 + Math.random() * 140;
+    this.tone(base, 0.085, 'sine', g * 0.15, 0.008, base * 1.42);
+    this.tone(base * 1.38, 0.095, 'triangle', g * 0.12, 0.006, base * 1.05, 0.055);
+  }
+
+  festivalChime(): void {
+    const g = this.sfxGain();
+    // Warm pentatonic paper-lantern evening chime arpeggio
+    [523.25, 659.25, 783.99, 987.77, 1318.5].forEach((hz, i) => {
+      this.tone(hz, 0.34, 'sine', g * 0.13, 0.012, undefined, i * 0.075);
+    });
+  }
 }
 
 export const sound = new SoundEngine();

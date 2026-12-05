@@ -292,6 +292,16 @@ const EN = {
   bonsaiSpecies: 'SPECIES',
   bonsaiHarmony: 'HARMONY',
   bonsaiHint: 'Click overgrown wild twigs to snip • Avoid buds • Mist x3!',
+  // Kitten Nursery & Evening Sanctuary Festivals
+  nurseryBtn: 'KITTENS',
+  nurseryTitle: 'KITTEN NURSERY',
+  festivalBtn: 'FESTIVALS',
+  festivalTitle: 'SANCTUARY FESTIVALS',
+  milkBowlBtn: 'MILK BOWL (15g)',
+  adoptBtn: 'ADOPT',
+  hostBtn: 'HOST ★',
+  activeTag: 'ACTIVE ✓',
+  geneticsBtn: 'PAIR ADOPT',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -588,6 +598,16 @@ const VI: Record<I18nKey, string> = {
   bonsaiSpecies: 'GIỐNG CÂY',
   bonsaiHarmony: 'HÀI HÒA',
   bonsaiHint: 'Bấm cành mọc thừa để tỉa • Giữ nụ hoa • Phun sương 3 lần!',
+  // Kitten Nursery & Evening Sanctuary Festivals
+  nurseryBtn: 'MÈO CON',
+  nurseryTitle: 'NHÀ TRẺ MÈO CON',
+  festivalBtn: 'LỄ HỘI',
+  festivalTitle: 'LỄ HỘI ĐÊM VƯỜN',
+  milkBowlBtn: 'RÓT SỮA (15g)',
+  adoptBtn: 'NUÔI',
+  hostBtn: 'MỞ TIỆC ★',
+  activeTag: 'ĐANG MỞ ✓',
+  geneticsBtn: 'LAI GIỐNG',
 };
 
 export function t(lang: Lang, key: I18nKey): string {

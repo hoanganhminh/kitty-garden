@@ -90,6 +90,29 @@ import {
   sanitizeRegattaState,
   stepRegattaRun,
 } from '../src/systems/regattaSim.ts';
+import {
+  FESTIVALS,
+  FESTIVAL_PROP_FRAME,
+  createDefaultFestivalState,
+  getSuggestedFestival,
+  hostSanctuaryFestival,
+  isValidFestival,
+  sanitizeFestivalState,
+} from '../src/systems/festivals.ts';
+import {
+  KITTEN_COATS,
+  KITTEN_TRAITS,
+  MAX_ADOPTED_KITTENS,
+  PRESET_KITTEN_NAMES,
+  adoptKitten,
+  computeKittenPerks,
+  createDefaultNurseryState,
+  feedNurseryMilkBowl,
+  getKittenFrame,
+  inheritKittenCoat,
+  petAdoptedKitten,
+  sanitizeNurseryState,
+} from '../src/systems/kittenTraits.ts';
 import { BENTO_CATALOG } from '../src/data/bento.ts';
 import { CAT_BREEDS, pickCatBark, type CatBarkContext } from '../src/data/cats.ts';
 import { HATS, HAT_MAP, SEASONAL_HAT_IDS, TRAILS, WEAPONS, WEAPON_MAP } from '../src/data/cosmetics.ts';
@@ -1249,8 +1272,8 @@ describe('Wardrobe Expansion, Cat Roster, Bentos & Hibachi Fish Grill', () => {
     expect(practiceFeast.bonusCoins).toBeLessThan(legendFeast.bonusCoins);
   });
 
-  it('has 43 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
-    expect(ACHIEVEMENTS).toHaveLength(43);
+  it('has 45 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
+    expect(ACHIEVEMENTS).toHaveLength(45);
 
     const s = createInitialGameState();
     // Initial non-'none' cosmetics = 2 (knight_helm, knight_sword). Add 5 more -> 7 (still locked)
@@ -3889,6 +3912,137 @@ describe('Sprint 22 (GOAL-21) — Mini-Game #5: Paper Boat Regatta & Zen Bonsai 
     const texts: string[] = [
       ...BOAT_SKINS.flatMap((b) => [b.name, b.nameVi]),
       ...BONSAI_SPECIES.flatMap((s) => [s.name, s.nameVi, s.flavor, s.flavorVi]),
+      ...keys.flatMap((k) => [t('en', k), t('vi', k)]),
+    ];
+    const missing: string[] = [];
+    for (const s of texts) {
+      for (const ch of s.normalize('NFC')) {
+        const cp = ch.codePointAt(0)!;
+        if (cp <= 0xffff) {
+          for (const font of fontSets) {
+            if (!font.ids.has(cp)) {
+              missing.push(`${font.fileName}:${ch}(U+${cp.toString(16).toUpperCase().padStart(4, '0')})`);
+            }
+          }
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+});
+
+describe('Sprint 23 (GOAL-22) — Kitten Nursery, Coat Genetics & Evening Sanctuary Festivals', () => {
+  const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+  it('validates 6 kitten coats (24 frames 0..23), 8 traits, deterministic coat inheritance, milk care & cap at 6', () => {
+    expect(KITTEN_COATS).toHaveLength(6);
+    expect(KITTEN_TRAITS).toHaveLength(8);
+    expect(getKittenFrame('tuxedo', 0)).toBe(0);
+    expect(getKittenFrame('starry_ginger', 3)).toBe(23);
+    expect(Object.values(FESTIVAL_PROP_FRAME).sort((a, b) => a - b)).toEqual([0, 1, 2, 3]);
+
+    // Deterministic inheritance
+    const c1 = inheritKittenCoat('mochi', 'sesame', 42);
+    const c2 = inheritKittenCoat('mochi', 'sesame', 42);
+    expect(c1).toBe(c2);
+
+    const nursery = createDefaultNurseryState();
+    // First kitten is 50% off! (tuxedo 80 -> 40g)
+    expect(adoptKitten(nursery, 30, 'tuxedo', ['mochi']).ok).toBe(false);
+    const first = adoptKitten(nursery, 100, 'tuxedo', ['mochi', 'sakura'], 5);
+    expect(first.ok).toBe(true);
+    expect(first.nextCoins).toBe(60);
+    expect(first.kitten?.parents).toEqual(['mochi', 'sakura']);
+
+    const petRes = petAdoptedKitten(nursery, first.kitten!.id);
+    expect(petRes).toEqual({ ok: true, affectionGain: 6, coinGift: 3 });
+
+    const milkRes = feedNurseryMilkBowl(nursery, 50);
+    expect(milkRes).toEqual({ ok: true, fedCount: 1, nextCoins: 35 });
+    expect(nursery.milkBowlsFilled).toBe(1);
+
+    // Fill to MAX_ADOPTED_KITTENS (6) then reject 7th
+    for (let i = 1; i < MAX_ADOPTED_KITTENS; i++) {
+      expect(adoptKitten(nursery, 500, KITTEN_COATS[i].id, ['mochi'], i).ok).toBe(true);
+    }
+    expect(adoptKitten(nursery, 500, 'calico', ['mochi'], 9).reason).toBe('full');
+
+    const perks = computeKittenPerks(nursery.kittens);
+    expect(
+      perks.coinBonusPct + perks.bondBonusFlat + perks.fishLuckPct + perks.cozyBonusFlat,
+    ).toBeGreaterThan(0);
+  });
+
+  it('validates evening festivals, one-time keepsake rewards, save migration, achievements, PNGs & BMFont glyphs', () => {
+    expect(FESTIVALS).toHaveLength(4);
+    expect(isValidFestival('lantern_night')).toBe(true);
+    expect(isValidFestival('disco_party')).toBe(false);
+    expect(['lantern_night', 'sakura_picnic', 'harvest_moon']).toContain(getSuggestedFestival(new Date('2026-12-05')));
+
+    const fest = createDefaultFestivalState();
+    const firstHost = hostSanctuaryFestival(fest, 'lantern_night');
+    expect(firstHost).toEqual({ firstTime: true, rewardCoins: 80 });
+    const secondHost = hostSanctuaryFestival(fest, 'lantern_night');
+    expect(secondHost).toEqual({ firstTime: false, rewardCoins: 0 });
+    expect(fest.claimedKeepsakes).toEqual(['lantern_night']);
+
+    // Achievements
+    const gs = createInitialGameState();
+    adoptKitten(gs.nursery, 500, 'calico', ['mochi']);
+    hostSanctuaryFestival(gs.festivals, 'sakura_picnic');
+    const unlocked = evaluateAchievements(gs).map((a) => a.id);
+    expect(unlocked).toContain('kitten_keeper');
+    expect(unlocked).toContain('festival_host');
+
+    // Legacy & corrupted save migration
+    const legacy = deserializeState(JSON.stringify({ coins: 100 }));
+    expect(legacy.nursery.kittens).toEqual([]);
+    expect(legacy.festivals.activeFestival).toBe('none');
+    expect(sanitizeFestivalState({ activeFestival: 'bad', hostedFestivals: ['harvest_moon', 'harvest_moon', 'bogus'] })).toEqual({
+      activeFestival: 'none',
+      hostedFestivals: ['harvest_moon'],
+      claimedKeepsakes: [],
+      lanternsReleased: 0,
+    });
+    const cleanNurs = sanitizeNurseryState({
+      kittens: Array.from({ length: 10 }, (_, i) => ({ id: `k${i}`, coat: 'ghost', trait: 'bad', name: 'Mew' })),
+      milkBowlsFilled: -4,
+    });
+    expect(cleanNurs.kittens).toHaveLength(MAX_ADOPTED_KITTENS);
+    expect(cleanNurs.kittens[0].coat).toBe('calico');
+    expect(cleanNurs.milkBowlsFilled).toBe(0);
+
+    // Assets exist
+    for (const file of ['kittens_sheet.png', 'festival_props.png'] as const) {
+      const full = join(rootDir, 'public', 'assets', 'sprites', file);
+      expect(existsSync(full), `missing ${file}`).toBe(true);
+      expect(statSync(full).size, `empty ${file}`).toBeGreaterThan(0);
+    }
+
+    // Zero missing EN/VI BMFont glyphs
+    const fontFiles = ['pixel_sm_outline.xml', 'pixel_sm_plain.xml', 'pixel_lg_outline.xml'] as const;
+    const fontSets = fontFiles.map((fileName) => {
+      const xml = readFileSync(join(rootDir, 'public', 'assets', 'fonts', fileName), 'utf8');
+      const ids = new Set<number>();
+      for (const m of xml.matchAll(/<char\s+id="(\d+)"/g)) ids.add(Number(m[1]));
+      return { fileName, ids };
+    });
+    const keys: I18nKey[] = [
+      'nurseryBtn',
+      'nurseryTitle',
+      'festivalBtn',
+      'festivalTitle',
+      'milkBowlBtn',
+      'adoptBtn',
+      'hostBtn',
+      'activeTag',
+      'geneticsBtn',
+    ];
+    const texts: string[] = [
+      ...KITTEN_COATS.flatMap((c) => [c.name, c.nameVi]),
+      ...KITTEN_TRAITS.flatMap((tr) => [tr.name, tr.nameVi, tr.perkEn, tr.perkVi]),
+      ...PRESET_KITTEN_NAMES.flatMap((n) => [n.en, n.vi]),
+      ...FESTIVALS.flatMap((f) => [f.name, f.nameVi, f.desc, f.descVi, f.keepsakeEn, f.keepsakeVi]),
       ...keys.flatMap((k) => [t('en', k), t('vi', k)]),
     ];
     const missing: string[] = [];

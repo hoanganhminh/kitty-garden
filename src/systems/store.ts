@@ -32,6 +32,13 @@ import {
   type BoatSkinId,
   type RegattaRunState,
 } from './regattaSim.ts';
+import { hostSanctuaryFestival as hostFestivalPure, type FestivalId } from './festivals.ts';
+import {
+  adoptKitten as adoptKittenPure,
+  feedNurseryMilkBowl as feedMilkPure,
+  petAdoptedKitten as petKittenPure,
+  type KittenCoatId,
+} from './kittenTraits.ts';
 import {
   buyOrSelectSurface,
   buyOrToggleFurniture,
@@ -506,6 +513,48 @@ class GameStore {
     this.state.coins += Math.max(0, Math.floor(res.rewardCoins));
     this.emit(true);
     return res;
+  }
+
+  adoptKitten(coat: KittenCoatId, seed = Math.floor(Math.random() * 1000)) {
+    const res = adoptKittenPure(this.state.nursery, this.state.coins, coat, this.state.ownedCats, seed);
+    if (res.ok) {
+      this.state.coins = res.nextCoins;
+      this.emit(true);
+    }
+    return res;
+  }
+
+  petKitten(kittenId: string) {
+    const res = petKittenPure(this.state.nursery, kittenId);
+    if (res.ok) {
+      this.state.coins += res.coinGift;
+      this.emit(true);
+    }
+    return res;
+  }
+
+  feedKittensMilk() {
+    const res = feedMilkPure(this.state.nursery, this.state.coins);
+    if (res.ok) {
+      this.state.coins = res.nextCoins;
+      this.emit(true);
+    }
+    return res;
+  }
+
+  hostFestival(id: FestivalId) {
+    const res = hostFestivalPure(this.state.festivals, id);
+    if (res.rewardCoins > 0) {
+      this.state.coins += res.rewardCoins;
+    }
+    this.emit(true);
+    return res;
+  }
+
+  recordLanternReleased(): void {
+    this.state.festivals.lanternsReleased += 1;
+    this.state.coins += 2;
+    this.emit();
   }
 
   collectGrassSecret(coins: number, bond = 1): void {

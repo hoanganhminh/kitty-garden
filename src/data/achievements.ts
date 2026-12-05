@@ -52,6 +52,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'relic_curator', title: 'Relic Curator', titleVi: 'Giám Tuyển Cổ Vật', desc: 'Discover 4+ underground Museum Relics.', descVi: 'Khám phá 4+ Cổ Vật Bảo Tàng dưới lòng đất.', rewardCoins: 180, iconFrame: 7 },
   { id: 'origami_skipper', title: 'Origami Skipper', titleVi: 'Thuyền Trưởng Giấy', desc: 'Finish a race in Paper Boat Regatta.', descVi: 'Về đích trong cuộc Đua Thuyền Giấy.', rewardCoins: 65, iconFrame: 4 },
   { id: 'zen_pruner', title: 'Zen Bonsai Master', titleVi: 'Nghệ Nhân Bonsai', desc: 'Trim a bonsai to 85%+ harmony.', descVi: 'Cắt tỉa một chậu bonsai đạt 85%+ hài hòa.', rewardCoins: 75, iconFrame: 9 },
+  { id: 'kitten_keeper', title: 'Kitten Nurturer', titleVi: 'Bảo Mẫu Mèo Con', desc: 'Adopt your first tiny sanctuary kitten!', descVi: 'Nhận nuôi bé mèo con đầu tiên trong vườn!', rewardCoins: 70, iconFrame: 2 },
+  { id: 'festival_host', title: 'Evening Festival Host', titleVi: 'Chủ Tiệc Đêm Rằm', desc: 'Host any rotating Sanctuary Festival.', descVi: 'Tổ chức một Lễ Hội Đêm tại khu vườn.', rewardCoins: 85, iconFrame: 6 },
 ];
 
 export const ACHIEVEMENT_MAP = Object.fromEntries(

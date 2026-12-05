@@ -21,7 +21,9 @@ export type MenuModalKind =
   | 'decor'
   | 'fishdex'
   | 'achievements'
-  | 'settings';
+  | 'settings'
+  | 'nursery'
+  | 'festivals';
 
 export interface MenuDrawerCallbacks {
   onGoScene: (sceneKey: string, payload?: object) => void;
@@ -807,9 +809,31 @@ export class MenuDrawerController {
           this.callbacks.onOpenModal('achievements');
         },
       },
+      {
+        labelEn: 'KITTENS',
+        labelVi: 'MÈO CON',
+        fillHex: 0x82445b,
+        hoverHex: 0xa35672,
+        borderHex: 0xffbdd4,
+        onClick: () => {
+          this.close();
+          this.callbacks.onOpenModal('nursery');
+        },
+      },
+      {
+        labelEn: 'FESTIVALS',
+        labelVi: 'LỄ HỘI',
+        fillHex: 0x5c3b75,
+        hoverHex: 0x764c96,
+        borderHex: 0xffe27a,
+        onClick: () => {
+          this.close();
+          this.callbacks.onOpenModal('festivals');
+        },
+      },
     ];
 
-    this.renderCardGrid(root, lang, PANEL_Y + 147, cards);
+    this.renderCardGrid(root, lang, PANEL_Y + 147, cards, 4);
   }
 
   private renderFooter(root: Phaser.GameObjects.Container, lang: Lang): void {

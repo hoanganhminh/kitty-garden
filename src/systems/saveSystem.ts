@@ -1,6 +1,8 @@
 import { sanitizeBonsaiState } from './bonsaiSim.ts';
 import { sanitizeCavernState } from './cavernSim.ts';
 import { sanitizeCottageState } from './cottageLayout.ts';
+import { sanitizeFestivalState } from './festivals.ts';
+import { sanitizeNurseryState } from './kittenTraits.ts';
 import { sanitizeRegattaState } from './regattaSim.ts';
 import type { DailyQuestBoard, DailyQuestItem } from './dailyQuests.ts';
 import {
@@ -132,6 +134,8 @@ export function deserializeState(raw: string | null): GameStateData {
       cavern: sanitizeCavernState(parsed.cavern),
       regatta: sanitizeRegattaState(parsed.regatta),
       bonsai: sanitizeBonsaiState(parsed.bonsai),
+      nursery: sanitizeNurseryState(parsed.nursery),
+      festivals: sanitizeFestivalState(parsed.festivals),
       unlockedSpots: Array.isArray(parsed.unlockedSpots) ? Array.from(new Set(['harbor', 'pond', ...parsed.unlockedSpots])) : fallback.unlockedSpots,
       ownedRods: Array.isArray(parsed.ownedRods) ? Array.from(new Set(['bamboo', ...parsed.ownedRods])) : fallback.ownedRods,
       equippedRod: parsed.equippedRod ?? fallback.equippedRod,
