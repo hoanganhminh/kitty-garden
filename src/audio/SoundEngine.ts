@@ -713,6 +713,29 @@ export class SoundEngine {
     this.tone(880, 0.22, 'sine', g * 0.11, 0.01, 1174, 0.07);
     this.noise(0.09, 1600, g * 0.05, 1.4);
   }
+
+  snip(): void {
+    const g = this.sfxGain();
+    // Crisp wooden bonsai-shears double-clip
+    this.noise(0.032, 3200, g * 0.16, 2.5);
+    this.tone(920, 0.03, 'triangle', g * 0.1, 0.001, 460);
+    this.noise(0.025, 2600, g * 0.09, 2.0, 0.028);
+  }
+
+  waterMist(): void {
+    const g = this.sfxGain();
+    // Gentle fine spray spritz + tiny shimmering dew chime
+    this.noise(0.18, 4200, g * 0.11, 0.9);
+    this.tone(1174.66, 0.14, 'sine', g * 0.08, 0.01, 1568, 0.04);
+  }
+
+  boatBoost(): void {
+    const g = this.sfxGain();
+    // Breezy rushing brook chevron tailwind whoosh + cheerful chord
+    this.noise(0.16, 1750, g * 0.12, 1.1);
+    this.tone(523.25, 0.12, 'triangle', g * 0.14, 0.005, 783.99);
+    this.tone(783.99, 0.16, 'sine', g * 0.12, 0.005, 1046.5, 0.045);
+  }
 }
 
 export const sound = new SoundEngine();

@@ -1,5 +1,7 @@
+import { sanitizeBonsaiState } from './bonsaiSim.ts';
 import { sanitizeCavernState } from './cavernSim.ts';
 import { sanitizeCottageState } from './cottageLayout.ts';
+import { sanitizeRegattaState } from './regattaSim.ts';
 import type { DailyQuestBoard, DailyQuestItem } from './dailyQuests.ts';
 import {
   DECOR_MAX_X,
@@ -128,6 +130,8 @@ export function deserializeState(raw: string | null): GameStateData {
       placedDecor: sanitizePlacedDecor(parsed.placedDecor) ?? fallback.placedDecor,
       cottage: sanitizeCottageState(parsed.cottage),
       cavern: sanitizeCavernState(parsed.cavern),
+      regatta: sanitizeRegattaState(parsed.regatta),
+      bonsai: sanitizeBonsaiState(parsed.bonsai),
       unlockedSpots: Array.isArray(parsed.unlockedSpots) ? Array.from(new Set(['harbor', 'pond', ...parsed.unlockedSpots])) : fallback.unlockedSpots,
       ownedRods: Array.isArray(parsed.ownedRods) ? Array.from(new Set(['bamboo', ...parsed.ownedRods])) : fallback.ownedRods,
       equippedRod: parsed.equippedRod ?? fallback.equippedRod,

@@ -567,17 +567,18 @@ export class MenuDrawerController {
     lang: Lang,
     topRowCenterY: number,
     cards: readonly MenuCardSpec[],
+    cols: 3 | 4 = 3,
   ): void {
     const s = this.scene;
     const startX = PANEL_X + 12;
-    const cardW = 128;
+    const cardW = cols === 4 ? 96 : 128;
     const cardH = 24;
-    const gapX = 8;
+    const gapX = cols === 4 ? 5 : 8;
     const gapY = 5;
 
     cards.forEach((spec, idx) => {
-      const col = idx % 3;
-      const row = Math.floor(idx / 3);
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
       const bx = startX + cardW / 2 + col * (cardW + gapX);
       const by = topRowCenterY + row * (cardH + gapY);
 
@@ -588,7 +589,7 @@ export class MenuDrawerController {
         h: cardH,
         label: lang === 'vi' ? spec.labelVi : spec.labelEn,
         fontSize: 8,
-        iconFrame: spec.iconFrame,
+        iconFrame: cols === 4 ? undefined : spec.iconFrame,
         fillHex: spec.fillHex,
         hoverHex: spec.hoverHex,
         borderHex: spec.borderHex,
@@ -699,9 +700,31 @@ export class MenuDrawerController {
           this.callbacks.onGoScene('FireflyScene');
         },
       },
+      {
+        labelEn: 'REGATTA',
+        labelVi: 'THUYỀN GIẤY',
+        fillHex: 0x226878,
+        hoverHex: 0x2d8599,
+        borderHex: 0x9cf0f5,
+        onClick: () => {
+          this.close();
+          this.callbacks.onGoScene('RegattaScene');
+        },
+      },
+      {
+        labelEn: 'BONSAI',
+        labelVi: 'BONSAI',
+        fillHex: 0x5c3e59,
+        hoverHex: 0x785274,
+        borderHex: 0xffb8d4,
+        onClick: () => {
+          this.close();
+          this.callbacks.onGoScene('BonsaiScene');
+        },
+      },
     ];
 
-    this.renderCardGrid(root, lang, PANEL_Y + 79, cards);
+    this.renderCardGrid(root, lang, PANEL_Y + 79, cards, 4);
   }
 
   private renderSanctuarySection(root: Phaser.GameObjects.Container, lang: Lang): void {

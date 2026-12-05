@@ -112,6 +112,10 @@ function isConditionMet(state: GameStateData, id: string): boolean {
       return (state.cavern?.geodesCracked ?? 0) >= 1;
     case 'relic_curator':
       return (state.cavern?.foundRelics?.length ?? 0) >= 4;
+    case 'origami_skipper':
+      return (state.regatta?.racesCompleted ?? 0) >= 1;
+    case 'zen_pruner':
+      return (state.bonsai?.bestHarmony ?? 0) >= 85;
     default:
       return false;
   }

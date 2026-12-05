@@ -279,6 +279,19 @@ const EN = {
   cavernEnterHint: 'ENTER CAVERN',
   cavernWarpHome: 'HOME (KEEP LOOT)',
   cavernHint: 'A/D Move • Click / SPACE near ore to swing in gold ring!',
+  // Mini-Game #5: Paper Boat Regatta & Zen Bonsai Trim
+  regattaBtn: 'REGATTA',
+  regattaTitle: 'PAPER BOAT REGATTA',
+  regattaBoats: 'BOATS',
+  regattaRace: 'RACE AGAIN',
+  regattaHint: 'W/S or Drag vertically • Ride cyan chevrons • Dodge swirls!',
+  bonsaiBtn: 'BONSAI',
+  bonsaiTitle: 'ZEN BONSAI TRIM',
+  bonsaiMist: 'MIST',
+  bonsaiFinish: 'FINISH ★',
+  bonsaiSpecies: 'SPECIES',
+  bonsaiHarmony: 'HARMONY',
+  bonsaiHint: 'Click overgrown wild twigs to snip • Avoid buds • Mist x3!',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -562,6 +575,19 @@ const VI: Record<I18nKey, string> = {
   cavernEnterHint: 'VÀO HANG',
   cavernWarpHome: 'VỀ VƯỜN (GIỮ ĐỒ)',
   cavernHint: 'A/D Di chuyển • Bấm / SPACE gần mỏ đúng vòng vàng!',
+  // Mini-Game #5: Paper Boat Regatta & Zen Bonsai Trim
+  regattaBtn: 'THUYỀN GIẤY',
+  regattaTitle: 'ĐUA THUYỀN GIẤY',
+  regattaBoats: 'THUYỀN',
+  regattaRace: 'ĐUA LẠI',
+  regattaHint: 'W/S hoặc Kéo lên/xuống • Đón luồng xanh • Né xoáy nước!',
+  bonsaiBtn: 'BONSAI',
+  bonsaiTitle: 'CẮT TỈA BONSAI',
+  bonsaiMist: 'PHUN SƯƠNG',
+  bonsaiFinish: 'XONG ★',
+  bonsaiSpecies: 'GIỐNG CÂY',
+  bonsaiHarmony: 'HÀI HÒA',
+  bonsaiHint: 'Bấm cành mọc thừa để tỉa • Giữ nụ hoa • Phun sương 3 lần!',
 };
 
 export function t(lang: Lang, key: I18nKey): string {

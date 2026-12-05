@@ -9,6 +9,7 @@ import { attachAtmospherePostFX, updateAtmosphereUniforms, type CozyAtmospherePo
 import { playSceneEnterTransition, transitionToScene, type TransitionStyle } from '../fx/PixelTransition.ts';
 import { WeatherLayer } from '../fx/WeatherLayer.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
+import { BOAT_SKIN_MAP } from '../systems/regattaSim.ts';
 import {
   GARDEN_ZONES,
   SANCTUARY_H,
@@ -1644,6 +1645,37 @@ export class GardenScene extends Phaser.Scene {
         const bud = this.add.image(lx, ly, 'pond_rim_details', 5).setDepth(9);
         this.lilyPads.push({ img: bud, baseY: ly, phase: lx * 0.07 });
       }
+    }
+
+    // KG-213: Live floating Origami Paper Boat trophy on NW Koi Pond (tap -> RegattaScene!)
+    const pondBoatId = store.state.regatta?.pondBoat;
+    if (pondBoatId && pondBoatId !== 'none' && this.textures.exists('regatta_sheet')) {
+      const skin = BOAT_SKIN_MAP[pondBoatId] ?? BOAT_SKIN_MAP.newsprint;
+      const boatImg = this.add
+        .image(312, 128, 'regatta_sheet', skin.frame)
+        .setScale(0.64)
+        .setDepth(13)
+        .setInteractive({ useHandCursor: true });
+      this.lilyPads.push({ img: boatImg, baseY: 128, phase: 1.7 });
+      this.tweens.add({
+        targets: boatImg,
+        x: 332,
+        duration: 4200,
+        ease: 'Sine.InOut',
+        yoyo: true,
+        repeat: -1,
+        onYoyo: () => boatImg.setFlipX(true),
+        onRepeat: () => boatImg.setFlipX(false),
+      });
+      boatImg.on('pointerup', (ptr: Phaser.Input.Pointer, _lx: number, _ly: number, ev: Phaser.Types.Input.EventData) => {
+        if (ptr.rightButtonReleased()) return;
+        if (this.photoModeActive || this.isAnyOverlayOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
+        ev.stopPropagation();
+        sound.unlock();
+        sound.boatBoost();
+        this.ripples.push({ x: boatImg.x, y: boatImg.y + 4, r: 2, maxR: 16, alpha: 0.9 });
+        this.time.delayedCall(140, () => transitionToScene(this, 'RegattaScene', {}, 'bayer'));
+      });
     }
 
     // Subtle floating "FISH" hover cue beside NW pond (crisp BitmapText, hidden in Photo Mode!)

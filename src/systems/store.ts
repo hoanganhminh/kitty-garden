@@ -17,9 +17,21 @@ import { platform } from '../platform/PlatformAdapter.ts';
 import type { PickaxeId } from '../data/relics.ts';
 import { evaluateAchievements } from './achievements.ts';
 import {
+  buyOrSelectBonsaiSpecies as buyOrSelectBonsaiSpeciesPure,
+  finalizeBonsaiSession as finalizeBonsaiSessionPure,
+  type BonsaiSessionState,
+  type BonsaiSpeciesId,
+} from './bonsaiSim.ts';
+import {
   buyOrEquipPickaxe as buyOrEquipPickaxePure,
   sellAllCavernOres as sellAllCavernOresPure,
 } from './cavernSim.ts';
+import {
+  applyRegattaResult as applyRegattaResultPure,
+  buyOrSelectBoat as buyOrSelectBoatPure,
+  type BoatSkinId,
+  type RegattaRunState,
+} from './regattaSim.ts';
 import {
   buyOrSelectSurface,
   buyOrToggleFurniture,
@@ -455,6 +467,45 @@ class GameStore {
       this.state.coins += Math.floor(bonusCoins);
     }
     this.emit(true);
+  }
+
+  buyOrSelectBoat(id: BoatSkinId): { ok: boolean; purchased: boolean } {
+    const res = buyOrSelectBoatPure(this.state.regatta, this.state.coins, id);
+    if (res.ok) {
+      this.state.coins = res.nextCoins;
+      this.emit(true);
+    }
+    return { ok: res.ok, purchased: res.purchased };
+  }
+
+  setPondBoat(id: BoatSkinId | 'none'): void {
+    if (id === 'none' || this.state.regatta.ownedBoats.includes(id)) {
+      this.state.regatta.pondBoat = id;
+      this.emit(true);
+    }
+  }
+
+  recordRegattaFinish(run: RegattaRunState): { isNewBestTime: boolean; isNewBestScore: boolean } {
+    const res = applyRegattaResultPure(this.state.regatta, run);
+    this.state.coins += Math.max(0, Math.floor(run.rewardCoins));
+    this.emit(true);
+    return res;
+  }
+
+  buyOrSelectBonsaiSpecies(id: BonsaiSpeciesId): { ok: boolean; purchased: boolean } {
+    const res = buyOrSelectBonsaiSpeciesPure(this.state.bonsai, this.state.coins, id);
+    if (res.ok) {
+      this.state.coins = res.nextCoins;
+      this.emit(true);
+    }
+    return { ok: res.ok, purchased: res.purchased };
+  }
+
+  recordBonsaiFinish(session: BonsaiSessionState) {
+    const res = finalizeBonsaiSessionPure(session, this.state.bonsai);
+    this.state.coins += Math.max(0, Math.floor(res.rewardCoins));
+    this.emit(true);
+    return res;
   }
 
   collectGrassSecret(coins: number, bond = 1): void {

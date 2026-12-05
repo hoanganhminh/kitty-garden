@@ -996,6 +996,14 @@ export class PortraitDeck {
         const parts = [s.zoneLabel || `${t(lang, 'cavernFloor')} 1`, s.seasonLabel].filter(Boolean);
         return { text: `◈ ${t(lang, 'cavernTitle')} • ${parts.join(' • ')}`, alert: false };
       }
+      case 'RegattaScene': {
+        const sub = s.seasonLabel ? ` • ${s.seasonLabel}` : '';
+        return { text: `★ ${t(lang, 'regattaTitle')}${sub}`, alert: false };
+      }
+      case 'BonsaiScene': {
+        const sub = s.seasonLabel ? ` • ${s.seasonLabel}` : '';
+        return { text: `★ ${t(lang, 'bonsaiTitle')}${sub}`, alert: false };
+      }
       case 'BootScene':
         return { text: `KITTY GARDEN • ${t(lang, 'titleSub')}`, alert: false };
       default:
@@ -1070,6 +1078,12 @@ export class PortraitDeck {
         break;
       case 'CavernScene':
         this.buildCavernDeck(lang);
+        break;
+      case 'RegattaScene':
+        this.buildRegattaDeck(lang);
+        break;
+      case 'BonsaiScene':
+        this.buildBonsaiDeck(lang);
         break;
       default:
         this.buildFallbackDeck(lang);
@@ -2344,6 +2358,138 @@ export class PortraitDeck {
     rule.textContent = lang === 'vi' ? '◈ HANG PHA LÊ ◈' : '◈ CRYSTAL CAVERN ◈';
 
     this.bodyEl.append(mid, rule, bottomPair);
+  }
+
+  private buildRegattaDeck(lang: Lang): void {
+    const padTray = document.createElement('div');
+    padTray.className = 'kg-tray kg-play-row kg-play-row--tall';
+
+    const stickWrap = this.createThumbstick();
+
+    const cluster = document.createElement('div');
+    cluster.className = 'kg-action-cluster';
+
+    const upBtn = this.createButton({
+      label: lang === 'vi' ? '▲ LÊN' : '▲ UP',
+      tone: 'teal',
+      className: 'kg-btn--pet',
+      actionAttr: 'regatta-up',
+    });
+    this.bindHold(upBtn.btn, (held) => mobileBridge.getActions().onMoveLeft?.(held));
+
+    const downBtn = this.createButton({
+      label: lang === 'vi' ? '▼ XUỐNG' : '▼ DOWN',
+      tone: 'teal',
+      className: 'kg-btn--pet',
+      actionAttr: 'regatta-down',
+    });
+    this.bindHold(downBtn.btn, (held) => mobileBridge.getActions().onMoveRight?.(held));
+
+    cluster.append(upBtn.btn, downBtn.btn);
+    padTray.append(stickWrap, cluster);
+
+    const mid = document.createElement('div');
+    mid.className = 'kg-deck-center';
+    mid.append(padTray);
+
+    const bottomPair = document.createElement('div');
+    bottomPair.className = 'kg-launch-pair';
+
+    const exitBtn = this.createButton({
+      label: `◀ ${t(lang, 'cottageExit')}`,
+      tone: 'emerald',
+      icon: 'home',
+      className: 'kg-btn--home',
+      actionAttr: 'exit-regatta',
+    });
+    this.bindUiClick(exitBtn.btn, () => mobileBridge.getActions().onGoScene?.('GardenScene', { zone: 'orchard' }));
+
+    const boatsBtn = this.createButton({
+      label: t(lang, 'regattaBoats'),
+      tone: 'amber',
+      icon: 'decor',
+      className: 'kg-btn--home',
+      actionAttr: 'regatta-boats',
+    });
+    this.bindUiClick(boatsBtn.btn, () => mobileBridge.getActions().onOpenModal?.('decor'));
+
+    bottomPair.append(exitBtn.btn, boatsBtn.btn);
+
+    const rule = document.createElement('div');
+    rule.className = 'kg-brand-rule';
+    rule.textContent = lang === 'vi' ? '★ ĐUA THUYỀN GIẤY ★' : '★ PAPER BOAT REGATTA ★';
+
+    this.bodyEl.append(mid, rule, bottomPair);
+  }
+
+  private buildBonsaiDeck(lang: Lang): void {
+    const mid = document.createElement('div');
+    mid.className = 'kg-deck-center';
+
+    const hint = document.createElement('div');
+    hint.className = 'kg-tray kg-hint';
+    hint.textContent = t(lang, 'bonsaiHint');
+
+    const pairTop = document.createElement('div');
+    pairTop.className = 'kg-launch-pair';
+
+    const snipBtn = this.createButton({
+      label: this.snap.actionLabel || (lang === 'vi' ? 'TỈA CÀNH ★' : 'SNIP ★'),
+      tone: 'gold',
+      icon: 'decor',
+      iconSize: 16,
+      className: 'kg-btn--pet',
+      actionAttr: 'bonsai-snip',
+    });
+    this.bindInstant(snipBtn.btn, () => mobileBridge.getActions().onAction?.());
+    this.bodyRefs.actionLabelEl = snipBtn.labelEl;
+
+    const mistBtn = this.createButton({
+      label: t(lang, 'bonsaiMist'),
+      tone: 'teal',
+      icon: 'hop',
+      iconSize: 16,
+      className: 'kg-btn--pet',
+      actionAttr: 'bonsai-mist',
+    });
+    this.bindInstant(mistBtn.btn, () => mobileBridge.getActions().onFlipGrill?.());
+
+    pairTop.append(snipBtn.btn, mistBtn.btn);
+
+    const pairMid = document.createElement('div');
+    pairMid.className = 'kg-launch-pair';
+
+    const speciesBtn = this.createButton({
+      label: t(lang, 'bonsaiSpecies'),
+      tone: 'amber',
+      actionAttr: 'bonsai-species',
+    });
+    this.bindUiClick(speciesBtn.btn, () => mobileBridge.getActions().onOpenModal?.('decor'));
+
+    const finishBtn = this.createButton({
+      label: t(lang, 'bonsaiFinish'),
+      tone: 'emerald',
+      actionAttr: 'bonsai-finish',
+    });
+    this.bindUiClick(finishBtn.btn, () => mobileBridge.getActions().onCycleChapter?.(1));
+
+    pairMid.append(speciesBtn.btn, finishBtn.btn);
+    mid.append(hint, pairTop, pairMid);
+
+    const rule = document.createElement('div');
+    rule.className = 'kg-brand-rule';
+    rule.textContent = lang === 'vi' ? '★ CẮT TỈA BONSAI ★' : '★ ZEN BONSAI ★';
+
+    const exitBtn = this.createButton({
+      label: `◀ ${t(lang, 'cottageExit')}`,
+      tone: 'walnut',
+      icon: 'home',
+      className: 'kg-btn--home',
+      actionAttr: 'exit-bonsai',
+    });
+    this.bindUiClick(exitBtn.btn, () => mobileBridge.getActions().onGoScene?.('GardenScene'));
+
+    this.bodyEl.append(mid, rule, exitBtn.btn);
   }
 
   private buildFallbackDeck(lang: Lang): void {

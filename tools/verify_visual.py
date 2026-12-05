@@ -561,6 +561,26 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "51_cavern_portrait.png"))
             print("Saved 51_cavern_portrait.png")
 
+            # Sprint 22 (GOAL-21): Mini-Game #5 — Paper Boat Regatta & Zen Bonsai Trim (Portrait + Desktop)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('BonsaiScene')")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.demoTrimming)", timeout=10000)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.demoTrimming()")
+            page.wait_for_timeout(420)
+            page.screenshot(path=str(OUT_DIR / "54_bonsai_portrait.png"))
+            print("Saved 54_bonsai_portrait.png")
+
+            page.set_viewport_size({"width": 960, "height": 540})
+            page.wait_for_timeout(360)
+            page.screenshot(path=str(OUT_DIR / "53_bonsai_trim.png"))
+            print("Saved 53_bonsai_trim.png")
+
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('RegattaScene')")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.demoMidRace)", timeout=10000)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.demoMidRace()")
+            page.wait_for_timeout(420)
+            page.screenshot(path=str(OUT_DIR / "52_regatta_race.png"))
+            print("Saved 52_regatta_race.png")
+
             browser.close()
     finally:
         server.terminate()
@@ -575,7 +595,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 59 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 62 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

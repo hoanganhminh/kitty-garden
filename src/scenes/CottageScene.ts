@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { sound } from '../audio/SoundEngine.ts';
 import { CAT_BREEDS, CAT_BREED_MAP, type CatBreedId } from '../data/cats.ts';
 import { t, type Lang } from '../data/i18n.ts';
+import { BONSAI_SPECIES_MAP } from '../systems/bonsaiSim.ts';
 import { spawnFloatingText, spawnParticleBurst } from '../fx/FloatingText.ts';
 import {
   attachAtmospherePostFX,
@@ -344,8 +345,9 @@ export class CottageScene extends Phaser.Scene {
     this.redrawWindowFrame();
     this.buildExitDoormat();
 
-    // Populate furniture props & indoor cats
+    // Populate furniture props, saved Zen Bonsai trophies & indoor cats
     this.rebuildFurnitureNodes();
+    this.renderBonsaiTrophies();
     this.rebuildCats();
 
     // HUD & hint strip
@@ -477,6 +479,40 @@ export class CottageScene extends Phaser.Scene {
   // ---------------------------------------------------------------------------
   // Cozy Timber-Framed Room Architecture
   // ---------------------------------------------------------------------------
+
+  private renderBonsaiTrophies(): void {
+    const trophies = store.state.bonsai?.savedTrophies ?? [];
+    if (trophies.length === 0 || !this.textures.exists('bonsai_sheet')) return;
+    const count = Math.min(3, trophies.length);
+    const shelfW = count * 28 + 14;
+    const shelfX = Math.round(WIN_CX - shelfW / 2);
+    const shelfY = 123;
+    const sg = this.add.graphics().setDepth(35);
+    sg.fillStyle(0x1c1420, 1);
+    sg.fillRect(shelfX - 1, shelfY, shelfW + 2, 5);
+    sg.fillStyle(0x8c5a34, 1);
+    sg.fillRect(shelfX, shelfY + 1, shelfW, 2);
+    sg.fillStyle(0x5e3a20, 1);
+    sg.fillRect(shelfX, shelfY + 3, shelfW, 1);
+
+    for (let i = 0; i < count; i++) {
+      const spec = BONSAI_SPECIES_MAP[trophies[i]];
+      if (!spec) continue;
+      const bx = Math.round(WIN_CX + (i - (count - 1) / 2) * 28);
+      const pot = this.add
+        .image(bx, shelfY + 1, 'bonsai_sheet', spec.frame)
+        .setOrigin(0.5, 44 / 48)
+        .setScale(0.56)
+        .setDepth(36)
+        .setInteractive({ useHandCursor: true });
+      pot.on('pointerup', (ptr: Phaser.Input.Pointer) => {
+        if (ptr.rightButtonReleased() || this.photoModeActive || this.decorOpen) return;
+        sound.unlock();
+        sound.uiClick();
+        transitionToScene(this, 'BonsaiScene', {}, 'bayer');
+      });
+    }
+  }
 
   private buildRoomShell(): void {
     // Deep cutaway outer backdrop

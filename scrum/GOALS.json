@@ -2,8 +2,8 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.21.0",
-  "currentSprint": 22,
+  "version": "0.22.0",
+  "currentSprint": 23,
   "totalSprintsPlanned": 28,
   "autoEvolveThreshold": 25,
   "goals": [
@@ -287,7 +287,7 @@
       "id": "GOAL-21",
       "sprint": 22,
       "name": "Mini-Game #5: Paper Boat Regatta & Bonsai Trim",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "Playable Paper Boat Regatta mini-game (regattaSim.ts + RegattaScene.ts) racing folded origami boats down the orchard koi brook avoiding lotus swirls with ripple boosts, 4 hull skins & S/A/B/C ranks",
         "Playable Zen Bonsai Trim mini-game (bonsaiSim.ts + BonsaiScene.ts) with relaxing pixel twig pruning & leaf misting across 4 seasonal species yielding blossoms & bonus coins",

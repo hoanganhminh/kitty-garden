@@ -66,6 +66,30 @@ import {
   sellAllCavernOres,
   useCrystalSpring,
 } from '../src/systems/cavernSim.ts';
+import {
+  BONSAI_SPECIES,
+  MAX_BONSAI_TROPHIES,
+  buyOrSelectBonsaiSpecies,
+  createBonsaiSession,
+  createDefaultBonsaiState,
+  finalizeBonsaiSession,
+  mistBonsaiCanopy,
+  sanitizeBonsaiState,
+  snipBonsaiTwig,
+} from '../src/systems/bonsaiSim.ts';
+import {
+  BOAT_SKINS,
+  COURSE_LENGTH,
+  REGATTA_PROP_FRAME,
+  applyRegattaResult,
+  buyOrSelectBoat,
+  computeRegattaRank,
+  createDefaultRegattaState,
+  createRegattaRun,
+  generateRegattaCourse,
+  sanitizeRegattaState,
+  stepRegattaRun,
+} from '../src/systems/regattaSim.ts';
 import { BENTO_CATALOG } from '../src/data/bento.ts';
 import { CAT_BREEDS, pickCatBark, type CatBarkContext } from '../src/data/cats.ts';
 import { HATS, HAT_MAP, SEASONAL_HAT_IDS, TRAILS, WEAPONS, WEAPON_MAP } from '../src/data/cosmetics.ts';
@@ -1225,8 +1249,8 @@ describe('Wardrobe Expansion, Cat Roster, Bentos & Hibachi Fish Grill', () => {
     expect(practiceFeast.bonusCoins).toBeLessThan(legendFeast.bonusCoins);
   });
 
-  it('has 41 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
-    expect(ACHIEVEMENTS).toHaveLength(41);
+  it('has 43 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
+    expect(ACHIEVEMENTS).toHaveLength(43);
 
     const s = createInitialGameState();
     // Initial non-'none' cosmetics = 2 (knight_helm, knight_sword). Add 5 more -> 7 (still locked)
@@ -3710,6 +3734,161 @@ describe('Sprint 21 (GOAL-20) — Crystal Cavern Expedition & Relic Mining', () 
       ...PICKAXE_DEFS.flatMap((p) => [p.name, p.nameVi, p.desc, p.descVi]),
       ...RELIC_CATALOG.flatMap((r) => [r.name, r.nameVi, r.lore, r.loreVi, r.perkLabel, r.perkLabelVi]),
       ...MOLE_TIPS.flatMap((m) => [m.en, m.vi]),
+      ...keys.flatMap((k) => [t('en', k), t('vi', k)]),
+    ];
+    const missing: string[] = [];
+    for (const s of texts) {
+      for (const ch of s.normalize('NFC')) {
+        const cp = ch.codePointAt(0)!;
+        if (cp <= 0xffff) {
+          for (const font of fontSets) {
+            if (!font.ids.has(cp)) {
+              missing.push(`${font.fileName}:${ch}(U+${cp.toString(16).toUpperCase().padStart(4, '0')})`);
+            }
+          }
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+});
+
+describe('Sprint 22 (GOAL-21) — Mini-Game #5: Paper Boat Regatta & Zen Bonsai Trim', () => {
+  const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+  it('covers all 12 regatta_sheet frames (0..11), 4 bonsai_sheet frames (0..3) & deterministic course generation', () => {
+    expect(BOAT_SKINS).toHaveLength(4);
+    expect(BOAT_SKINS.map((b) => b.frame).sort((a, b) => a - b)).toEqual([0, 1, 2, 3]);
+    expect(Object.values(REGATTA_PROP_FRAME).sort((a, b) => a - b)).toEqual([4, 5, 6, 7, 8, 9, 10, 11]);
+
+    expect(BONSAI_SPECIES).toHaveLength(4);
+    expect(BONSAI_SPECIES.map((s) => s.frame)).toEqual([0, 1, 2, 3]);
+
+    const c1 = generateRegattaCourse(202622);
+    const c2 = generateRegattaCourse(202622);
+    expect(c1).toEqual(c2);
+    expect(c1.length).toBeGreaterThan(20);
+  });
+
+  it('simulates Paper Boat Regatta boost/swirl/petal physics, boat purchases & rank rewards', () => {
+    const save = createDefaultRegattaState();
+    expect(buyOrSelectBoat(save, 40, 'sakura')).toEqual({ ok: false, purchased: false, nextCoins: 40 });
+    const bought = buyOrSelectBoat(save, 200, 'sakura');
+    expect(bought).toEqual({ ok: true, purchased: true, nextCoins: 110 });
+    expect(save.selectedBoat).toBe('sakura');
+    expect(save.pondBoat).toBe('sakura');
+
+    const run = createRegattaRun('sakura', 777);
+    run.entities = [
+      { id: 1, kind: 'boost', x: 6, y: 140, radius: 15, frame: 10, collected: false, hitCooldown: 0 },
+      { id: 2, kind: 'petal', x: 14, y: 140, radius: 13, frame: 5, collected: false, hitCooldown: 0 },
+    ];
+    const e1 = stepRegattaRun(run, 0.05, 0);
+    expect(e1.boosted).toBe(true);
+    expect(run.boostTimer).toBeGreaterThan(1);
+    const e2 = stepRegattaRun(run, 0.05, 0);
+    expect(e2.petalPicked || run.petalsCollected >= 1).toBe(true);
+
+    // Swirl applies slow/spin timer
+    run.entities.push({ id: 3, kind: 'swirl', x: run.x + 2, y: run.y, radius: 14, frame: 4, collected: false, hitCooldown: 0 });
+    const e3 = stepRegattaRun(run, 0.04, 0);
+    expect(e3.swirled).toBe(true);
+    expect(run.spinTimer).toBeGreaterThan(0);
+
+    // Crossing COURSE_LENGTH finalizes score, rank & best time
+    run.x = COURSE_LENGTH - 1;
+    run.rivals.forEach((rv) => {
+      rv.x = COURSE_LENGTH - 200;
+    });
+    const fin = stepRegattaRun(run, 0.05, 0);
+    expect(fin.justFinished).toBe(true);
+    expect(run.finished).toBe(true);
+    expect(run.place).toBe(1);
+    expect(run.rewardCoins).toBeGreaterThanOrEqual(45);
+    expect(computeRegattaRank(480, 1)).toBe('S');
+
+    const rec = applyRegattaResult(save, run);
+    expect(rec.isNewBestTime).toBe(true);
+    expect(rec.isNewBestScore).toBe(true);
+    expect(save.racesCompleted).toBe(1);
+  });
+
+  it('simulates Zen Bonsai trimming harmony, misting, 3-pot trophy cap, save migration, achievements & BMFont glyphs', () => {
+    const save = createDefaultBonsaiState();
+    expect(buyOrSelectBonsaiSpecies(save, 20, 'maple').ok).toBe(false);
+    expect(buyOrSelectBonsaiSpecies(save, 200, 'maple')).toEqual({ ok: true, purchased: true, nextCoins: 120 });
+
+    const sess = createBonsaiSession('maple', 101);
+    for (const tw of sess.twigs.filter((x) => x.overgrown)) {
+      const r = snipBonsaiTwig(sess, tw.id);
+      expect(r.ok).toBe(true);
+      expect(r.wasOvergrown).toBe(true);
+    }
+    expect(mistBonsaiCanopy(sess).ok).toBe(true);
+    expect(mistBonsaiCanopy(sess).ok).toBe(true);
+    expect(mistBonsaiCanopy(sess).ok).toBe(true);
+    expect(mistBonsaiCanopy(sess).ok).toBe(false); // capped at 3
+
+    const done = finalizeBonsaiSession(sess, save);
+    expect(done.harmony).toBe(100);
+    expect(done.rank).toBe('S');
+    expect(save.savedTrophies).toEqual(['maple']);
+
+    // Trophy shelf never exceeds MAX_BONSAI_TROPHIES (3)
+    save.ownedSpecies.push('pine', 'plum');
+    finalizeBonsaiSession(createBonsaiSession('sakura'), save);
+    finalizeBonsaiSession(createBonsaiSession('pine'), save);
+    finalizeBonsaiSession(createBonsaiSession('plum'), save);
+    expect(save.savedTrophies).toHaveLength(MAX_BONSAI_TROPHIES);
+    expect(save.savedTrophies).toEqual(['plum', 'pine', 'sakura']);
+
+    // Achievements
+    const gs = createInitialGameState();
+    gs.regatta.racesCompleted = 1;
+    gs.bonsai.bestHarmony = 92;
+    const unlocked = evaluateAchievements(gs).map((a) => a.id);
+    expect(unlocked).toContain('origami_skipper');
+    expect(unlocked).toContain('zen_pruner');
+
+    // Legacy & corrupted save migration
+    const legacy = deserializeState(JSON.stringify({ coins: 50 }));
+    expect(legacy.regatta.selectedBoat).toBe('newsprint');
+    expect(legacy.bonsai.selectedSpecies).toBe('sakura');
+    expect(sanitizeRegattaState({ selectedBoat: 'golden', ownedBoats: ['ghost'], bestTimeSec: -5 }).selectedBoat).toBe('newsprint');
+    expect(sanitizeBonsaiState({ selectedSpecies: 'plum', savedTrophies: ['plum', 'sakura', 'sakura', 'sakura', 'sakura'] }).savedTrophies).toEqual(['sakura', 'sakura', 'sakura']);
+
+    // PNG assets exist on disk
+    for (const file of ['regatta_sheet.png', 'bonsai_sheet.png'] as const) {
+      const full = join(rootDir, 'public', 'assets', 'sprites', file);
+      expect(existsSync(full), `missing ${file}`).toBe(true);
+      expect(statSync(full).size, `empty ${file}`).toBeGreaterThan(0);
+    }
+
+    // Zero missing EN/VI BMFont glyphs across all boats, bonsai species & Sprint 22 i18n keys
+    const fontFiles = ['pixel_sm_outline.xml', 'pixel_sm_plain.xml', 'pixel_lg_outline.xml'] as const;
+    const fontSets = fontFiles.map((fileName) => {
+      const xml = readFileSync(join(rootDir, 'public', 'assets', 'fonts', fileName), 'utf8');
+      const ids = new Set<number>();
+      for (const m of xml.matchAll(/<char\s+id="(\d+)"/g)) ids.add(Number(m[1]));
+      return { fileName, ids };
+    });
+    const keys: I18nKey[] = [
+      'regattaBtn',
+      'regattaTitle',
+      'regattaBoats',
+      'regattaRace',
+      'regattaHint',
+      'bonsaiBtn',
+      'bonsaiTitle',
+      'bonsaiMist',
+      'bonsaiFinish',
+      'bonsaiSpecies',
+      'bonsaiHarmony',
+      'bonsaiHint',
+    ];
+    const texts: string[] = [
+      ...BOAT_SKINS.flatMap((b) => [b.name, b.nameVi]),
+      ...BONSAI_SPECIES.flatMap((s) => [s.name, s.nameVi, s.flavor, s.flavorVi]),
       ...keys.flatMap((k) => [t('en', k), t('vi', k)]),
     ];
     const missing: string[] = [];
