@@ -226,6 +226,7 @@ export class GardenScene extends Phaser.Scene {
   private modals!: ModalController;
   private mapModal!: MapModalController;
   private menuDrawer!: MenuDrawerController;
+  private portraitMenuOpen = false;
   private minimapGfx: Phaser.GameObjects.Graphics | null = null;
   private sunbeamGfx: Phaser.GameObjects.Graphics | null = null;
   private seasonAccentGfx: Phaser.GameObjects.Graphics | null = null;
@@ -598,10 +599,21 @@ export class GardenScene extends Phaser.Scene {
       onExit: () => this.setPhotoMode(false),
     });
 
-    const unsubPortrait = mobileBridge.onPortraitChange(() => {
+    const syncPortraitChrome = (portrait: boolean) => {
+      if (portrait && this.menuDrawer?.isOpen()) {
+        this.portraitMenuOpen = true;
+        this.menuDrawer.close();
+      } else if (!portrait) {
+        this.portraitMenuOpen = false;
+      }
       this.syncHudPortraitVisibility();
       this.syncTouchControlsVisibility();
       this.syncZonePillVisibility();
+      this.pushMobileSnapshot();
+    };
+    const unsubPortrait = mobileBridge.onPortraitChange(syncPortraitChrome);
+    const unsubCluster = mobileBridge.onLandscapeClusterChange(() => {
+      this.syncTouchControlsVisibility();
     });
 
     mobileBridge.setScene(
@@ -618,6 +630,15 @@ export class GardenScene extends Phaser.Scene {
         },
         onOpenMenu: () => {
           sound.unlock();
+          if (mobileBridge.isPortraitActive()) {
+            const next = !this.portraitMenuOpen;
+            this.closeAllOverlays();
+            this.portraitMenuOpen = next;
+            this.syncTouchControlsVisibility();
+            this.syncZonePillVisibility();
+            this.pushMobileSnapshot();
+            return;
+          }
           if (this.menuDrawer.isOpen()) {
             this.menuDrawer.close();
           } else {
@@ -630,6 +651,10 @@ export class GardenScene extends Phaser.Scene {
         },
         onOpenModal: (kind) => {
           sound.unlock();
+          if (kind === 'nursery' || kind === 'festivals') {
+            this.openNurseryOverlay(kind === 'festivals' ? 'festivals' : 'kittens');
+            return;
+          }
           this.openExclusiveModal(kind);
         },
         onCloseOverlay: () => {
@@ -678,6 +703,7 @@ export class GardenScene extends Phaser.Scene {
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       unsubPortrait();
+      unsubCluster();
       this.unsubStore?.();
       this.mapModal?.destroy();
       this.menuDrawer?.destroy();
@@ -1036,6 +1062,7 @@ export class GardenScene extends Phaser.Scene {
   }
 
   private closeAllOverlays(): void {
+    this.portraitMenuOpen = false;
     if (this.modals?.isOpen()) this.modals.close();
     if (this.mapModal?.isOpen()) this.mapModal.close();
     if (this.menuDrawer?.isOpen()) this.menuDrawer.close();
@@ -1095,11 +1122,18 @@ export class GardenScene extends Phaser.Scene {
     const focusNormX = Phaser.Math.Clamp(screenX / VIEW_W, 0.12, 0.88);
     const zoneDef = GARDEN_ZONES.find((z) => z.id === this.currentZone) ?? GARDEN_ZONES[0];
     const seasonDef = SEASON_MAP[store.state.settings.season] ?? SEASON_MAP.summer;
+    const nurseryOpen = this.nurseryModal?.isOpen() ?? false;
     const modalOpen = Boolean(
-      this.modals?.isOpen() || this.nurseryModal?.isOpen() || this.arenaModal?.isOpen(),
+      this.modals?.isOpen() || nurseryOpen || this.arenaModal?.isOpen(),
     );
     const mapOpen = this.mapModal?.isOpen() ?? false;
-    const menuOpen = this.menuDrawer?.isOpen() ?? false;
+    const drawerOpen = this.menuDrawer?.isOpen() ?? false;
+    const menuOpen = this.portraitMenuOpen || drawerOpen;
+    const modalKind = nurseryOpen
+      ? this.nurseryModal.getActiveTab() === 'festivals'
+        ? 'festivals'
+        : 'nursery'
+      : (this.modals?.current() ?? null);
 
     mobileBridge.updateHud({
       lang,
@@ -1113,11 +1147,12 @@ export class GardenScene extends Phaser.Scene {
       moodLabel: this.getMoodLabel(lang),
       zoom: this.targetZoom,
       modalOpen,
+      modalKind,
       menuOpen,
       mapOpen,
       photoMode: this.photoModeActive,
       focusNormX,
-      forceFit: modalOpen || mapOpen || menuOpen || this.photoModeActive,
+      forceFit: modalOpen || mapOpen || drawerOpen || this.photoModeActive,
       actionLabel: t(lang, 'petAction'),
     });
   }
@@ -1126,7 +1161,7 @@ export class GardenScene extends Phaser.Scene {
     if (!this.touchControls) return;
     const visible =
       !this.photoModeActive &&
-      !mobileBridge.isPortraitActive() &&
+      !mobileBridge.hidesCanvasTouch() &&
       !this.isAnyOverlayOpen() &&
       shouldShowTouchControls(
         store.state.settings.touchControls,

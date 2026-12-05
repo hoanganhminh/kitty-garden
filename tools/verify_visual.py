@@ -496,11 +496,26 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "14_mobile_landscape.png"))
             print("Saved 14_mobile_landscape.png")
 
+            # Coarse landscape phone: safe-area stage plus corner stick and action, still a FIT canvas
+            page.evaluate("window.__kittyPortrait && window.__kittyPortrait.setCoarse(true)")
+            page.wait_for_timeout(280)
+            page.screenshot(path=str(OUT_DIR / "57_mobile_landscape_cluster.png"))
+            print("Saved 57_mobile_landscape_cluster.png")
+            page.evaluate("window.__kittyPortrait && window.__kittyPortrait.setCoarse(null)")
+
             # Mobile Portrait (390x844) FULL-HEIGHT Handheld Console Mode — Garden ('fill' zoomed hero tracking!)
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(420)
             page.screenshot(path=str(OUT_DIR / "15_mobile_portrait.png"))
             print("Saved 15_mobile_portrait.png")
+
+            # Tablet portrait (768x1024): full 16:9 frame, deck column capped and centered
+            page.set_viewport_size({"width": 768, "height": 1024})
+            page.wait_for_timeout(420)
+            page.screenshot(path=str(OUT_DIR / "58_tablet_portrait.png"))
+            print("Saved 58_tablet_portrait.png")
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(280)
 
             # Mobile Portrait (390x844) FIT mode with Interactive World Map open (auto-FIT uncropped!)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.openMap('campaign')")

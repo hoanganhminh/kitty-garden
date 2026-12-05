@@ -347,8 +347,10 @@ export class BattleScene extends Phaser.Scene {
     });
     this.mobileSyncT = 0;
     const unsubPortrait = mobileBridge.onPortraitChange(() => this.syncTouchPadsVisibility());
+    const unsubCluster = mobileBridge.onLandscapeClusterChange(() => this.syncTouchPadsVisibility());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       unsubPortrait();
+      unsubCluster();
       this.mapModal?.destroy();
     });
 
@@ -534,7 +536,7 @@ export class BattleScene extends Phaser.Scene {
     const isPortrait = mobileBridge.isPortraitActive();
     const show =
       this.running &&
-      !isPortrait &&
+      !mobileBridge.hidesCanvasTouch() &&
       shouldShowTouchControls(
         store.state.settings.touchControls,
         this.isTouchDevice,
@@ -2119,8 +2121,9 @@ export class BattleScene extends Phaser.Scene {
           this.lastInputWasKeyboard = true;
           this.syncTouchPadsVisibility();
         }
-        const left = kbLeft || this.touchMoveLeft;
-        const right = kbRight || this.touchMoveRight;
+        const stick = mobileBridge.isLandscapeClusterActive() ? mobileBridge.getStick() : null;
+        const left = kbLeft || this.touchMoveLeft || Boolean(stick?.active && stick.dx < -0.35);
+        const right = kbRight || this.touchMoveRight || Boolean(stick?.active && stick.dx > 0.35);
         if (left) {
           a.x -= moveSpd * dt;
           a.facingRight = false;
