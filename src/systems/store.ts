@@ -15,6 +15,8 @@ import {
 } from './dailyQuests.ts';
 import {
   addCaughtFish,
+  applyBossRushResult,
+  applyDeckPreset,
   applyFireflyResult,
   applyLilyHopResult,
   applyTreasureLoot,
@@ -30,6 +32,7 @@ import {
   petCat,
   recruitCat,
   sellAllFish,
+  toggleDeckCat,
   togglePlacedDecorFlip,
   type GameStateData,
   type SettingsState,
@@ -192,6 +195,20 @@ class GameStore {
     return ok;
   }
 
+  toggleSquadDeck(
+    breedId: string,
+  ): { ok: boolean; inDeck: boolean; reason?: 'not_owned' | 'min_one' | 'full' } {
+    const res = toggleDeckCat(this.state, breedId);
+    if (res.ok) this.emit(true);
+    return res;
+  }
+
+  applySquadPreset(preset: 'balanced' | 'fast'): string[] {
+    const deck = applyDeckPreset(this.state, preset);
+    this.emit(true);
+    return deck;
+  }
+
   buyOrEquip(breedId: CatBreedId, slot: 'hat' | 'weapon' | 'trail', itemId: string) {
     const res = buyOrEquipCosmetic(this.state, breedId, slot, itemId);
     if (res.ok) this.emit(true);
@@ -239,6 +256,17 @@ class GameStore {
     if (isBest) this.state.stats.bestEndlessWave = waveReached;
     this.emit(true);
     return isBest;
+  }
+
+  recordBossRushResult(
+    clearedCount: number,
+    elapsedSec: number,
+    completedFull: boolean,
+    coins: number,
+    xp: number,
+  ): void {
+    applyBossRushResult(this.state, clearedCount, elapsedSec, completedFull, coins, xp);
+    this.emit(true);
   }
 
   setBento(buff: ActiveBentoBuff): void {
@@ -370,3 +398,23 @@ class GameStore {
 }
 
 export const store = new GameStore();
+
+export function toggleSquadDeck(
+  breedId: string,
+): { ok: boolean; inDeck: boolean; reason?: 'not_owned' | 'min_one' | 'full' } {
+  return store.toggleSquadDeck(breedId);
+}
+
+export function applySquadPreset(preset: 'balanced' | 'fast'): string[] {
+  return store.applySquadPreset(preset);
+}
+
+export function recordBossRushResult(
+  clearedCount: number,
+  elapsedSec: number,
+  completedFull: boolean,
+  coins: number,
+  xp: number,
+): void {
+  store.recordBossRushResult(clearedCount, elapsedSec, completedFull, coins, xp);
+}

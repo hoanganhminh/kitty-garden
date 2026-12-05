@@ -6,10 +6,13 @@
  * Portrait indices in `boss_portraits_sheet.png` (`portraitSheet: 'boss_portraits'`):
  * 0 = king_slime, 1 = admiral_crab, 2 = ronin_raccoon, 3 = emperor_seagull
  *
- * Portrait indices in `boss_portraits_sheet_2.png` (`portraitSheet: 'boss_portraits_2'`):
+ * Portrait indices in `boss_portraits_2.png` (`portraitSheet: 'boss_portraits_2'`):
  * 0 = magma_tortoise (Pyroclast), 1 = yeti_penguin (Lord Shiver)
+ *
+ * Portrait indices in `boss_portraits_3.png` (`portraitSheet: 'boss_portraits_3'`):
+ * 0 = astral_owl (Grand Orbis), 1 = kraken_chef (Kraken Chef), 2 = celestial_dragon (Aurelion Whisker)
  */
-export type PortraitSheetKey = 'portraits' | 'boss_portraits' | 'boss_portraits_2';
+export type PortraitSheetKey = 'portraits' | 'boss_portraits' | 'boss_portraits_2' | 'boss_portraits_3';
 
 export type StoryArtKey =
   | 'art_story_crow'
@@ -19,7 +22,10 @@ export type StoryArtKey =
   | 'story_ch3_harbor'
   | 'story_ch4_sakura'
   | 'story_ch6_volcano'
-  | 'story_ch7_glacier';
+  | 'story_ch7_glacier'
+  | 'story_ch8_starlight'
+  | 'story_ch9_coral'
+  | 'story_ch10_sky';
 
 export interface StoryBeat {
   speaker: string;
@@ -354,6 +360,105 @@ export const CH7_GLACIER_BEATS: readonly StoryBeat[] = [
   },
 ];
 
+export const CH8_STARLIGHT_BEATS: readonly StoryBeat[] = [
+  {
+    speaker: 'Narrator',
+    speakerVi: 'Người Kể Chuyện',
+    color: '#ffd57a',
+    artKey: 'story_ch8_starlight',
+    portraitFrame: 4,
+    portraitSheet: 'portraits',
+    text: 'Ancient marble arches float beneath velvet galaxies where Starlight Ruin hums with cosmic dust...',
+    textVi: 'Những vòm đá cổ lơ lửng giữa dải ngân hà tím thẫm, nơi Di Tích Ánh Sao ngân vang bụi sao...',
+  },
+  {
+    speaker: 'Grand Orbis',
+    speakerVi: 'Cú Thiên Văn',
+    color: '#c4b0ff',
+    artKey: 'story_ch8_starlight',
+    portraitFrame: 0,
+    portraitSheet: 'boss_portraits_3',
+    text: '*squints at star chart* HOO! Mercury aligns with the Big Dipper... confirming my tuna is STILL lost!',
+    textVi: '*nheo mắt soi bản đồ sao* HÚ! Sao Thủy thẳng hàng Bắc Đẩu... xác nhận hộp cá ngừ ta VẪN mất tích!',
+  },
+  {
+    speaker: 'Mochi',
+    speakerVi: 'Mochi',
+    color: '#f8a64d',
+    artKey: 'story_ch8_starlight',
+    portraitFrame: 1,
+    portraitSheet: 'portraits',
+    text: 'Did you check under your feathers?! Let us inspect your observatory—zero braincells, pure science!',
+    textVi: 'Ngài kiểm tra dưới lớp lông chưa?! Cho tụi ta xem đài thiên văn đi—não ít nhưng khoa học nhiều!',
+  },
+];
+
+export const CH9_CORAL_BEATS: readonly StoryBeat[] = [
+  {
+    speaker: 'Nori',
+    speakerVi: 'Nori',
+    color: '#9cb2d9',
+    artKey: 'story_ch9_coral',
+    portraitFrame: 5,
+    portraitSheet: 'portraits',
+    text: 'Captain, this submerged Coral Citadel smells like garlic butter! How does he sear fish underwater?!',
+    textVi: 'Đội trưởng ơi, Thành San Hô ngập nước mà thơm mùi bơ tỏi! Sao hắn áp chảo cá dưới biển được hay vậy?!',
+  },
+  {
+    speaker: 'Kraken Chef',
+    speakerVi: 'Bếp Trưởng Bạch Tuộc',
+    color: '#e2a6ff',
+    artKey: 'story_ch9_coral',
+    portraitFrame: 1,
+    portraitSheet: 'boss_portraits_3',
+    text: '*clangs six skillets* BONJOUR! Eight arms beat four paws! Face my Iron-Chef Coral Pan Duel!',
+    textVi: '*gõ sáu cái chảo* XIN CHÀO! Tám vòi chấp bốn chân mèo! Đón nhận đại chiến Vua Đầu Bếp San Hô đây!',
+  },
+  {
+    speaker: 'Mochi',
+    speakerVi: 'Mochi',
+    color: '#f8a64d',
+    artKey: 'story_ch9_coral',
+    portraitFrame: 1,
+    portraitSheet: 'portraits',
+    text: 'Finally—a boss fight with FREE appetizers! Unleash the tiny spatula and flip that squid!',
+    textVi: 'Cuối cùng cũng gặp trùm có món khai vị MIỄN PHÍ! Rút xẻng nhỏ ra lật chảo ông bạch tuộc nào!',
+  },
+];
+
+export const CH10_SKY_BEATS: readonly StoryBeat[] = [
+  {
+    speaker: 'Narrator',
+    speakerVi: 'Người Kể Chuyện',
+    color: '#ffd57a',
+    artKey: 'story_ch10_sky',
+    portraitFrame: 4,
+    portraitSheet: 'portraits',
+    text: 'Golden stairs pierce the apricot clouds into Sky Palace, bathed in warm eternal sunset light...',
+    textVi: 'Bậc thang vàng xuyên qua tầng mây mơ dẫn tới Thiên Cung Hoàng Hôn rực rỡ ánh nắng ấm bất tận...',
+  },
+  {
+    speaker: 'Aurelion Whisker',
+    speakerVi: 'Rồng Mèo Thiên Giới',
+    color: '#ffe47a',
+    artKey: 'story_ch10_sky',
+    portraitFrame: 2,
+    portraitSheet: 'boss_portraits_3',
+    text: 'Well trotted, little knight. Prove your squad’s heart to claim the Eternal Sunset Feast blessing!',
+    textVi: 'Khá lắm, hiệp sĩ nhỏ bé. Hãy chứng tỏ trái tim cả đội để nhận phúc lành Tiệc Hoàng Hôn Vĩnh Cửu!',
+  },
+  {
+    speaker: 'Mochi',
+    speakerVi: 'Mochi',
+    color: '#f8a64d',
+    artKey: 'story_ch10_sky',
+    portraitFrame: 0,
+    portraitSheet: 'portraits',
+    text: 'Purrrr... a giant glowing sky-cat dragon! One friendly spar—then EVERYONE eats sardines together!',
+    textVi: 'Grừừừ... một bác rồng mèo phát sáng khổng lồ! Đấu giao hữu một trận—rồi CẢ NHÀ cùng ăn cá mòi nhé!',
+  },
+];
+
 export const BOSS_BANTER_BY_CHAPTER: Record<number, BossBanterEntry> = {
   1: {
     speakerEn: 'Baron Crow',
@@ -417,5 +522,32 @@ export const BOSS_BANTER_BY_CHAPTER: Record<number, BossBanterEntry> = {
     color: '#9ceeff',
     lineEn: 'NOOT-NOOT! Behold my giant fish-popsicle! Chilled sushi crushes warm grilled fish!',
     lineVi: 'QUÁC-QUÁC! Xem cây kem cá khổng lồ này! Sushi đông lạnh chấp hết cá nướng nóng hổi!',
+  },
+  8: {
+    speakerEn: 'Grand Orbis',
+    speakerVi: 'Cú Thiên Văn',
+    portraitFrame: 0,
+    portraitSheet: 'boss_portraits_3',
+    color: '#c4b0ff',
+    lineEn: 'HOO-HOO! The stars foretold an orange tabby... and zero clues where my tuna tin went!',
+    lineVi: 'HÚ-HÚ! Các vì sao tiên tri mèo cam sẽ tới... còn hộp cá ngừ của ta thì vẫn bặt vô âm tín!',
+  },
+  9: {
+    speakerEn: 'Kraken Chef',
+    speakerVi: 'Bếp Trưởng Bạch Tuộc',
+    portraitFrame: 1,
+    portraitSheet: 'boss_portraits_3',
+    color: '#e2a6ff',
+    lineEn: 'ORDER UP! Eight flying pans of reef fury! Your paws are totally under-seasoned!',
+    lineVi: 'LÊN MÓN! Tám chiếc chảo bay siêu tốc! Đệm thịt của mấy nhóc còn thiếu gia vị lắm!',
+  },
+  10: {
+    speakerEn: 'Aurelion Whisker',
+    speakerVi: 'Rồng Mèo Thiên Giới',
+    portraitFrame: 2,
+    portraitSheet: 'boss_portraits_3',
+    color: '#ffe47a',
+    lineEn: 'Rise, small heroes! Show me the purr worthy of the Eternal Sunset Feast!',
+    lineVi: 'Tiến lên, các hùng mèo! Hãy cho ta nghe tiếng gừ xứng tầm Tiệc Hoàng Hôn!',
   },
 };

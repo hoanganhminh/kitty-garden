@@ -1,6 +1,6 @@
 # 🐱 Kitty Garden: Whiskers & Waves
 
-> A cozy, charming, subtly hilarious **2D pixel-art single-player game** blending **woodland cat sanctuary raising**, **sunset cross-section fishing**, **cozy mini-games**, and **Battle-Cats-style tactical lane combat** — built end-to-end by an autonomous Agile Scrum multi-agent studio (`v0.15.0`).
+> A cozy, charming, subtly hilarious **2D pixel-art single-player game** blending **woodland cat sanctuary raising**, **sunset cross-section fishing**, **cozy mini-games**, and **Battle-Cats-style tactical lane combat** — built end-to-end by an autonomous Agile Scrum multi-agent studio (`v0.16.0`).
 
 ![Kitty Garden Gameplay Showcase](./docs/showcase/gameplay_preview.gif)
 
@@ -18,7 +18,7 @@
 
 ---
 
-## ✨ Feature Highlights (`v0.15.0` — Sprints 0–15 Complete • `9.4–9.8/10` Visual Audits)
+## ✨ Feature Highlights (`v0.16.0` — Sprints 0–16 Complete • `9.4–9.8/10` Visual Audits)
 
 - **🌿 Cozy Woodland Garden (Top-Down 2.5D)**
   - **Interactive Y-Sorted Tall Grass** (`Hooke's law` spring physics, dynamic weather wind scaling, trample recovery, leaf puffs, rustle SFX) hiding **twinkling tall-grass secrets** (Fish Coins, Shiny Beetles, mood-filling Catnip).
@@ -43,15 +43,15 @@
 - **🔥 Mini-Game #3: Grandpa Biscuit's Fish Grill**
   - Warm izakaya hibachi shack with sunset shoji window, glowing charcoal embers, sizzling parabolic fish flips, Grandpa Biscuit commentary & 3-round rhythm bar — cook caught fish (or free Practice Sardines) into **4 Gourmet Battle Bentos** (`+ATK`, `+HP`, `+CRIT`, `+COINS`) applied directly inside `BattleScene`!
 
-- **⚔️ Castle Road Tactical Lane Combat (7 Chapters / 21 Stages + Endless)**
-  - **7 Bespoke Hand-Pixelled Seamless Parallax Biomes** (*Sunset Gate*, *Mossy Aqueduct* w/ waterfalls, *Sunset Harbor* w/ lighthouse & tall ships, *Sakura Bridge* w/ torii, pagoda & koi, *Golden Belfry* w/ bronze bells & cathedral rose windows — zero tint shortcuts, rotating every 3 waves in Endless!).
-  - **7 Animated Chapter Bosses**: *Baron Crow*, *King Mudslime* (splits on death!), *Admiral Pinch Crab*, *Ronin Raccoon*, and Final Boss *Emperor Seagull*.
+- **⚔️ Castle Road Tactical Lane Combat (10 Chapters / 30 Stages + Boss Rush + Endless)**
+  - **10 Bespoke Hand-Pixelled Seamless Parallax Biomes** (*Sunset Gate*, *Mossy Aqueduct* w/ waterfalls, *Sunset Harbor* w/ lighthouse & tall ships, *Sakura Bridge* w/ torii, pagoda & koi, *Golden Belfry* w/ bronze bells & cathedral rose windows — zero tint shortcuts, rotating every 3 waves in Endless!).
+  - **10 Animated Chapter Bosses**: *Baron Crow*, *King Mudslime* (splits on death!), *Admiral Pinch Crab*, *Ronin Raccoon*, and Final Boss *Emperor Seagull*.
   - Directly pilot **Hero Captain Mochi** (`A/D` or Mobile Touch `◀ / ▶`, `SPACE` slash, `K` Plume Dash) or toggle **AUTO-BATTLE**, deploy customized squad cats, upgrade Worker Energy, and unleash the **Giant Sardine Splash Cat Cannon (`[C]`)**!
   - **Endless Sunset Survival (`∞ WAVE`)** scaling mode with rotating bosses every 3 waves & saved best wave record.
 
 - **👑 Customization, Story, Audio & Portability**
   - **10 Cat Breeds/Skins** (w/ **6 Pair Synergy Duo Buffs**, organic eye-blinks/stretches/naps & reactive bilingual `EN`/`VI` idle barks!), **18 Funny Hats & Armor** (*Knight Helm*, *Chef Toque*, *Samurai Kabuto*, *Melon Helmet*, *Toadstool Cap*, *Bumble Hood*, *Cardboard Box*, *Astro Dome*, *Sardine Crown*...), **10 Weapons** (*Tiny Sword*, *Grill Spatula*, *Stale Baguette*, *Mega Fishbone*, *Sakura Fan*, *Golden Katana*, *Giant Spoon*...), **8 Aura Step Trails**.
-  - **8 Custom 16-bit Key Art Story Cards** (Title Hero, Prologue, Ch.2 *Mossy Aqueduct*, Ch.3 *Sunset Harbor*, Ch.4 *Sakura Bridge*, Grand Sardine Feast Finale — replayable anytime in Settings!) + **15 expressive `32×32` dialogue portraits** (8 heroes/NPCs + **Crowned Mochi** + **4 bespoke Chapter Boss busts!**) + **29 Achievements** + **Daily Cozy Quests** board + full **English / Vietnamese (`EN` / `VI`)** localization + **JSON Save Export & Import**.
+  - **11 Custom 16-bit Key Art Story Cards** (Title Hero, Prologue, Ch.2 *Mossy Aqueduct*, Ch.3 *Sunset Harbor*, Ch.4 *Sakura Bridge*, Grand Sardine Feast Finale — replayable anytime in Settings!) + **18 expressive `32×32` dialogue portraits** (8 heroes/NPCs + **Crowned Mochi** + **4 bespoke Chapter Boss busts!**) + **33 Achievements** + **Daily Cozy Quests** board + full **English / Vietnamese (`EN` / `VI`)** localization + **JSON Save Export & Import**.
   - **Procedural Web Audio Synth** (`SoundEngine.ts`): 4 pentatonic BGM loops with dynamic **Boss Phase percussion**, looping rain ambience & custom SFX.
   - **🔤 Custom Crisp Pixel Bitmap Fonts (`EN` + Full Vietnamese) & 9-Slice Walnut/Brass UI**: Hand-pixelled proportional binary-alpha BMFont atlases (`254` glyphs incl. all `134` canonical Vietnamese accented letters, integer `1:1` locked) framed in walnut-brass, cream parchment & twilight-gold 9-slice RPG panels across every scene.
   - **📱 Mobile-First Touch UI & Responsive Safe-Area Scaling**: Translucent virtual thumb joystick + contextual `PET ♥` / `NET ★` action pills, 2-finger pinch-to-zoom (`1×/1.5×/2×`) with hysteresis, 1-finger clamped camera pan when zoomed, enlarged thumb hitboxes, exact 50/50 centering inside `env(safe-area-inset-*)`, auto-hide on desktop keyboards & `TOUCH PAD: AUTO/ON/OFF` toggle in Settings.
@@ -74,10 +74,10 @@ Open `http://localhost:5173` in your browser!
 | `npm run dev` | Start Vite dev server with HMR |
 | `npm run build` | TypeScript strict check + production bundle to `dist/` |
 | `npm run typecheck` | Strict TypeScript validation (`tsc --noEmit`) |
-| `npm test` | Run Vitest pure-simulation unit test suite (`69` tests incl. BMFont, 4-zone world & decor) |
+| `npm test` | Run Vitest pure-simulation unit test suite (`74` tests incl. BMFont, 4-zone world & decor) |
 | `npm run assets:generate` | Regenerate all pixel sheets, parallax worlds, garden pack & 3 BMFont atlases (`71` PNGs) |
-| `npm run verify:visual` | Run Playwright headless **36-scene** matrix (4 sanctuary zones, 5 biomes, `2×` zoom, `VI` & mobile!) |
-| `npm run package:itch` | Build slim upload-ready itch.io HTML5 `.zip` (`2.37 MB`, skipping archival `*_hd.png`) |
+| `npm run verify:visual` | Run Playwright headless **41-scene** matrix (4 sanctuary zones, 5 biomes, `2×` zoom, `VI` & mobile!) |
+| `npm run package:itch` | Build slim upload-ready itch.io HTML5 `.zip` (`3.24 MB`, skipping archival `*_hd.png`) |
 | `npm run record:showcase` | Record animated `ffmpeg` gameplay GIF & export `docs/showcase/` stills |
 
 ---

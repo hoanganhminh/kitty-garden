@@ -2,8 +2,8 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.15.0",
-  "currentSprint": 16,
+  "version": "0.16.0",
+  "currentSprint": 17,
   "totalSprintsPlanned": 24,
   "autoEvolveThreshold": 25,
   "goals": [
@@ -210,7 +210,7 @@
       "id": "GOAL-16",
       "sprint": 16,
       "name": "Campaign Expansion Part 2 — Chapters 8–10 (30 Total Stages, Starlight Ruin, Coral Citadel, Sky Palace, 4 Enemies, 3 Bosses & Boss Rush Gauntlet)",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "Stages 8-1..10-3 playable (30 TOTAL campaign stages across 10 unique chapters!) with bespoke parallax for Starlight Ruin, Coral Citadel & Sky Palace",
         "4 new late-game enemies (15+ total enemy types) & 3 new unique bosses (10 total unique bosses culminating in Celestial Dragon Aurelion Whisker)",

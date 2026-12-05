@@ -9,7 +9,7 @@ import { sound } from '../audio/SoundEngine.ts';
 import { spawnFloatingText, spawnParticleBurst } from '../fx/FloatingText.ts';
 import { transitionToScene } from '../fx/PixelTransition.ts';
 import { countClaimableQuests, getQuestProgress, type QuestMetric } from '../systems/dailyQuests.ts';
-import { getCatCombatStats, totalBagFishCount, xpNeededForLevel, type SkyMood } from '../systems/gameState.ts';
+import { getCatCombatStats, getEffectiveBattleDeck, totalBagFishCount, xpNeededForLevel, type SkyMood } from '../systems/gameState.ts';
 import { getActivePairBonds, getBondsForBreed, PAIR_BONDS } from '../systems/pairBonds.ts';
 import { serializeState } from '../systems/saveSystem.ts';
 import { store } from '../systems/store.ts';
@@ -794,17 +794,82 @@ export class ModalController {
     const lang = store.state.settings.lang;
     const bagCount = totalBagFishCount(store.state);
     const ownedSet = new Set<string>(store.state.ownedCats);
-    const activeBonds = getActivePairBonds(store.state.ownedCats);
+    const activeDeck = getEffectiveBattleDeck(store.state);
+    const deckSet = new Set<string>(activeDeck);
+    const bondRoster = Array.from(new Set<string>([...activeDeck, store.state.selectedCatId]));
+    const activeBonds = getActivePairBonds(bondRoster);
     const activeBondIds = new Set(activeBonds.map((b) => b.id));
 
+    // Active 6-Slot Squad Deck counter pill ([x+0..x+54], fits 'DECK 6/6' 41px & 'ĐỘI 6/6' 35px @ ls=0!)
+    const deckPillG = s.add.graphics();
+    const deckFull = activeDeck.length >= 6;
+    deckPillG.fillStyle(0x1c1420, 1);
+    deckPillG.fillRect(x, y - 2, 54, 14);
+    deckPillG.fillStyle(deckFull ? 0x2f543d : 0x303b48, 1);
+    deckPillG.fillRect(x + 1, y - 1, 52, 12);
+    deckPillG.lineStyle(1, deckFull ? 0x7ce696 : 0x8bb6d9, 0.95);
+    deckPillG.strokeRect(x + 0.5, y - 1.5, 53, 13);
+    root.add(deckPillG);
+    root.add(
+      makePixelText(s, x + 27, y + 5, `${t(lang, 'deckLabel')} ${activeDeck.length}/6`, {
+        font: 'pixel_sm_outline',
+        size: 13,
+        color: deckFull ? '#ffe47a' : '#d8f5e0',
+        originX: 0.5,
+        originY: 0.5,
+        letterSpacing: 0,
+      }),
+    );
+
+    // 1-click Squad Deck presets: BAL / FAST (CÂN / NHANH)
+    root.add(
+      makeWoodButton(s, {
+        x: x + 74,
+        y: y + 5,
+        w: 32,
+        h: 14,
+        label: t(lang, 'deckPresetBal'),
+        fontSize: 5,
+        fillHex: 0x3b6252,
+        hoverHex: 0x4c7e6a,
+        borderHex: 0x86c9a8,
+        onClick: () => {
+          store.applySquadPreset('balanced');
+          sound.comboChime(4);
+          this.onMutate?.();
+          this.render();
+        },
+      }),
+    );
+    root.add(
+      makeWoodButton(s, {
+        x: x + 114,
+        y: y + 5,
+        w: 40,
+        h: 14,
+        label: t(lang, 'deckPresetFast'),
+        fontSize: 5,
+        fillHex: 0x6b4b2f,
+        hoverHex: 0x875f3c,
+        borderHex: 0xf2b96d,
+        onClick: () => {
+          store.applySquadPreset('fast');
+          sound.comboChime(6);
+          this.onMutate?.();
+          this.render();
+        },
+      }),
+    );
+
+    // Compact owned + fish bag summary ([x+140..~x+228])
     root.add(
       makePixelText(
         s,
-        x + 2,
+        x + 140,
         y + 5,
         lang === 'vi'
-          ? `Mèo: ${store.state.ownedCats.length}/${CAT_BREEDS.length} • Cá: ${bagCount}`
-          : `Squad: ${store.state.ownedCats.length}/${CAT_BREEDS.length} • Fish: ${bagCount}`,
+          ? `${store.state.ownedCats.length}/${CAT_BREEDS.length} • Cá:${bagCount}`
+          : `${store.state.ownedCats.length}/${CAT_BREEDS.length} • Fish:${bagCount}`,
         {
           font: 'pixel_sm_outline',
           size: 13,
@@ -816,18 +881,18 @@ export class ModalController {
       ),
     );
 
-    // Active Pair Bonds rose-gold counter pill (fits EN '♥ PAIR BONDS: 6/6' & VI '♥ CẶP ĂN Ý: 6/6' @ ls=0!)
+    // Active Pair Bonds rose-gold counter pill ([x+240..x+322], fits '♥ BONDS: 6/6' 61px & '♥ CẶP: 6/6' 49px @ ls=0!)
     const pillG = s.add.graphics();
     const hasAnyBond = activeBonds.length > 0;
     pillG.fillStyle(0x1c1420, 1);
-    pillG.fillRect(x + 220, y - 2, 104, 14);
+    pillG.fillRect(x + 240, y - 2, 82, 14);
     pillG.fillStyle(hasAnyBond ? 0x4d2539 : 0x2f212b, 1);
-    pillG.fillRect(x + 221, y - 1, 102, 12);
+    pillG.fillRect(x + 241, y - 1, 80, 12);
     pillG.lineStyle(1, hasAnyBond ? 0xf2a6be : 0x73596a, 0.95);
-    pillG.strokeRect(x + 220.5, y - 1.5, 103, 13);
+    pillG.strokeRect(x + 240.5, y - 1.5, 81, 13);
     root.add(pillG);
     root.add(
-      makePixelText(s, x + 272, y + 5, `♥ ${t(lang, 'pairBonds')}: ${activeBonds.length}/${PAIR_BONDS.length}`, {
+      makePixelText(s, x + 281, y + 5, `♥ ${t(lang, 'activeBondsShort')}: ${activeBonds.length}/${PAIR_BONDS.length}`, {
         font: 'pixel_sm_outline',
         size: 13,
         color: hasAnyBond ? '#ffe47a' : '#d9b2c6',
@@ -973,29 +1038,30 @@ export class ModalController {
       const owned = ownedSet.has(breed.id);
       const inst = store.state.cats[breed.id];
       const isSelected = store.state.selectedCatId === breed.id;
+      const inDeck = owned && deckSet.has(breed.id);
       const hasActiveCatBond = getBondsForBreed(breed.id).some((b) => activeBondIds.has(b.id));
 
       const cg = s.add.graphics();
       cg.fillStyle(0x1c1420, 1);
       cg.fillRect(cx, cy, 198, 32);
-      cg.fillStyle(isSelected ? 0x3b5842 : owned ? 0x3f2d34 : 0x261c22, 1);
+      cg.fillStyle(isSelected ? 0x3b5842 : inDeck ? 0x35443c : owned ? 0x3f2d34 : 0x261c22, 1);
       cg.fillRect(cx + 1, cy + 1, 196, 30);
       cg.fillStyle(0x160f1a, 0.34);
-      cg.fillRect(cx + 2, cy + 1, 32, 30);
-      if (isSelected) {
-        cg.lineStyle(1, 0xf5c242, 1);
+      cg.fillRect(cx + 1, cy + 1, 30, 30);
+      if (isSelected || inDeck) {
+        cg.lineStyle(1, isSelected ? 0xf5c242 : 0x68cf84, 1);
         cg.strokeRect(cx + 0.5, cy + 0.5, 197, 31);
       }
       root.add(cg);
 
-      const preview = s.add.image(cx + 18, cy + 16, 'cats_sheet', breed.rowIndex * 6).setScale(1.0);
+      const preview = s.add.image(cx + 16, cy + 16, 'cats_sheet', breed.rowIndex * 6).setScale(1.0);
       if (!owned) preview.setTint(0x6d6170);
       else if (breed.tint !== undefined) preview.setTint(breed.tint);
       root.add(preview);
 
-      // Tiny corner ♥ bond badge: glowing gold when partner is also recruited!
+      // Tiny corner ♥ bond badge: glowing gold when partner is also active in deck!
       root.add(
-        makePixelText(s, cx + 30, cy + 6, '♥', {
+        makePixelText(s, cx + 27, cy + 6, '♥', {
           font: 'pixel_sm_outline',
           size: 13,
           color: hasActiveCatBond ? '#ffe47a' : '#7a6375',
@@ -1006,7 +1072,7 @@ export class ModalController {
       );
 
       // Hover zone strictly left of card action buttons to preview witty bio + synergy
-      const hoverW = owned ? 126 : 144;
+      const hoverW = owned ? 113 : 144;
       const hoverZone = s.add.rectangle(cx + 1 + hoverW / 2, cy + 16, hoverW, 30, 0x000000, 0).setInteractive();
       hoverZone.on('pointerover', () => applyRibbon(breed.id));
       hoverZone.on('pointerout', () => applyRibbon(defaultBreedId));
@@ -1020,12 +1086,12 @@ export class ModalController {
         fitPixelText(
           makePixelText(
             s,
-            cx + 38,
+            cx + 33,
             cy + 8,
             owned ? `${title} Lv.${inst.level}` : unownedLabel,
-            { color: owned ? '#ffe794' : '#b8a9bd', originX: 0, originY: 0.5 },
+            { color: owned ? '#ffe794' : '#b8a9bd', originX: 0, originY: 0.5, letterSpacing: 0 },
           ),
-          owned ? 88 : 106,
+          owned ? 80 : 108,
           8,
         ),
       );
@@ -1035,26 +1101,58 @@ export class ModalController {
         const need = xpNeededForLevel(inst.level);
         root.add(
           fitPixelText(
-            makePixelText(s, cx + 38, cy + 18, `HP${st.maxHp} ATK${st.atk} ${st.deployCost}⚡`, {
+            makePixelText(s, cx + 33, cy + 18, `HP${st.maxHp} ATK${st.atk} ${st.deployCost}⚡`, {
               color: '#e8e0cf',
               originX: 0,
               originY: 0.5,
+              letterSpacing: 0,
             }),
-            88,
+            80,
             8,
           ),
         );
         // Tiny XP bar
         const xg = s.add.graphics();
         xg.fillStyle(0x1c1420, 1);
-        xg.fillRect(cx + 38, cy + 25, 84, 4);
+        xg.fillRect(cx + 33, cy + 25, 79, 4);
         xg.fillStyle(0x69b578, 1);
-        xg.fillRect(cx + 39, cy + 26, Math.round(82 * Math.min(1, inst.xp / need)), 2);
+        xg.fillRect(cx + 34, cy + 26, Math.round(77 * Math.min(1, inst.xp / need)), 2);
         root.add(xg);
 
+        // Compact 6-Slot Squad Deck toggle ('IN' / '+') — [cx+115..cx+131] (w=16, avail=10 >= 'IN' 10px!)
         root.add(
           makeWoodButton(s, {
-            x: cx + 141,
+            x: cx + 123,
+            y: cy + 16,
+            w: 16,
+            h: 18,
+            label: inDeck ? 'IN' : '+',
+            fontSize: 5,
+            fillHex: inDeck ? 0x2f6b47 : 0x3b3240,
+            hoverHex: inDeck ? 0x3d875a : 0x524659,
+            borderHex: inDeck ? 0x7ce696 : 0x7d6e82,
+            textColor: inDeck ? '#eaffef' : '#cfc5d4',
+            onClick: () => {
+              const r = store.toggleSquadDeck(breed.id);
+              if (r.ok) {
+                sound.uiClick();
+                this.onMutate?.();
+                this.render();
+              } else if (r.reason === 'full') {
+                sound.mothBonk();
+                spawnFloatingText(s, cx + 123, cy + 4, t(lang, 'deckFull'), '#ff9e9e', 7);
+              } else if (r.reason === 'min_one') {
+                sound.mothBonk();
+                spawnFloatingText(s, cx + 123, cy + 4, '1/6 MIN!', '#ffd57a', 7);
+              }
+            },
+          }),
+        );
+
+        // FEED / CHO ĂN — [cx+132..cx+172] (w=40, avail=34 >= 'CHO ĂN' 33px!)
+        root.add(
+          makeWoodButton(s, {
+            x: cx + 152,
             y: cy + 16,
             w: 40,
             h: 18,
@@ -1070,7 +1168,7 @@ export class ModalController {
                 else sound.meow();
                 spawnFloatingText(
                   s,
-                  cx + 135,
+                  cx + 152,
                   cy + 6,
                   r.leveledUp ? `LEVEL ${r.newLevel}!` : `+${r.xpGain} XP`,
                   r.leveledUp ? '#ffd54a' : '#9ef0a6',
@@ -1083,11 +1181,12 @@ export class ModalController {
           }),
         );
 
+        // Hero select ★ / USE — [cx+173..cx+197] (w=24, avail=18 >= 'USE' 17px!)
         root.add(
           makeWoodButton(s, {
-            x: cx + 177,
+            x: cx + 185,
             y: cy + 16,
-            w: 28,
+            w: 24,
             h: 18,
             label: isSelected ? '★' : 'USE',
             fontSize: 5,
@@ -1102,12 +1201,13 @@ export class ModalController {
       } else {
         root.add(
           fitPixelText(
-            makePixelText(s, cx + 38, cy + 20, `HP${breed.baseHp} ATK${breed.baseAtk} ${breed.deployCost}⚡`, {
+            makePixelText(s, cx + 33, cy + 20, `HP${breed.baseHp} ATK${breed.baseAtk} ${breed.deployCost}⚡`, {
               color: '#9d8fa3',
               originX: 0,
               originY: 0.5,
+              letterSpacing: 0,
             }),
-            106,
+            108,
             8,
           ),
         );
@@ -1646,7 +1746,7 @@ export class ModalController {
     const lang = cfg.lang;
 
     const addRow = (rowIdx: number, label: string, valueText: string, onMinus?: () => void, onPlus?: () => void, onToggle?: () => void) => {
-      const ry = y + 6 + rowIdx * 16;
+      const ry = y + 3 + rowIdx * 14;
       root.add(
         fitPixelText(
           makePixelText(s, x + 22, ry, label, {
@@ -1663,7 +1763,7 @@ export class ModalController {
             x: x + 280,
             y: ry,
             w: 122,
-            h: 14,
+            h: 13,
             label: valueText,
             fontSize: 6,
             fillHex: 0x456b58,
@@ -1680,7 +1780,7 @@ export class ModalController {
             x: x + 234,
             y: ry,
             w: 24,
-            h: 14,
+            h: 13,
             label: '-',
             fontSize: 8,
             onClick: () => {
@@ -1704,7 +1804,7 @@ export class ModalController {
             x: x + 326,
             y: ry,
             w: 24,
-            h: 14,
+            h: 13,
             label: '+',
             fontSize: 8,
             onClick: () => {
@@ -1766,7 +1866,7 @@ export class ModalController {
     });
 
     // Row 7: split side-by-side Language (EN/VI) and GLSL Shader toggle
-    const row7Y = y + 6 + 7 * 16;
+    const row7Y = y + 3 + 7 * 14;
     root.add(
       fitPixelText(
         makePixelText(s, x + 22, row7Y, `${t(lang, 'lang')} / FX`, {
@@ -1782,7 +1882,7 @@ export class ModalController {
         x: x + 247,
         y: row7Y,
         w: 58,
-        h: 14,
+        h: 13,
         label: lang === 'vi' ? 'VI' : 'EN',
         fontSize: 6,
         fillHex: 0x456b58,
@@ -1798,7 +1898,7 @@ export class ModalController {
         x: x + 311,
         y: row7Y,
         w: 62,
-        h: 14,
+        h: 13,
         label: `GLSL: ${cfg.shadersEnabled ? 'ON' : 'OFF'}`,
         fontSize: 5.5,
         fillHex: cfg.shadersEnabled ? 0x524b82 : 0x423a42,
@@ -1810,16 +1910,17 @@ export class ModalController {
       }),
     );
 
-    // Subtle divider between settings toggles and Story Replay / Save tools
+    // Subtle divider between settings toggles and 10-card Story Replay / Save tools
     const divG = s.add.graphics();
     divG.fillStyle(0x6e4a35, 0.7);
-    divG.fillRect(x + 6, y + 129, 392, 1);
+    divG.fillRect(x + 6, y + 111, 392, 1);
     root.add(divG);
 
-    // Story Replay row: PROLOGUE | CH.2 | CH.3 | CH.4 | ENDING | CH.6 | CH.7 (TRUYỆN:=37px -> 9px gap before x+52!)
-    const sy = y + 140;
+    // 10-Card Story Replay (2 clean grid-aligned rows of 5 across x+52..x+398, native 13px, letterSpacing: 0!)
+    const sy1 = y + 122;
+    const sy2 = y + 140;
     root.add(
-      makePixelText(s, x + 6, sy, `${t(lang, 'story')}:`, {
+      makePixelText(s, x + 6, Math.round((sy1 + sy2) / 2), `${t(lang, 'story')}:`, {
         font: 'pixel_sm_outline',
         size: 13,
         color: '#ffd57a',
@@ -1828,32 +1929,51 @@ export class ModalController {
         letterSpacing: 0,
       }),
     );
-    const storyBtns: { mode: 'prologue' | 'ch2' | 'ch3' | 'ch4' | 'ending' | 'ch6' | 'ch7'; label: string; cx: number; w: number; fill: number; border?: number }[] = [
-      { mode: 'prologue', label: lang === 'vi' ? 'MỞ ĐẦU' : 'PROLOGUE', cx: x + 83, w: 62, fill: 0x5c4230 },
-      { mode: 'ch2', label: t(lang, 'storyCh2'), cx: x + 138, w: 40, fill: 0x3b6352 },
-      { mode: 'ch3', label: t(lang, 'storyCh3'), cx: x + 182, w: 40, fill: 0x3a5a75 },
-      { mode: 'ch4', label: t(lang, 'storyCh4'), cx: x + 226, w: 40, fill: 0x70435b },
-      { mode: 'ending', label: lang === 'vi' ? 'ĐẠI TIỆC' : 'ENDING', cx: x + 279, w: 58, fill: 0x6b4730, border: 0xf5c242 },
-      { mode: 'ch6', label: t(lang, 'storyCh6'), cx: x + 332, w: 40, fill: 0x7a3428, border: 0xff9c54 },
-      { mode: 'ch7', label: t(lang, 'storyCh7'), cx: x + 377, w: 42, fill: 0x2a5670, border: 0x8ce8ff },
+    type ReplayMode = 'prologue' | 'ch2' | 'ch3' | 'ch4' | 'ending' | 'ch6' | 'ch7' | 'ch8' | 'ch9' | 'ch10';
+    const storyRows: {
+      ry: number;
+      items: { mode: ReplayMode; label: string; cx: number; w: number; fill: number; border?: number }[];
+    }[] = [
+      {
+        ry: sy1,
+        items: [
+          { mode: 'prologue', label: lang === 'vi' ? 'MỞ ĐẦU' : 'PROLOGUE', cx: x + 88, w: 72, fill: 0x5c4230 },
+          { mode: 'ch2', label: t(lang, 'storyCh2'), cx: x + 160, w: 62, fill: 0x3b6352 },
+          { mode: 'ch3', label: t(lang, 'storyCh3'), cx: x + 227, w: 62, fill: 0x3a5a75 },
+          { mode: 'ch4', label: t(lang, 'storyCh4'), cx: x + 294, w: 62, fill: 0x70435b },
+          { mode: 'ending', label: lang === 'vi' ? 'ĐẠI TIỆC' : 'ENDING', cx: x + 364, w: 68, fill: 0x6b4730, border: 0xf5c242 },
+        ],
+      },
+      {
+        ry: sy2,
+        items: [
+          { mode: 'ch6', label: t(lang, 'storyCh6'), cx: x + 88, w: 72, fill: 0x7a3428, border: 0xff9c54 },
+          { mode: 'ch7', label: t(lang, 'storyCh7'), cx: x + 160, w: 62, fill: 0x2a5670, border: 0x8ce8ff },
+          { mode: 'ch8', label: t(lang, 'storyCh8'), cx: x + 227, w: 62, fill: 0x46306e, border: 0xcfa8ff },
+          { mode: 'ch9', label: t(lang, 'storyCh9'), cx: x + 294, w: 62, fill: 0x1e5c6b, border: 0x75e6e0 },
+          { mode: 'ch10', label: t(lang, 'storyCh10'), cx: x + 364, w: 68, fill: 0x7d4c30, border: 0xffe082 },
+        ],
+      },
     ];
-    for (const sb of storyBtns) {
-      root.add(
-        makeWoodButton(s, {
-          x: sb.cx,
-          y: sy,
-          w: sb.w,
-          h: 16,
-          label: sb.label,
-          fontSize: 6,
-          fillHex: sb.fill,
-          borderHex: sb.border ?? 0xa87549,
-          onClick: () => {
-            this.close();
-            transitionToScene(s, 'StoryScene', { nextScene: 'GardenScene', mode: sb.mode }, 'bayer');
-          },
-        }),
-      );
+    for (const row of storyRows) {
+      for (const sb of row.items) {
+        root.add(
+          makeWoodButton(s, {
+            x: sb.cx,
+            y: row.ry,
+            w: sb.w,
+            h: 15,
+            label: sb.label,
+            fontSize: 6,
+            fillHex: sb.fill,
+            borderHex: sb.border ?? 0xa87549,
+            onClick: () => {
+              this.close();
+              transitionToScene(s, 'StoryScene', { nextScene: 'GardenScene', mode: sb.mode }, 'bayer');
+            },
+          }),
+        );
+      }
     }
 
     // Bottom Save / Data action strip (4 spacious buttons across x+6..x+398, native 13px, letterSpacing: 0)

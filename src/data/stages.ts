@@ -13,9 +13,22 @@ export type EnemyId =
   | 'frost_puffin'
   | 'glacier_walrus'
   | 'magma_tortoise'
-  | 'yeti_penguin';
+  | 'yeti_penguin'
+  | 'astral_moth'
+  | 'starlight_golem'
+  | 'reef_lancer'
+  | 'cloud_griffin'
+  | 'astral_owl'
+  | 'kraken_chef'
+  | 'celestial_dragon';
 
-export type EnemySheetKey = 'enemies_sheet' | 'enemies_2' | 'bosses_sheet' | 'bosses_2';
+export type EnemySheetKey =
+  | 'enemies_sheet'
+  | 'enemies_2'
+  | 'enemies_3'
+  | 'bosses_sheet'
+  | 'bosses_2'
+  | 'bosses_3';
 
 export interface EnemyDef {
   id: EnemyId;
@@ -78,6 +91,9 @@ export const CHAPTERS: readonly { id: number; name: string; nameVi: string }[] =
   { id: 5, name: 'Golden Belfry', nameVi: 'Tháp Hoàng Kim' },
   { id: 6, name: 'Volcano Forge', nameVi: 'Lò Rèn Núi Lửa' },
   { id: 7, name: 'Frost Glacier', nameVi: 'Sông Băng Cực Quang' },
+  { id: 8, name: 'Starlight Ruin', nameVi: 'Di Tích Ánh Sao' },
+  { id: 9, name: 'Coral Citadel', nameVi: 'Thành San Hô' },
+  { id: 10, name: 'Sky Palace', nameVi: 'Thiên Cung Hoàng Hôn' },
 ];
 
 export const ENEMIES: Record<EnemyId, EnemyDef> = {
@@ -313,6 +329,125 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     chillSlow: 0.35,
     knockbackResist: 0.75,
   },
+  // Ch.8 Starlight, Ch.9 Coral & Ch.10 Sky regular enemies (`enemies_sheet_3.png`)
+  astral_moth: {
+    id: 'astral_moth',
+    name: 'Astral Moth',
+    nameVi: 'Bướm Đêm Ánh Sao',
+    sheet: 'enemies_3',
+    rowIndex: 0,
+    hp: 290,
+    atk: 42,
+    moveSpeed: 48,
+    attackRange: 62,
+    attackInterval: 1.0,
+    rewardCoins: 40,
+    rewardEnergy: 36,
+  },
+  starlight_golem: {
+    id: 'starlight_golem',
+    name: 'Starlight Golem',
+    nameVi: 'Người Đá Ánh Sao',
+    sheet: 'enemies_3',
+    rowIndex: 1,
+    hp: 560,
+    atk: 48,
+    moveSpeed: 20,
+    attackRange: 28,
+    attackInterval: 1.32,
+    rewardCoins: 52,
+    rewardEnergy: 44,
+    scale: 1.15,
+    armor: 0.32,
+    knockbackResist: 0.78,
+  },
+  reef_lancer: {
+    id: 'reef_lancer',
+    name: 'Reef Lancer',
+    nameVi: 'Kỵ Sĩ Đinh Ba',
+    sheet: 'enemies_3',
+    rowIndex: 2,
+    hp: 380,
+    atk: 54,
+    moveSpeed: 54,
+    attackRange: 46,
+    attackInterval: 0.82,
+    rewardCoins: 56,
+    rewardEnergy: 46,
+    chillSlow: 0.2,
+  },
+  cloud_griffin: {
+    id: 'cloud_griffin',
+    name: 'Cloud Griffin',
+    nameVi: 'Điểu Sư Mây Trắng',
+    sheet: 'enemies_3',
+    rowIndex: 3,
+    hp: 490,
+    atk: 62,
+    moveSpeed: 52,
+    attackRange: 34,
+    attackInterval: 0.84,
+    rewardCoins: 68,
+    rewardEnergy: 52,
+    scale: 1.1,
+    armor: 0.18,
+    knockbackResist: 0.45,
+  },
+  // Ch.8, Ch.9 & Ch.10 Final Chapter Bosses (`bosses_sheet_3.png`)
+  astral_owl: {
+    id: 'astral_owl',
+    name: 'Grand Orbis',
+    nameVi: 'Cú Thiên Văn',
+    sheet: 'bosses_3',
+    rowIndex: 0,
+    hp: 2580,
+    atk: 88,
+    moveSpeed: 26,
+    attackRange: 58,
+    attackInterval: 1.12,
+    rewardCoins: 640,
+    rewardEnergy: 140,
+    isBoss: true,
+    scale: 1.56,
+    armor: 0.22,
+    knockbackResist: 0.75,
+  },
+  kraken_chef: {
+    id: 'kraken_chef',
+    name: 'Kraken Chef',
+    nameVi: 'Bếp Trưởng Bạch Tuộc',
+    sheet: 'bosses_3',
+    rowIndex: 1,
+    hp: 3150,
+    atk: 102,
+    moveSpeed: 24,
+    attackRange: 48,
+    attackInterval: 1.02,
+    rewardCoins: 780,
+    rewardEnergy: 160,
+    isBoss: true,
+    scale: 1.6,
+    chillSlow: 0.25,
+    knockbackResist: 0.8,
+  },
+  celestial_dragon: {
+    id: 'celestial_dragon',
+    name: 'Aurelion Whisker',
+    nameVi: 'Rồng Mèo Thiên Giới',
+    sheet: 'bosses_3',
+    rowIndex: 2,
+    hp: 3980,
+    atk: 118,
+    moveSpeed: 29,
+    attackRange: 54,
+    attackInterval: 0.96,
+    rewardCoins: 1200,
+    rewardEnergy: 200,
+    isBoss: true,
+    scale: 1.66,
+    armor: 0.25,
+    knockbackResist: 0.85,
+  },
 };
 
 const TINT_AQUEDUCT: BiomeTint = {
@@ -376,6 +511,27 @@ const TINT_GLACIER_AURORA: BiomeTint = {
   mid: 0xaad4e6,
   road: 0xcce8f2,
   clouds: 0xc8fae6,
+};
+
+const TINT_STARLIGHT: BiomeTint = {
+  far: 0xc8bef0,
+  mid: 0xbcb0e6,
+  road: 0xd0c6e8,
+  clouds: 0xe6d6ff,
+};
+
+const TINT_CORAL: BiomeTint = {
+  far: 0x9ce3e0,
+  mid: 0x96d4dc,
+  road: 0xf2cfd4,
+  clouds: 0xc8f7f5,
+};
+
+const TINT_SKY_PALACE: BiomeTint = {
+  far: 0xffe6b3,
+  mid: 0xf7dbb8,
+  road: 0xfff0d4,
+  clouds: 0xfff5db,
 };
 
 export const STAGES: readonly StageDef[] = [
@@ -852,6 +1008,217 @@ export const STAGES: readonly StageDef[] = [
       { timeSec: 34.5, enemyId: 'frost_puffin', count: 6, spacingSec: 1.5 },
       { timeSec: 45.5, enemyId: 'ember_beetle', count: 4, spacingSec: 2.2 },
       { timeSec: 54.0, enemyId: 'glacier_walrus', count: 3, spacingSec: 3.0 },
+    ],
+  },
+
+  // Chapter 8: Starlight Ruin
+  {
+    id: 'ch8_1',
+    chapter: 8,
+    number: 1,
+    name: '8-1 Moonlit Pillars',
+    nameVi: '8-1 Cột Đá Ánh Trăng',
+    subtitle: 'Mystic astral moths drift over floating marble ruins!',
+    skyPreset: 'night',
+    biomeTint: TINT_STARLIGHT,
+    enemyBaseHp: 3800,
+    rewardCoins: 860,
+    firstClearBonus: 740,
+    recommendedLv: 23,
+    waves: [
+      { timeSec: 0.9, enemyId: 'starlight_golem', count: 2, spacingSec: 4.0 },
+      { timeSec: 5.5, enemyId: 'astral_moth', count: 4, spacingSec: 1.9 },
+      { timeSec: 17.0, enemyId: 'glacier_walrus', count: 2, spacingSec: 3.8 },
+      { timeSec: 26.5, enemyId: 'astral_moth', count: 5, spacingSec: 1.6 },
+      { timeSec: 37.5, enemyId: 'starlight_golem', count: 3, spacingSec: 3.5 },
+      { timeSec: 48.0, enemyId: 'frost_puffin', count: 5, spacingSec: 1.6 },
+    ],
+  },
+  {
+    id: 'ch8_2',
+    chapter: 8,
+    number: 2,
+    name: '8-2 Astrolabe Court',
+    nameVi: '8-2 Sân Đĩa Thiên Văn',
+    subtitle: 'Armored starlight golems guard the spinning sky dials!',
+    skyPreset: 'night',
+    biomeTint: TINT_STARLIGHT,
+    enemyBaseHp: 4400,
+    rewardCoins: 920,
+    firstClearBonus: 800,
+    recommendedLv: 24,
+    waves: [
+      { timeSec: 0.8, enemyId: 'starlight_golem', count: 3, spacingSec: 3.6 },
+      { timeSec: 5.0, enemyId: 'astral_moth', count: 5, spacingSec: 1.7 },
+      { timeSec: 16.5, enemyId: 'cinder_imp', count: 6, spacingSec: 1.3 },
+      { timeSec: 26.5, enemyId: 'starlight_golem', count: 3, spacingSec: 3.2 },
+      { timeSec: 36.0, enemyId: 'astral_moth', count: 6, spacingSec: 1.4 },
+      { timeSec: 47.0, enemyId: 'ember_beetle', count: 4, spacingSec: 2.2 },
+    ],
+  },
+  {
+    id: 'ch8_3',
+    chapter: 8,
+    number: 3,
+    name: '8-3 Orbis’s Observatory',
+    nameVi: '8-3 Đài Thiên Văn Orbis',
+    subtitle: 'BOSS: Grand Orbis consults the stars for missing tuna!',
+    skyPreset: 'night',
+    biomeTint: TINT_STARLIGHT,
+    enemyBaseHp: 5100,
+    rewardCoins: 1040,
+    firstClearBonus: 920,
+    recommendedLv: 25,
+    bossId: 'astral_owl',
+    waves: [
+      { timeSec: 0.8, enemyId: 'starlight_golem', count: 2, spacingSec: 3.4 },
+      { timeSec: 4.5, enemyId: 'astral_moth', count: 4, spacingSec: 1.6 },
+      { timeSec: 7.8, enemyId: 'astral_owl', count: 1, spacingSec: 1.0 },
+      { timeSec: 14.5, enemyId: 'frost_puffin', count: 5, spacingSec: 1.6 },
+      { timeSec: 25.0, enemyId: 'starlight_golem', count: 3, spacingSec: 3.2 },
+      { timeSec: 35.5, enemyId: 'astral_moth', count: 6, spacingSec: 1.4 },
+      { timeSec: 46.5, enemyId: 'glacier_walrus', count: 3, spacingSec: 3.0 },
+    ],
+  },
+
+  // Chapter 9: Coral Citadel
+  {
+    id: 'ch9_1',
+    chapter: 9,
+    number: 1,
+    name: '9-1 Sunken Terrace',
+    nameVi: '9-1 Sân Thềm Biển Xanh',
+    subtitle: 'Swift reef lancers charge beneath glowing sea arches!',
+    skyPreset: 'day',
+    biomeTint: TINT_CORAL,
+    enemyBaseHp: 5900,
+    rewardCoins: 1100,
+    firstClearBonus: 980,
+    recommendedLv: 26,
+    waves: [
+      { timeSec: 0.8, enemyId: 'reef_lancer', count: 3, spacingSec: 2.4 },
+      { timeSec: 7.5, enemyId: 'starlight_golem', count: 2, spacingSec: 3.8 },
+      { timeSec: 17.0, enemyId: 'frost_puffin', count: 5, spacingSec: 1.6 },
+      { timeSec: 26.5, enemyId: 'reef_lancer', count: 4, spacingSec: 2.0 },
+      { timeSec: 36.5, enemyId: 'glacier_walrus', count: 3, spacingSec: 3.2 },
+      { timeSec: 47.0, enemyId: 'astral_moth', count: 5, spacingSec: 1.5 },
+    ],
+  },
+  {
+    id: 'ch9_2',
+    chapter: 9,
+    number: 2,
+    name: '9-2 Kelp Ramparts',
+    nameVi: '9-2 Tường Thành Rong Biển',
+    subtitle: 'Garlic-butter bubbles drift past rushing trident squads!',
+    skyPreset: 'day',
+    biomeTint: TINT_CORAL,
+    enemyBaseHp: 6800,
+    rewardCoins: 1180,
+    firstClearBonus: 1060,
+    recommendedLv: 27,
+    waves: [
+      { timeSec: 0.8, enemyId: 'reef_lancer', count: 4, spacingSec: 2.0 },
+      { timeSec: 8.0, enemyId: 'glacier_walrus', count: 3, spacingSec: 3.2 },
+      { timeSec: 18.0, enemyId: 'astral_moth', count: 5, spacingSec: 1.5 },
+      { timeSec: 27.0, enemyId: 'reef_lancer', count: 5, spacingSec: 1.7 },
+      { timeSec: 37.5, enemyId: 'starlight_golem', count: 3, spacingSec: 3.0 },
+      { timeSec: 47.5, enemyId: 'reef_lancer', count: 5, spacingSec: 1.5 },
+    ],
+  },
+  {
+    id: 'ch9_3',
+    chapter: 9,
+    number: 3,
+    name: '9-3 Sunken Kitchen',
+    nameVi: '9-3 Bếp Lớn San Hô',
+    subtitle: 'BOSS: Kraken Chef challenges Mochi to a pan duel!',
+    skyPreset: 'day',
+    biomeTint: TINT_CORAL,
+    enemyBaseHp: 7800,
+    rewardCoins: 1340,
+    firstClearBonus: 1200,
+    recommendedLv: 28,
+    bossId: 'kraken_chef',
+    waves: [
+      { timeSec: 0.8, enemyId: 'reef_lancer', count: 4, spacingSec: 2.0 },
+      { timeSec: 5.0, enemyId: 'starlight_golem', count: 2, spacingSec: 3.2 },
+      { timeSec: 8.0, enemyId: 'kraken_chef', count: 1, spacingSec: 1.0 },
+      { timeSec: 15.0, enemyId: 'astral_moth', count: 5, spacingSec: 1.5 },
+      { timeSec: 25.0, enemyId: 'reef_lancer', count: 5, spacingSec: 1.7 },
+      { timeSec: 36.0, enemyId: 'glacier_walrus', count: 3, spacingSec: 2.9 },
+      { timeSec: 47.0, enemyId: 'reef_lancer', count: 5, spacingSec: 1.5 },
+    ],
+  },
+
+  // Chapter 10: Sky Palace
+  {
+    id: 'ch10_1',
+    chapter: 10,
+    number: 1,
+    name: '10-1 Sunbeam Steps',
+    nameVi: '10-1 Bậc Thang Nắng Vàng',
+    subtitle: 'Noble cloud griffins patrol the golden stairways!',
+    skyPreset: 'sunset',
+    biomeTint: TINT_SKY_PALACE,
+    enemyBaseHp: 8900,
+    rewardCoins: 1460,
+    firstClearBonus: 1300,
+    recommendedLv: 29,
+    waves: [
+      { timeSec: 0.8, enemyId: 'cloud_griffin', count: 3, spacingSec: 2.4 },
+      { timeSec: 8.0, enemyId: 'astral_moth', count: 5, spacingSec: 1.5 },
+      { timeSec: 17.5, enemyId: 'starlight_golem', count: 3, spacingSec: 3.1 },
+      { timeSec: 27.5, enemyId: 'cloud_griffin', count: 4, spacingSec: 2.0 },
+      { timeSec: 37.5, enemyId: 'reef_lancer', count: 5, spacingSec: 1.6 },
+      { timeSec: 48.0, enemyId: 'cloud_griffin', count: 4, spacingSec: 1.8 },
+    ],
+  },
+  {
+    id: 'ch10_2',
+    chapter: 10,
+    number: 2,
+    name: '10-2 Cloud Colonnade',
+    nameVi: '10-2 Hành Lang Mây Trắng',
+    subtitle: 'Elite sky guards test your squad before the throne!',
+    skyPreset: 'sunset',
+    biomeTint: TINT_SKY_PALACE,
+    enemyBaseHp: 10200,
+    rewardCoins: 1600,
+    firstClearBonus: 1450,
+    recommendedLv: 30,
+    waves: [
+      { timeSec: 0.8, enemyId: 'cloud_griffin', count: 4, spacingSec: 2.0 },
+      { timeSec: 8.0, enemyId: 'starlight_golem', count: 3, spacingSec: 2.9 },
+      { timeSec: 17.5, enemyId: 'reef_lancer', count: 5, spacingSec: 1.5 },
+      { timeSec: 27.0, enemyId: 'astral_moth', count: 6, spacingSec: 1.3 },
+      { timeSec: 36.5, enemyId: 'cloud_griffin', count: 5, spacingSec: 1.7 },
+      { timeSec: 46.5, enemyId: 'starlight_golem', count: 4, spacingSec: 2.5 },
+    ],
+  },
+  {
+    id: 'ch10_3',
+    chapter: 10,
+    number: 3,
+    name: '10-3 Eternal Sunset Throne',
+    nameVi: '10-3 Ngai Vàng Hoàng Hôn',
+    subtitle: 'GRAND BOSS: Aurelion Whisker & the Eternal Feast!',
+    skyPreset: 'sunset',
+    biomeTint: TINT_SKY_PALACE,
+    enemyBaseHp: 12000,
+    rewardCoins: 2000,
+    firstClearBonus: 1800,
+    recommendedLv: 32,
+    bossId: 'celestial_dragon',
+    waves: [
+      { timeSec: 0.8, enemyId: 'cloud_griffin', count: 3, spacingSec: 2.1 },
+      { timeSec: 4.8, enemyId: 'starlight_golem', count: 2, spacingSec: 3.0 },
+      { timeSec: 8.0, enemyId: 'celestial_dragon', count: 1, spacingSec: 1.0 },
+      { timeSec: 15.0, enemyId: 'astral_moth', count: 6, spacingSec: 1.4 },
+      { timeSec: 25.0, enemyId: 'reef_lancer', count: 5, spacingSec: 1.6 },
+      { timeSec: 35.5, enemyId: 'cloud_griffin', count: 5, spacingSec: 1.7 },
+      { timeSec: 46.0, enemyId: 'starlight_golem', count: 3, spacingSec: 2.7 },
+      { timeSec: 55.0, enemyId: 'cloud_griffin', count: 5, spacingSec: 1.5 },
     ],
   },
 ];

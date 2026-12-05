@@ -4,6 +4,7 @@ import {
   DECOR_MAX_Y,
   DECOR_MIN_X,
   DECOR_MIN_Y,
+  MAX_SQUAD_DECK,
   createInitialGameState,
   type GameStateData,
   type PlacedDecor,
@@ -12,6 +13,32 @@ import { isValidTouchMode } from './touchInput.ts';
 
 function sanitizeNonNegInt(raw: unknown, fallback: number): number {
   return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : fallback;
+}
+
+function sanitizeNonNegTime(raw: unknown, fallback: number): number {
+  return typeof raw === 'number' && Number.isFinite(raw)
+    ? Math.max(0, Math.round(raw * 100) / 100)
+    : fallback;
+}
+
+function sanitizeSquadDeck(raw: unknown, ownedCats: readonly string[]): string[] {
+  const ownedSet = new Set<string>(ownedCats);
+  const out: string[] = [];
+  if (Array.isArray(raw)) {
+    for (const entry of raw) {
+      if (typeof entry !== 'string' || !ownedSet.has(entry) || out.includes(entry)) continue;
+      out.push(entry);
+      if (out.length >= MAX_SQUAD_DECK) break;
+    }
+  }
+  if (out.length === 0) {
+    for (const id of ownedCats) {
+      if (typeof id !== 'string' || out.includes(id)) continue;
+      out.push(id);
+      if (out.length >= MAX_SQUAD_DECK) break;
+    }
+  }
+  return out.length > 0 ? out : ['mochi'];
 }
 
 function sanitizePlacedDecor(raw: unknown): PlacedDecor[] | null {
@@ -76,12 +103,17 @@ export function deserializeState(raw: string | null): GameStateData {
   try {
     const parsed = JSON.parse(raw) as Partial<GameStateData>;
     if (!parsed || typeof parsed !== 'object') return fallback;
+    const ownedCats =
+      Array.isArray(parsed.ownedCats) && parsed.ownedCats.length > 0
+        ? parsed.ownedCats
+        : fallback.ownedCats;
     return {
       ...fallback,
       ...parsed,
       version: fallback.version,
       coins: typeof parsed.coins === 'number' && Number.isFinite(parsed.coins) ? Math.max(0, Math.floor(parsed.coins)) : fallback.coins,
-      ownedCats: Array.isArray(parsed.ownedCats) && parsed.ownedCats.length > 0 ? parsed.ownedCats : fallback.ownedCats,
+      ownedCats,
+      squadDeck: sanitizeSquadDeck(parsed.squadDeck, ownedCats),
       cats: parsed.cats && Object.keys(parsed.cats).length > 0 ? parsed.cats : fallback.cats,
       ownedHats: Array.isArray(parsed.ownedHats) ? Array.from(new Set(['none', 'knight_helm', ...parsed.ownedHats])) : fallback.ownedHats,
       ownedWeapons: Array.isArray(parsed.ownedWeapons) ? Array.from(new Set(['none', 'knight_sword', ...parsed.ownedWeapons])) : fallback.ownedWeapons,
@@ -113,6 +145,14 @@ export function deserializeState(raw: string | null): GameStateData {
         bestLilyHopScore: sanitizeNonNegInt(parsed.stats?.bestLilyHopScore, fallback.stats.bestLilyHopScore),
         lilyHopGames: sanitizeNonNegInt(parsed.stats?.lilyHopGames, fallback.stats.lilyHopGames),
         lilyHopCrossings: sanitizeNonNegInt(parsed.stats?.lilyHopCrossings, fallback.stats.lilyHopCrossings),
+        bestBossRushCleared: Math.min(
+          10,
+          sanitizeNonNegInt(parsed.stats?.bestBossRushCleared, fallback.stats.bestBossRushCleared),
+        ),
+        bestBossRushTimeSec: sanitizeNonNegTime(
+          parsed.stats?.bestBossRushTimeSec,
+          fallback.stats.bestBossRushTimeSec,
+        ),
       },
     };
   } catch {

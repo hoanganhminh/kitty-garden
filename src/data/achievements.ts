@@ -38,6 +38,10 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'golden_frog_ace', title: 'Golden Frog Ace', titleVi: 'Cao Thủ Ao Sen', desc: 'Score 350+ in Lily Pad Hop.', descVi: 'Đạt 350+ điểm trong Nhảy Lá Sen.', rewardCoins: 75, iconFrame: 6 },
   { id: 'magma_cracker', title: 'Shell Smith', titleVi: 'Thợ Rèn Lửa', desc: 'Defeat Pyroclast in Ch.6-3.', descVi: 'Đánh bại Rùa Dung Nham ở màn 6-3.', rewardCoins: 110, iconFrame: 3 },
   { id: 'frost_thawer', title: 'Popsicle Knight', titleVi: 'Hiệp Sĩ Băng', desc: 'Defeat Lord Shiver in Ch.7-3.', descVi: 'Đánh bại Lãnh Chúa Cánh Cụt ở màn 7-3.', rewardCoins: 140, iconFrame: 6 },
+  { id: 'star_scholar', title: 'Starlight Scholar', titleVi: 'Học Giả Ánh Sao', desc: 'Defeat Grand Orbis in Ch.8-3.', descVi: 'Đánh bại Cú Thiên Văn ở màn 8-3.', rewardCoins: 160, iconFrame: 7 },
+  { id: 'reef_gourmet', title: 'Reef Sous-Chef', titleVi: 'Phụ Bếp San Hô', desc: 'Defeat Kraken Chef in Ch.9-3.', descVi: 'Đánh bại Bếp Trưởng Bạch Tuộc ở màn 9-3.', rewardCoins: 190, iconFrame: 1 },
+  { id: 'sky_champion', title: 'Sky Palace Legend', titleVi: 'Huyền Thoại Thiên Cung', desc: 'Defeat Aurelion Whisker in Ch.10-3.', descVi: 'Đánh bại Rồng Mèo Thiên Giới ở màn 10-3.', rewardCoins: 300, iconFrame: 6 },
+  { id: 'boss_rush_legend', title: 'Gauntlet Grandmaster', titleVi: 'Bá Chủ Đấu Trùm', desc: 'Clear all 10 bosses in Boss Rush!', descVi: 'Hạ toàn bộ 10 trùm trong Đấu Trùm!', rewardCoins: 350, iconFrame: 6 },
 ];
 
 export const ACHIEVEMENT_MAP = Object.fromEntries(

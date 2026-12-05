@@ -69,6 +69,14 @@ function isConditionMet(state: GameStateData, id: string): boolean {
       return (state.stats.defeatedBosses ?? []).includes('magma_tortoise') || state.clearedStages.includes('ch6_3');
     case 'frost_thawer':
       return (state.stats.defeatedBosses ?? []).includes('yeti_penguin') || state.clearedStages.includes('ch7_3');
+    case 'star_scholar':
+      return (state.stats.defeatedBosses ?? []).includes('astral_owl') || state.clearedStages.includes('ch8_3');
+    case 'reef_gourmet':
+      return (state.stats.defeatedBosses ?? []).includes('kraken_chef') || state.clearedStages.includes('ch9_3');
+    case 'sky_champion':
+      return (state.stats.defeatedBosses ?? []).includes('celestial_dragon') || state.clearedStages.includes('ch10_3');
+    case 'boss_rush_legend':
+      return (state.stats.bestBossRushCleared ?? 0) >= 10;
     default:
       return false;
   }

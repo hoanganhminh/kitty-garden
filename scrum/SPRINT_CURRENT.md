@@ -1,13 +1,13 @@
-# Current Sprint — Sprint 16 (In Progress • `GOAL-16`)
+# Current Sprint — Sprint 17 (In Progress • `GOAL-17`)
 
-> **Completed Prior Sprint**: **Sprint 15 (`v0.15.0`, `GOAL-15`) COMPLETE** — `69/69` Vitest tests, `36/36` Playwright screenshots, Ch.6 *Volcano Forge* & Ch.7 *Frost Glacier* (`21` total stages!), 4 new enemies + 2 bosses (*Pyroclast* & *Lord Shiver*) + `armor`/`knockbackResist`/`chillSlow` combat mechanics, 2 custom AI 16-bit story cards, `29` achievements, slim **`2.37 MB`** web zip (`6.44 MB` raw saved!), **`9.7 / 10` visual audit**, pushed to `origin main`.
+> **Completed Prior Sprint**: **Sprint 16 (`v0.16.0`, `GOAL-16`) COMPLETE** — `74/74` Vitest tests, `41/41` Playwright screenshots, **FULL 10 CHAPTERS / 30 STAGES / 10 UNIQUE BOSSES** + **10-Boss Rush Gauntlet (`RUSH`/`TRÙM`)** + **6-Slot Squad Deck Editor (`BAL`/`FAST`)**, `33` achievements, slim **`3.24 MB`** web zip (`9.12 MB` raw saved!), **`9.8 / 10` visual audit**, pushed to `origin main`.
 
-- **Sprint Goal**: Complete the **FULL 10-CHAPTER / 30-STAGE CAMPAIGN & 10 UNIQUE BOSSES** + **Boss Rush Gauntlet** + **6-Slot Squad Deck Editor**!
-  - **Ch.8 *Starlight Ruin*** (`8-1..8-3`, bespoke cosmic observatory parallax w/ brass astrolabe rings + **Boss *Grand Orbis*** Astral Owl + approved AI story card)
-  - **Ch.9 *Coral Citadel*** (`9-1..9-3`, bespoke sunken pearl reef fortress w/ sunbeam shafts + **Boss *Kraken Chef*** juggling frying pan/whisk/spatula + approved AI story card)
-  - **Ch.10 *Sky Palace*** (`10-1..10-3` — **30 TOTAL STAGES!**, bespoke golden cloud-kingdom w/ windmill airships & gilded arches + **Boss *Aurelion Whisker*** Fluffy Celestial Cat-Dragon + approved AI story card)
-  - **4 new regular enemies** (`enemies_sheet_3.png`: *Astral Moth*, *Starlight Golem*, *Reef Lancer*, *Cloud Griffin* — **19 total enemies!**), **3 bosses** (`bosses_sheet_3.png` — **10 total bosses!**), **3 boss `32×32` portraits** (`boss_portraits_3.png` — **18 total portraits!**)
-  - **Boss Rush Gauntlet (`src/systems/bossRushSim.ts`)** — back-to-back **all-10-bosses** marathon w/ grilled sardine snack heals between bosses, split timer & persisted `bestBossRushTimeSec` / `bestBossRushCleared`!
-  - **6-Slot Squad Deck Editor** — toggle/order up to 6 active battle cats in `Modals.ts` (`Cats` tab) w/ live energy curve & 2 presets, plus **3 new achievements** (`32` total!).
-- **Version Target**: `v0.16.0` (Visual Taste Bar: **`>= 9.6 / 10`**)
-- **Goal Reference**: `GOAL-16` in [GOALS.json](./GOALS.json)
+- **Sprint Goal**: Ship the **Mega-Pack: Fishing, Wardrobe & Seasonal Festivals!**
+  - **8 Fishing Biomes** (`+3` brand-new cross-section waters: *Glacier Fjord*, *Volcano Hot Spring*, *Coral Reef* w/ bespoke Bayer skies & horizon silhouettes!)
+  - **40 Collectible Pixel Fish Species** (`fish_sheet_3.png`: `+16` vibrant dark-outlined binary-alpha fish!) w/ 4-page Fishdex pagination!
+  - **32 Funny Hats & Armor** (`hats_sheet_3.png`: `+14` hats incl. **Vietnamese Tết pack**: *Nón Lá*, *Áo Dài Khăn Đóng*, *Tết Peach Crown*, plus *Santa Cap*, *Pumpkin Mask*, *Mid-Autumn Star Lantern*, *Reindeer Antlers*, *Bubble Diver*, *Dragon Horns*, *Astral Wizard*, *Pirate Bicorne*, *Acorn Beret*, *Teacup Hat*, *Golden Frog Crown*!)
+  - **16 Weapons** (`weapons_sheet_3.png`: `+6` weapons incl. *Tết Lucky Envelope Fan*, *Candy Cane*, *Star Lantern Staff*, *Frost Popsicle*, *Coral Trident*, *Celestial Blade*!)
+  - **Sanctuary Season Switcher (`SPRING / SUMMER / AUTUMN / WINTER / TET`)** (`src/systems/seasons.ts` + Garden lighting tint / falling **snow**, **autumn maple leaves**, **sakura blossoms**, **Tết peach/apricot blossoms & red-gold lantern glow** + persisted setting in `Settings` & Garden HUD!)
+  - **3 new achievements** (`36` total!)
+- **Version Target**: `v0.17.0` (Visual Taste Bar: **`>= 9.6 / 10`**)
+- **Goal Reference**: `GOAL-17` in [GOALS.json](./GOALS.json)

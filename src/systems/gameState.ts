@@ -42,6 +42,8 @@ export interface SettingsState {
   touchControls: TouchMode;
 }
 
+export const MAX_SQUAD_DECK = 6;
+
 export const DECOR_MIN_X = 24;
 export const DECOR_MAX_X = 936;
 export const DECOR_MIN_Y = 36;
@@ -69,6 +71,8 @@ export interface StatsState {
   totalShinyCaught: number;
   totalTreasuresOpened: number;
   bestEndlessWave: number;
+  bestBossRushCleared: number;
+  bestBossRushTimeSec: number;
   perfectBentosCooked: number;
   bossBaronDefeated: boolean;
   defeatedBosses: string[];
@@ -87,6 +91,7 @@ export interface GameStateData {
   baitBag: Record<string, number>;
   cats: Record<string, CatInstanceState>;
   ownedCats: CatBreedId[];
+  squadDeck: string[];
   ownedHats: string[];
   ownedWeapons: string[];
   ownedTrails: string[];
@@ -120,6 +125,7 @@ export function createInitialGameState(): GameStateData {
     activeBait: 'none',
     baitBag: { worm: 3 },
     ownedCats: ['mochi'],
+    squadDeck: ['mochi'],
     cats: {
       mochi: {
         breedId: 'mochi',
@@ -171,6 +177,8 @@ export function createInitialGameState(): GameStateData {
       totalShinyCaught: 0,
       totalTreasuresOpened: 0,
       bestEndlessWave: 0,
+      bestBossRushCleared: 0,
+      bestBossRushTimeSec: 0,
       perfectBentosCooked: 0,
       bossBaronDefeated: false,
       defeatedBosses: [],
@@ -303,6 +311,11 @@ export function recruitCat(state: GameStateData, breedId: CatBreedId): boolean {
   if (state.coins < def.cost) return false;
   state.coins -= def.cost;
   state.ownedCats.push(breedId);
+  if (!Array.isArray(state.squadDeck)) {
+    state.squadDeck = state.ownedCats.slice(0, MAX_SQUAD_DECK);
+  } else if (state.squadDeck.length < MAX_SQUAD_DECK && !state.squadDeck.includes(breedId)) {
+    state.squadDeck.push(breedId);
+  }
   const hatId = state.ownedHats.includes(def.defaultHat) ? def.defaultHat : 'none';
   const weaponId = state.ownedWeapons.includes(def.defaultWeapon) ? def.defaultWeapon : 'none';
   state.cats[breedId] = {
@@ -525,4 +538,185 @@ export function applyLilyHopResult(
   const isNewBest = safeScore > prevBest;
   state.stats.bestLilyHopScore = Math.max(prevBest, safeScore);
   return isNewBest;
+}
+
+export function getEffectiveBattleDeck(state: GameStateData): string[] {
+  const owned = Array.isArray(state.ownedCats) ? state.ownedCats : [];
+  const ownedSet = new Set<string>(owned);
+  const out: string[] = [];
+
+  if (Array.isArray(state.squadDeck)) {
+    for (const id of state.squadDeck) {
+      if (typeof id !== 'string' || !ownedSet.has(id) || out.includes(id)) continue;
+      out.push(id);
+      if (out.length >= MAX_SQUAD_DECK) return out;
+    }
+  }
+
+  if (out.length === 0) {
+    for (const id of owned) {
+      if (typeof id !== 'string' || out.includes(id)) continue;
+      out.push(id);
+      if (out.length >= MAX_SQUAD_DECK) return out;
+    }
+  }
+
+  if (out.length === 0) {
+    out.push(state.selectedCatId || 'mochi');
+  }
+
+  return out;
+}
+
+export function toggleDeckCat(
+  state: GameStateData,
+  breedId: string,
+): { ok: boolean; inDeck: boolean; reason?: 'not_owned' | 'min_one' | 'full' } {
+  if (!Array.isArray(state.ownedCats) || !state.ownedCats.includes(breedId as CatBreedId)) {
+    return { ok: false, inDeck: false, reason: 'not_owned' };
+  }
+
+  const deck = getEffectiveBattleDeck(state);
+  const existingIdx = deck.indexOf(breedId);
+  if (existingIdx >= 0) {
+    if (deck.length <= 1) {
+      state.squadDeck = deck;
+      return { ok: false, inDeck: true, reason: 'min_one' };
+    }
+    deck.splice(existingIdx, 1);
+    state.squadDeck = deck;
+    return { ok: true, inDeck: false };
+  }
+
+  if (deck.length >= MAX_SQUAD_DECK) {
+    state.squadDeck = deck;
+    return { ok: false, inDeck: false, reason: 'full' };
+  }
+
+  deck.push(breedId);
+  state.squadDeck = deck;
+  return { ok: true, inDeck: true };
+}
+
+function scoreCatPower(state: GameStateData, breedId: string): number {
+  const breed = CAT_BREEDS.find((b) => b.id === breedId);
+  if (!breed) return 0;
+  const inst = state.cats[breedId];
+  const stats = inst
+    ? getCatCombatStats(inst)
+    : {
+        maxHp: breed.baseHp,
+        atk: breed.baseAtk,
+        attackInterval: breed.attackInterval,
+        attackRange: breed.attackRange,
+      };
+  const dps = stats.atk / Math.max(0.2, stats.attackInterval);
+  return stats.maxHp * 0.45 + dps * 4.5 + stats.attackRange * 0.6;
+}
+
+export function applyDeckPreset(state: GameStateData, preset: 'balanced' | 'fast'): string[] {
+  const owned = Array.isArray(state.ownedCats)
+    ? Array.from(new Set<string>(state.ownedCats.filter((id) => typeof id === 'string')))
+    : [];
+
+  if (owned.length === 0) {
+    const fallback = [state.selectedCatId || 'mochi'];
+    state.squadDeck = fallback;
+    return [...fallback];
+  }
+
+  const breedOrder = new Map<string, number>(CAT_BREEDS.map((b, i) => [b.id, i]));
+  let picked: string[];
+
+  if (preset === 'fast') {
+    picked = [...owned]
+      .sort((a, b) => {
+        const ba = CAT_BREEDS.find((x) => x.id === a);
+        const bb = CAT_BREEDS.find((x) => x.id === b);
+        const costDiff = (ba?.deployCost ?? 999) - (bb?.deployCost ?? 999);
+        if (costDiff !== 0) return costDiff;
+        const cdDiff = (ba?.cooldownSec ?? 999) - (bb?.cooldownSec ?? 999);
+        if (cdDiff !== 0) return cdDiff;
+        const spdDiff = (bb?.moveSpeed ?? 0) - (ba?.moveSpeed ?? 0);
+        if (spdDiff !== 0) return spdDiff;
+        return (breedOrder.get(a) ?? 999) - (breedOrder.get(b) ?? 999);
+      })
+      .slice(0, MAX_SQUAD_DECK);
+  } else {
+    const byPower = [...owned].sort((a, b) => {
+      const powerDiff = scoreCatPower(state, b) - scoreCatPower(state, a);
+      if (Math.abs(powerDiff) > 0.001) return powerDiff;
+      return (breedOrder.get(a) ?? 999) - (breedOrder.get(b) ?? 999);
+    });
+
+    picked = [];
+    const seenRoles = new Set<string>();
+    for (const id of byPower) {
+      if (picked.length >= MAX_SQUAD_DECK) break;
+      const role = CAT_BREEDS.find((b) => b.id === id)?.role;
+      if (role && !seenRoles.has(role)) {
+        seenRoles.add(role);
+        picked.push(id);
+      }
+    }
+    for (const id of byPower) {
+      if (picked.length >= MAX_SQUAD_DECK) break;
+      if (!picked.includes(id)) {
+        picked.push(id);
+      }
+    }
+  }
+
+  state.squadDeck = picked;
+  return [...picked];
+}
+
+export function applyBossRushResult(
+  state: GameStateData,
+  clearedCount: number,
+  elapsedSec: number,
+  completedFull: boolean,
+  coins: number,
+  xp: number,
+): void {
+  const safeCleared = Number.isFinite(clearedCount)
+    ? Math.max(0, Math.min(10, Math.floor(clearedCount)))
+    : 0;
+  const safeElapsed = Number.isFinite(elapsedSec)
+    ? Math.max(0, Math.round(elapsedSec * 100) / 100)
+    : 0;
+  const safeCoins = Number.isFinite(coins) ? Math.max(0, Math.floor(coins)) : 0;
+  const safeXp = Number.isFinite(xp) ? Math.max(0, Math.floor(xp)) : 0;
+
+  state.coins += safeCoins;
+
+  if (safeXp > 0) {
+    const recipients = new Set<string>(getEffectiveBattleDeck(state));
+    if (state.selectedCatId && state.cats[state.selectedCatId]) {
+      recipients.add(state.selectedCatId);
+    }
+    for (const id of recipients) {
+      const cat = state.cats[id];
+      if (!cat) continue;
+      cat.xp += safeXp;
+      while (cat.xp >= xpNeededForLevel(cat.level)) {
+        cat.xp -= xpNeededForLevel(cat.level);
+        cat.level += 1;
+      }
+    }
+  }
+
+  const prevBestCleared = Number.isFinite(state.stats.bestBossRushCleared)
+    ? state.stats.bestBossRushCleared
+    : 0;
+  state.stats.bestBossRushCleared = Math.max(prevBestCleared, safeCleared);
+
+  if (completedFull && safeElapsed > 0) {
+    const prevBestTime = Number.isFinite(state.stats.bestBossRushTimeSec)
+      ? state.stats.bestBossRushTimeSec
+      : 0;
+    if (prevBestTime <= 0 || safeElapsed < prevBestTime) {
+      state.stats.bestBossRushTimeSec = safeElapsed;
+    }
+  }
 }

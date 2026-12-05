@@ -266,6 +266,40 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "26_battle_ch7_glacier.png"))
             print("Saved 26_battle_ch7_glacier.png")
 
+            # Bespoke Ch.8 Starlight Ruin (ch8_3, stageIdx 23) + Astral Moth + Grand Orbis boss banter!
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('BattleScene', { stageIdx: 23 })")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.spawnBoss && window.__kittyDebug.spawnEnemy)", timeout=10000)
+            page.wait_for_timeout(750)
+            page.evaluate("window.__kittyDebug && (window.__kittyDebug.spawnEnemy('astral_moth', 256), window.__kittyDebug.spawnBoss('astral_owl'))")
+            page.wait_for_timeout(420)
+            page.screenshot(path=str(OUT_DIR / "29_battle_ch8_starlight.png"))
+            print("Saved 29_battle_ch8_starlight.png")
+
+            # Bespoke Ch.9 Coral Citadel (ch9_3, stageIdx 26) + Reef Lancer + Kraken Chef boss banter (NO sunset clouds underwater!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('BattleScene', { stageIdx: 26 })")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.spawnBoss && window.__kittyDebug.spawnEnemy)", timeout=10000)
+            page.wait_for_timeout(750)
+            page.evaluate("window.__kittyDebug && (window.__kittyDebug.spawnEnemy('reef_lancer', 256), window.__kittyDebug.spawnBoss('kraken_chef'))")
+            page.wait_for_timeout(420)
+            page.screenshot(path=str(OUT_DIR / "30_battle_ch9_coral.png"))
+            print("Saved 30_battle_ch9_coral.png")
+
+            # Bespoke Ch.10 Sky Palace (ch10_3, stageIdx 29) + Cloud Griffin + Aurelion Whisker boss banter!
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('BattleScene', { stageIdx: 29 })")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.spawnBoss && window.__kittyDebug.spawnEnemy)", timeout=10000)
+            page.wait_for_timeout(750)
+            page.evaluate("window.__kittyDebug && (window.__kittyDebug.spawnEnemy('cloud_griffin', 256), window.__kittyDebug.spawnBoss('celestial_dragon'))")
+            page.wait_for_timeout(420)
+            page.screenshot(path=str(OUT_DIR / "31_battle_ch10_sky.png"))
+            print("Saved 31_battle_ch10_sky.png")
+
+            # 10-Boss Rush Mode live banner (RUSH 1/10 • 00:0X) & active boss gauntlet!
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.startBossRush && window.__kittyDebug.startBossRush('full')")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.startBossRush)", timeout=10000)
+            page.wait_for_timeout(1400)
+            page.screenshot(path=str(OUT_DIR / "33_boss_rush.png"))
+            print("Saved 33_boss_rush.png")
+
             # Switch to FireflyScene (Dusk Firefly Catcher twilight clearing mini-game!)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.go('FireflyScene')")
             page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.finishDemo)", timeout=10000)
@@ -355,6 +389,19 @@ def main() -> int:
             page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.setTouchMode)", timeout=10000)
             page.wait_for_timeout(420)
 
+            # Capture Ch.10 Sky Palace AI story card (beat index 1 = Aurelion Whisker boss_portraits_3[2]!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('StoryScene', { mode: 'ch10', nextScene: 'GardenScene' })")
+            page.wait_for_timeout(1500)
+            page.keyboard.press("Space")
+            page.wait_for_timeout(140)
+            page.keyboard.press("Space")
+            page.wait_for_timeout(260)
+            page.screenshot(path=str(OUT_DIR / "32_story_ch10_sky.png"))
+            print("Saved 32_story_ch10_sky.png")
+            page.mouse.click(852, 494)
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.setTouchMode)", timeout=10000)
+            page.wait_for_timeout(420)
+
             # Switch to Sunset Sardine Feast Ending StoryScene (advance to beat 2 Mochi & reveal full text!)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.go('StoryScene', { mode: 'ending', nextScene: 'GardenScene' })")
             page.wait_for_timeout(1600)
@@ -397,7 +444,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 36 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 41 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

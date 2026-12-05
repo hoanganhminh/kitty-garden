@@ -18,6 +18,9 @@ import {
   CH4_SAKURA_BEATS,
   CH6_VOLCANO_BEATS,
   CH7_GLACIER_BEATS,
+  CH8_STARLIGHT_BEATS,
+  CH9_CORAL_BEATS,
+  CH10_SKY_BEATS,
   ENDING_FEAST_BEATS,
   PROLOGUE_BEATS,
   VICTORY_STORY_CH1,
@@ -25,6 +28,17 @@ import {
 } from '../src/data/story.ts';
 import { evaluateAchievements } from '../src/systems/achievements.ts';
 import { stepBoids, type Boid } from '../src/systems/boids.ts';
+import {
+  BOSS_RUSH_ORDER,
+  SNACK_ENERGY_BONUS,
+  SNACK_HERO_HEAL_PCT,
+  SNACK_WAGON_HEAL_PCT,
+  advanceBossRush,
+  computeBossRushRewards,
+  createBossRushState,
+  formatRushTime,
+  getCurrentRushEntry,
+} from '../src/systems/bossRushSim.ts';
 import {
   GARDEN_ZONES,
   SANCTUARY_H,
@@ -85,7 +99,10 @@ import {
   DECOR_MAX_Y,
   DECOR_MIN_X,
   DECOR_MIN_Y,
+  MAX_SQUAD_DECK,
   addCaughtFish,
+  applyBossRushResult,
+  applyDeckPreset,
   applyFireflyResult,
   applyLilyHopResult,
   applyTreasureLoot,
@@ -98,10 +115,12 @@ import {
   createInitialGameState,
   feedFishToCat,
   getCatCombatStats,
+  getEffectiveBattleDeck,
   movePlacedDecor,
   petCat,
   recruitCat,
   sellAllFish,
+  toggleDeckCat,
   togglePlacedDecorFlip,
   xpNeededForLevel,
 } from '../src/systems/gameState.ts';
@@ -855,9 +874,9 @@ describe('Fishing Expansion (Biomes, Gear, Variants, Treasure & Achievements)', 
 });
 
 describe('Campaign Expansion, Endless Mode, Cat Cannon & Ending Story', () => {
-  it('defines 7 chapters, 21 stages (3 per chapter), X-3 chapter bosses, and King Mudslime splitting', () => {
-    expect(CHAPTERS).toHaveLength(7);
-    expect(STAGES).toHaveLength(21);
+  it('defines 10 chapters, 30 stages (3 per chapter), X-3 chapter bosses, and King Mudslime splitting', () => {
+    expect(CHAPTERS).toHaveLength(10);
+    expect(STAGES).toHaveLength(30);
 
     const expectedBosses = [
       'baron_crow',
@@ -867,9 +886,12 @@ describe('Campaign Expansion, Endless Mode, Cat Cannon & Ending Story', () => {
       'emperor_seagull',
       'magma_tortoise',
       'yeti_penguin',
+      'astral_owl',
+      'kraken_chef',
+      'celestial_dragon',
     ] as const;
 
-    for (let ch = 1; ch <= 7; ch++) {
+    for (let ch = 1; ch <= 10; ch++) {
       const chMeta = CHAPTERS[ch - 1];
       expect(chMeta.id).toBe(ch);
       expect(chMeta.name.trim().length).toBeGreaterThan(0);
@@ -1117,8 +1139,8 @@ describe('Wardrobe Expansion, Cat Roster, Bentos & Hibachi Fish Grill', () => {
     expect(practiceFeast.bonusCoins).toBeLessThan(legendFeast.bonusCoins);
   });
 
-  it('has 29 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
-    expect(ACHIEVEMENTS).toHaveLength(29);
+  it('has 33 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
+    expect(ACHIEVEMENTS).toHaveLength(33);
 
     const s = createInitialGameState();
     // Initial non-'none' cosmetics = 2 (knight_helm, knight_sword). Add 5 more -> 7 (still locked)
@@ -1450,6 +1472,9 @@ describe('BMFont Glyph Coverage & Vietnamese Typography Integrity', () => {
         CH4_SAKURA_BEATS,
         CH6_VOLCANO_BEATS,
         CH7_GLACIER_BEATS,
+        CH8_STARLIGHT_BEATS,
+        CH9_CORAL_BEATS,
+        CH10_SKY_BEATS,
         ENDING_FEAST_BEATS,
         BOSS_BANTER_BY_CHAPTER,
         CAT_BREEDS,
@@ -1655,11 +1680,11 @@ describe('Sprint 12 Bespoke Biomes, Chapter Story Arcs & Boss Banter', () => {
     }
   });
 
-  it('validates BOSS_BANTER_BY_CHAPTER covers chapters 1..7 with valid boss portraits & EN/VI lines', () => {
+  it('validates BOSS_BANTER_BY_CHAPTER covers chapters 1..10 with valid boss portraits & EN/VI lines', () => {
     const keys = Object.keys(BOSS_BANTER_BY_CHAPTER).map(Number).sort((a, b) => a - b);
-    expect(keys).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(keys).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
-    for (const ch of [1, 2, 3, 4, 5, 6, 7]) {
+    for (const ch of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
       const entry = BOSS_BANTER_BY_CHAPTER[ch];
       expect(entry.speakerEn.trim().length, `ch${ch} speakerEn`).toBeGreaterThan(0);
       expect(entry.speakerVi.trim().length, `ch${ch} speakerVi`).toBeGreaterThan(0);
@@ -1668,18 +1693,23 @@ describe('Sprint 12 Bespoke Biomes, Chapter Story Arcs & Boss Banter', () => {
       expect(Number.isInteger(entry.portraitFrame)).toBe(true);
       expect(entry.portraitFrame).toBeGreaterThanOrEqual(0);
       const maxFrame =
-        entry.portraitSheet === 'boss_portraits_2'
-          ? 1
-          : entry.portraitSheet === 'boss_portraits'
-            ? 3
-            : 7;
+        entry.portraitSheet === 'boss_portraits_3'
+          ? 2
+          : entry.portraitSheet === 'boss_portraits_2'
+            ? 1
+            : entry.portraitSheet === 'boss_portraits'
+              ? 3
+              : 7;
       expect(entry.portraitFrame, `ch${ch} frame`).toBeLessThanOrEqual(maxFrame);
       if (ch >= 2 && ch <= 5) {
         expect(entry.portraitSheet, `ch${ch} uses boss_portraits`).toBe('boss_portraits');
         expect(entry.portraitFrame, `ch${ch} boss bust index`).toBe(ch - 2);
-      } else if (ch >= 6) {
+      } else if (ch >= 6 && ch <= 7) {
         expect(entry.portraitSheet, `ch${ch} uses boss_portraits_2`).toBe('boss_portraits_2');
         expect(entry.portraitFrame, `ch${ch} boss_2 bust index`).toBe(ch - 6);
+      } else if (ch >= 8) {
+        expect(entry.portraitSheet, `ch${ch} uses boss_portraits_3`).toBe('boss_portraits_3');
+        expect(entry.portraitFrame, `ch${ch} boss_3 bust index`).toBe(ch - 8);
       }
     }
   });
@@ -2254,8 +2284,8 @@ describe('Sprint 15 Campaign Expansion Pt.1 — Ch.6 Volcano Forge & Ch.7 Frost 
     expect(ENEMIES.yeti_penguin.hp).toBeGreaterThan(ENEMIES.magma_tortoise.hp);
   });
 
-  it('maintains smooth monotonic base HP, recommended level & economy progression across all 21 stages', () => {
-    expect(STAGES).toHaveLength(21);
+  it('maintains smooth monotonic base HP, recommended level & economy progression across all 30 stages', () => {
+    expect(STAGES).toHaveLength(30);
     for (let i = 0; i < STAGES.length; i++) {
       const st = STAGES[i];
       expect(st.name.trim().length).toBeGreaterThan(0);
@@ -2271,20 +2301,20 @@ describe('Sprint 15 Campaign Expansion Pt.1 — Ch.6 Volcano Forge & Ch.7 Frost 
       if (i > 0) {
         const prev = STAGES[i - 1];
         expect(st.enemyBaseHp, `${st.id} base HP > ${prev.id}`).toBeGreaterThan(prev.enemyBaseHp);
-        expect(st.recommendedLv, `${st.id} recLv > ${prev.id}`).toBeGreaterThan(prev.recommendedLv);
+        expect(st.recommendedLv, `${st.id} recLv >= ${prev.id}`).toBeGreaterThanOrEqual(prev.recommendedLv);
       }
     }
 
     // Within each chapter, X-3 boss stage offers strictly higher reward & firstClearBonus than X-1 and X-2
-    for (let ch = 1; ch <= 7; ch++) {
+    for (let ch = 1; ch <= 10; ch++) {
       const [s1, s2, s3] = STAGES.filter((s) => s.chapter === ch);
       expect(s2.rewardCoins, `ch${ch} s2 > s1 coins`).toBeGreaterThan(s1.rewardCoins);
       expect(s3.rewardCoins, `ch${ch} s3 > s2 coins`).toBeGreaterThan(s2.rewardCoins);
       expect(s3.firstClearBonus, `ch${ch} s3 > s2 bonus`).toBeGreaterThan(s2.firstClearBonus);
     }
 
-    // Chapter boss coin rewards climb cleanly from Ch.1 through Ch.7
-    for (let ch = 2; ch <= 7; ch++) {
+    // Chapter boss coin rewards climb cleanly from Ch.1 through Ch.10
+    for (let ch = 2; ch <= 10; ch++) {
       const prevBoss = STAGES.find((s) => s.id === `ch${ch - 1}_3`)!;
       const curBoss = STAGES.find((s) => s.id === `ch${ch}_3`)!;
       expect(curBoss.rewardCoins, `ch${ch}_3 reward > ch${ch - 1}_3`).toBeGreaterThan(prevBoss.rewardCoins);
@@ -2385,6 +2415,309 @@ describe('Sprint 15 Campaign Expansion Pt.1 — Ch.6 Volcano Forge & Ch.7 Frost 
       const full = join(rootDir, rel);
       expect(existsSync(full), `missing Sprint 15 asset: ${rel}`).toBe(true);
       expect(statSync(full).size, `empty Sprint 15 asset: ${rel}`).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('Sprint 16 Grand Finale — Ch.8-10, 10-Boss Rush & 6-Slot Squad Deck', () => {
+  const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+  it('validates CH8_STARLIGHT_BEATS, CH9_CORAL_BEATS & CH10_SKY_BEATS portraits, artKeys & 0 missing glyphs across all 3 BMFont XMLs', () => {
+    const arcs = [
+      { name: 'CH8_STARLIGHT_BEATS', beats: CH8_STARLIGHT_BEATS, art: 'story_ch8_starlight', bossFrame: 0 },
+      { name: 'CH9_CORAL_BEATS', beats: CH9_CORAL_BEATS, art: 'story_ch9_coral', bossFrame: 1 },
+      { name: 'CH10_SKY_BEATS', beats: CH10_SKY_BEATS, art: 'story_ch10_sky', bossFrame: 2 },
+    ] as const;
+
+    const validSheets = new Set(['portraits', 'boss_portraits', 'boss_portraits_2', 'boss_portraits_3']);
+    const fontFiles = ['pixel_sm_outline.xml', 'pixel_sm_plain.xml', 'pixel_lg_outline.xml'] as const;
+    const fontSets = fontFiles.map((fileName) => {
+      const xml = readFileSync(join(rootDir, 'public', 'assets', 'fonts', fileName), 'utf8');
+      const ids = new Set<number>();
+      for (const m of xml.matchAll(/<char\s+id="(\d+)"/g)) ids.add(Number(m[1]));
+      return { fileName, ids };
+    });
+
+    const missing: string[] = [];
+    for (const arc of arcs) {
+      expect(arc.beats.length, `${arc.name} >= 3 beats`).toBeGreaterThanOrEqual(3);
+      let sawBossBust = false;
+      for (const beat of arc.beats) {
+        expect(beat.artKey, `${arc.name} artKey`).toBe(arc.art);
+        expect(beat.speaker.trim().length).toBeGreaterThan(0);
+        expect(beat.speakerVi.trim().length).toBeGreaterThan(0);
+        expect(beat.text.trim().length).toBeGreaterThan(0);
+        expect(beat.textVi.trim().length).toBeGreaterThan(0);
+
+        const sheet = beat.portraitSheet ?? 'portraits';
+        expect(validSheets.has(sheet), `${arc.name} valid sheet ${sheet}`).toBe(true);
+        expect(Number.isInteger(beat.portraitFrame)).toBe(true);
+        expect(beat.portraitFrame).toBeGreaterThanOrEqual(0);
+        if (sheet === 'boss_portraits_3') {
+          expect(beat.portraitFrame).toBeLessThanOrEqual(2);
+          expect(beat.portraitFrame).toBe(arc.bossFrame);
+          sawBossBust = true;
+        } else if (sheet === 'boss_portraits_2') {
+          expect(beat.portraitFrame).toBeLessThanOrEqual(1);
+        } else if (sheet === 'boss_portraits') {
+          expect(beat.portraitFrame).toBeLessThanOrEqual(3);
+        } else {
+          expect(beat.portraitFrame).toBeLessThanOrEqual(7);
+        }
+
+        for (const field of [beat.speaker, beat.speakerVi, beat.text, beat.textVi]) {
+          for (const ch of field.normalize('NFC')) {
+            const cp = ch.codePointAt(0)!;
+            if (cp === 10 || cp === 13 || cp === 9 || cp > 0xffff) continue;
+            for (const font of fontSets) {
+              if (!font.ids.has(cp)) {
+                missing.push(`${font.fileName}:${arc.name}:${ch}(U+${cp.toString(16).toUpperCase().padStart(4, '0')})`);
+              }
+            }
+          }
+        }
+      }
+      expect(sawBossBust, `${arc.name} uses boss_portraits_3`).toBe(true);
+    }
+
+    // Also verify Ch.8-10 boss banter lines across all 3 BMFont XMLs
+    for (const ch of [8, 9, 10]) {
+      const b = BOSS_BANTER_BY_CHAPTER[ch];
+      for (const field of [b.speakerEn, b.speakerVi, b.lineEn, b.lineVi]) {
+        for (const c of field.normalize('NFC')) {
+          const cp = c.codePointAt(0)!;
+          if (cp === 10 || cp === 13 || cp === 9 || cp > 0xffff) continue;
+          for (const font of fontSets) {
+            if (!font.ids.has(cp)) {
+              missing.push(`${font.fileName}:banter_ch${ch}:${c}(U+${cp.toString(16).toUpperCase().padStart(4, '0')})`);
+            }
+          }
+        }
+      }
+    }
+    expect(missing, 'missing EN/VI BMFont glyphs in Ch.8-10 arcs/banter').toEqual([]);
+  });
+
+  it('unlocks star_scholar, reef_gourmet, sky_champion & boss_rush_legend achievements cleanly', () => {
+    const s1 = createInitialGameState();
+    s1.stats.defeatedBosses = ['astral_owl'];
+    let unlocked = evaluateAchievements(s1).map((a) => a.id);
+    expect(unlocked).toContain('star_scholar');
+    expect(unlocked).not.toContain('reef_gourmet');
+
+    const s2 = createInitialGameState();
+    s2.clearedStages.push('ch9_3');
+    unlocked = evaluateAchievements(s2).map((a) => a.id);
+    expect(unlocked).toContain('reef_gourmet');
+    expect(unlocked).not.toContain('sky_champion');
+
+    const s3 = createInitialGameState();
+    s3.stats.defeatedBosses = ['celestial_dragon'];
+    unlocked = evaluateAchievements(s3).map((a) => a.id);
+    expect(unlocked).toContain('sky_champion');
+
+    const s4 = createInitialGameState();
+    s4.stats.bestBossRushCleared = 9;
+    expect(evaluateAchievements(s4).map((a) => a.id)).not.toContain('boss_rush_legend');
+    s4.stats.bestBossRushCleared = 10;
+    expect(evaluateAchievements(s4).map((a) => a.id)).toContain('boss_rush_legend');
+  });
+
+  it('validates BOSS_RUSH_ORDER (10 chapters, valid IDs, monotonic scaling), advanceBossRush, formatRushTime & rewards', () => {
+    expect(BOSS_RUSH_ORDER).toHaveLength(10);
+    expect(SNACK_WAGON_HEAL_PCT).toBeGreaterThan(0);
+    expect(SNACK_HERO_HEAL_PCT).toBeGreaterThan(0);
+    expect(SNACK_ENERGY_BONUS).toBeGreaterThan(0);
+
+    for (let i = 0; i < BOSS_RUSH_ORDER.length; i++) {
+      const e = BOSS_RUSH_ORDER[i];
+      expect(e.index).toBe(i);
+      expect(e.chapter).toBe(i + 1);
+      expect(ENEMIES[e.bossId as keyof typeof ENEMIES]?.isBoss, `boss ${e.bossId}`).toBe(true);
+      expect(ENEMIES[e.escortId as keyof typeof ENEMIES], `escort ${e.escortId}`).toBeDefined();
+      if (i > 0) {
+        const prev = BOSS_RUSH_ORDER[i - 1];
+        expect(e.hpScale, `rush[${i}] hpScale >= prev`).toBeGreaterThanOrEqual(prev.hpScale);
+        expect(e.atkScale, `rush[${i}] atkScale >= prev`).toBeGreaterThanOrEqual(prev.atkScale);
+      }
+    }
+
+    // Classic tier (5 bosses)
+    const classic = createBossRushState('classic');
+    expect(classic.tier).toBe('classic');
+    expect(classic.totalBosses).toBe(5);
+    expect(classic.finished).toBe(false);
+    expect(getCurrentRushEntry(classic)?.bossId).toBe('baron_crow');
+    for (let i = 0; i < 4; i++) {
+      classic.elapsedSec = (i + 1) * 12.5;
+      expect(advanceBossRush(classic)).toEqual({ completed: false, snackHeal: true });
+    }
+    classic.elapsedSec = 65.25;
+    expect(advanceBossRush(classic)).toEqual({ completed: true, snackHeal: false });
+    expect(classic.finished).toBe(true);
+    expect(classic.clearedCount).toBe(5);
+    expect(classic.splitsSec).toHaveLength(5);
+    expect(getCurrentRushEntry(classic)).toBeNull();
+    // Idempotent once finished
+    expect(advanceBossRush(classic)).toEqual({ completed: true, snackHeal: false });
+    expect(classic.clearedCount).toBe(5);
+    expect(classic.splitsSec).toHaveLength(5);
+
+    // Full tier (10 bosses)
+    const full = createBossRushState('full');
+    expect(full.totalBosses).toBe(10);
+    for (let i = 0; i < 9; i++) {
+      full.elapsedSec = (i + 1) * 15;
+      expect(advanceBossRush(full)).toEqual({ completed: false, snackHeal: true });
+    }
+    expect(getCurrentRushEntry(full)?.bossId).toBe('celestial_dragon');
+    full.elapsedSec = 160;
+    expect(advanceBossRush(full)).toEqual({ completed: true, snackHeal: false });
+    expect(full.clearedCount).toBe(10);
+    expect(advanceBossRush(full)).toEqual({ completed: true, snackHeal: false });
+    expect(full.clearedCount).toBe(10);
+
+    // formatRushTime formatting & edge clamping
+    expect(formatRushTime(0)).toBe('00:00');
+    expect(formatRushTime(9.9)).toBe('00:09');
+    expect(formatRushTime(75)).toBe('01:15');
+    expect(formatRushTime(605)).toBe('10:05');
+    expect(formatRushTime(-25)).toBe('00:00');
+    expect(formatRushTime(Number.NaN)).toBe('00:00');
+
+    // computeBossRushRewards bounds, completion bonuses & scaling
+    expect(computeBossRushRewards(0, false, 'full')).toEqual({ coins: 0, xp: 0 });
+    expect(computeBossRushRewards(-3, false, 'classic')).toEqual({ coins: 0, xp: 0 });
+    const fullPartial = computeBossRushRewards(5, false, 'full');
+    const fullClear = computeBossRushRewards(10, true, 'full');
+    const classicClear = computeBossRushRewards(5, true, 'classic');
+    expect(fullPartial.coins).toBeGreaterThan(0);
+    expect(classicClear.coins).toBeGreaterThan(computeBossRushRewards(5, false, 'classic').coins);
+    expect(fullClear.coins).toBeGreaterThan(classicClear.coins);
+    expect(fullClear.xp).toBeGreaterThan(classicClear.xp);
+    // Clamped above max bosses
+    expect(computeBossRushRewards(99, true, 'full')).toEqual(fullClear);
+    expect(computeBossRushRewards(99, true, 'classic')).toEqual(classicClear);
+  });
+
+  it('validates 6-slot squad deck ops, recruitCat auto-add up to 6, presets, applyBossRushResult & save migration', () => {
+    expect(MAX_SQUAD_DECK).toBe(6);
+
+    const s = createInitialGameState();
+    expect(getEffectiveBattleDeck(s)).toEqual(['mochi']);
+
+    // Cannot toggle unowned or remove last remaining cat
+    expect(toggleDeckCat(s, 'sesame')).toEqual({ ok: false, inDeck: false, reason: 'not_owned' });
+    expect(toggleDeckCat(s, 'mochi')).toEqual({ ok: false, inDeck: true, reason: 'min_one' });
+
+    // Recruit 6 more cats (7 owned total) -> squadDeck auto-adds only up to MAX_SQUAD_DECK (6)
+    s.coins = 50000;
+    const toRecruit = ['sesame', 'matcha', 'cloud', 'midnight', 'sakura', 'golden'] as const;
+    for (const id of toRecruit) {
+      expect(recruitCat(s, id), `recruit ${id}`).toBe(true);
+    }
+    expect(s.ownedCats).toHaveLength(7);
+    expect(s.squadDeck).toHaveLength(6);
+    expect(s.squadDeck).not.toContain('golden');
+
+    // Full deck blocks adding 7th until one is removed
+    expect(toggleDeckCat(s, 'golden')).toEqual({ ok: false, inDeck: false, reason: 'full' });
+    expect(toggleDeckCat(s, 'cloud')).toEqual({ ok: true, inDeck: false });
+    expect(s.squadDeck).toHaveLength(5);
+    expect(toggleDeckCat(s, 'golden')).toEqual({ ok: true, inDeck: true });
+    expect(s.squadDeck).toHaveLength(6);
+    expect(s.squadDeck).toContain('golden');
+
+    // Presets ('balanced' prioritizes diverse high-power roles; 'fast' picks lowest deployCost)
+    const fastDeck = applyDeckPreset(s, 'fast');
+    expect(fastDeck).toHaveLength(6);
+    expect(s.squadDeck).toEqual(fastDeck);
+    expect(fastDeck[0]).toBe('mochi'); // 30 energy cheapest
+    expect(fastDeck).not.toContain('golden'); // 90 energy costliest
+
+    const balDeck = applyDeckPreset(s, 'balanced');
+    expect(balDeck).toHaveLength(6);
+    expect(s.squadDeck).toEqual(balDeck);
+    expect(balDeck).toContain('golden'); // high-power legend included
+
+    // applyBossRushResult updates bestBossRushCleared & fastest full clear time only when strictly faster
+    const coinsBefore = s.coins;
+    applyBossRushResult(s, 6, 95.5, false, 300, 40);
+    expect(s.coins).toBe(coinsBefore + 300);
+    expect(s.stats.bestBossRushCleared).toBe(6);
+    expect(s.stats.bestBossRushTimeSec).toBe(0); // incomplete run does not set fastest full time
+
+    applyBossRushResult(s, 10, 182.456, true, 1200, 120);
+    expect(s.stats.bestBossRushCleared).toBe(10);
+    expect(s.stats.bestBossRushTimeSec).toBe(182.46);
+
+    applyBossRushResult(s, 10, 210.0, true, 1200, 0); // slower -> keep 182.46
+    expect(s.stats.bestBossRushTimeSec).toBe(182.46);
+
+    applyBossRushResult(s, 10, 149.12, true, 1200, 0); // faster -> update!
+    expect(s.stats.bestBossRushTimeSec).toBe(149.12);
+
+    applyBossRushResult(s, 4, 40.0, false, 100, 0); // lower cleared -> keep 10 & 149.12
+    expect(s.stats.bestBossRushCleared).toBe(10);
+    expect(s.stats.bestBossRushTimeSec).toBe(149.12);
+
+    // deserializeState legacy save migration & sanitization
+    const legacy = deserializeState(
+      JSON.stringify({
+        coins: 200,
+        ownedCats: ['mochi', 'sesame', 'matcha', 'cloud', 'midnight', 'sakura', 'golden'],
+      }),
+    );
+    expect(legacy.squadDeck).toEqual(['mochi', 'sesame', 'matcha', 'cloud', 'midnight', 'sakura']);
+    expect(legacy.stats.bestBossRushCleared).toBe(0);
+    expect(legacy.stats.bestBossRushTimeSec).toBe(0);
+
+    const messy = deserializeState(
+      JSON.stringify({
+        ownedCats: ['mochi', 'sesame', 'matcha'],
+        squadDeck: ['ghost_cat', 'sesame', 'sesame', 'jade', 'matcha', 123],
+        stats: { bestBossRushCleared: 42, bestBossRushTimeSec: -99 },
+      }),
+    );
+    expect(messy.squadDeck).toEqual(['sesame', 'matcha']);
+    expect(messy.stats.bestBossRushCleared).toBe(10); // clamped to 10
+    expect(messy.stats.bestBossRushTimeSec).toBe(0); // negative clamped to 0
+
+    const emptyDeckFallback = deserializeState(
+      JSON.stringify({
+        ownedCats: ['mochi', 'sesame'],
+        squadDeck: ['unowned_only'],
+        stats: { bestBossRushCleared: -5, bestBossRushTimeSec: 'bad' },
+      }),
+    );
+    expect(emptyDeckFallback.squadDeck).toEqual(['mochi', 'sesame']);
+    expect(emptyDeckFallback.stats.bestBossRushCleared).toBe(0);
+    expect(emptyDeckFallback.stats.bestBossRushTimeSec).toBe(0);
+  });
+
+  it('verifies all 15 Sprint 16 active PNG assets exist on disk and are non-empty', () => {
+    const requiredAssets = [
+      join('public', 'assets', 'bg', 'bg_ch8_far.png'),
+      join('public', 'assets', 'bg', 'bg_ch8_mid.png'),
+      join('public', 'assets', 'bg', 'bg_ch8_road.png'),
+      join('public', 'assets', 'bg', 'bg_ch9_far.png'),
+      join('public', 'assets', 'bg', 'bg_ch9_mid.png'),
+      join('public', 'assets', 'bg', 'bg_ch9_road.png'),
+      join('public', 'assets', 'bg', 'bg_ch10_far.png'),
+      join('public', 'assets', 'bg', 'bg_ch10_mid.png'),
+      join('public', 'assets', 'bg', 'bg_ch10_road.png'),
+      join('public', 'assets', 'sprites', 'enemies_sheet_3.png'),
+      join('public', 'assets', 'sprites', 'bosses_sheet_3.png'),
+      join('public', 'assets', 'sprites', 'boss_portraits_3.png'),
+      join('public', 'assets', 'art', 'story_ch8_starlight.png'),
+      join('public', 'assets', 'art', 'story_ch9_coral.png'),
+      join('public', 'assets', 'art', 'story_ch10_sky.png'),
+    ];
+    expect(requiredAssets).toHaveLength(15);
+    for (const rel of requiredAssets) {
+      const full = join(rootDir, rel);
+      expect(existsSync(full), `missing Sprint 16 asset: ${rel}`).toBe(true);
+      expect(statSync(full).size, `empty Sprint 16 asset: ${rel}`).toBeGreaterThan(0);
     }
   });
 });

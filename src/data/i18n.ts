@@ -102,11 +102,17 @@ const EN = {
   storyCh4: 'CH.4',
   storyCh6: 'CH.6',
   storyCh7: 'CH.7',
+  storyCh8: 'CH.8',
+  storyCh9: 'CH.9',
+  storyCh10: 'CH.10',
   storyCh2Title: 'CH.2 • MOSSY AQUEDUCT',
   storyCh3Title: 'CH.3 • SUNSET HARBOR',
   storyCh4Title: 'CH.4 • SAKURA BRIDGE',
   storyCh6Title: 'CH.6 • VOLCANO FORGE',
   storyCh7Title: 'CH.7 • FROST GLACIER',
+  storyCh8Title: 'CH.8 • STARLIGHT RUIN',
+  storyCh9Title: 'CH.9 • CORAL CITADEL',
+  storyCh10Title: 'CH.10 • SKY PALACE',
   // Garden decor, firefly mini-game & grass secrets
   decor: 'DECOR',
   place: 'PLACE',
@@ -197,6 +203,13 @@ const EN = {
   lilyBugs: 'DRAGONFLIES',
   pairBonds: 'PAIR BONDS',
   bondActive: 'DUO',
+  // Boss Rush gauntlet & 6-cat battle deck presets
+  bossRushBtn: 'RUSH',
+  bossRushSnack: 'SARDINE SNACK! +HP +⚡',
+  deckLabel: 'DECK',
+  deckPresetBal: 'BAL',
+  deckPresetFast: 'FAST',
+  deckFull: 'Deck full (6/6)!',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -303,11 +316,17 @@ const VI: Record<I18nKey, string> = {
   storyCh4: 'CH.4',
   storyCh6: 'CH.6',
   storyCh7: 'CH.7',
+  storyCh8: 'CH.8',
+  storyCh9: 'CH.9',
+  storyCh10: 'CH.10',
   storyCh2Title: 'CH.2 • CẦU ĐÁ RÊU',
   storyCh3Title: 'CH.3 • BẾN HOÀNG HÔN',
   storyCh4Title: 'CH.4 • CẦU ANH ĐÀO',
   storyCh6Title: 'CH.6 • LÒ RÈN NÚI LỬA',
   storyCh7Title: 'CH.7 • SÔNG BĂNG CỰC QUANG',
+  storyCh8Title: 'CH.8 • DI TÍCH ÁNH SAO',
+  storyCh9Title: 'CH.9 • THÀNH SAN HÔ',
+  storyCh10Title: 'CH.10 • THIÊN CUNG',
   // Garden decor, firefly mini-game & grass secrets
   decor: 'VƯỜN',
   place: 'ĐẶT',
@@ -398,6 +417,13 @@ const VI: Record<I18nKey, string> = {
   lilyBugs: 'CHUỒN CHUỒN',
   pairBonds: 'CẶP ĂN Ý',
   bondActive: 'CẶP',
+  // Boss Rush gauntlet & 6-cat battle deck presets
+  bossRushBtn: 'TRÙM',
+  bossRushSnack: 'ĂN CÁ MÒI! +MÁU +⚡',
+  deckLabel: 'ĐỘI',
+  deckPresetBal: 'CÂN',
+  deckPresetFast: 'NHANH',
+  deckFull: 'Đủ 6 mèo rồi!',
 };
 
 export function t(lang: Lang, key: I18nKey): string {

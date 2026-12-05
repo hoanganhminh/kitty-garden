@@ -11,6 +11,18 @@ import { attachAtmospherePostFX, updateAtmosphereUniforms } from '../fx/PixelSha
 import { playSceneEnterTransition, transitionToScene, type TransitionStyle } from '../fx/PixelTransition.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
 import {
+  SNACK_ENERGY_BONUS,
+  SNACK_HERO_HEAL_PCT,
+  SNACK_WAGON_HEAL_PCT,
+  advanceBossRush,
+  computeBossRushRewards,
+  createBossRushState,
+  formatRushTime,
+  getCurrentRushEntry,
+  type BossRushState,
+  type BossRushTier,
+} from '../systems/bossRushSim.ts';
+import {
   CANNON_COOLDOWN_SEC,
   applyChillSpeed,
   applyEnemyArmor,
@@ -23,7 +35,7 @@ import {
   computeEndlessCoins,
   workerUpgradeCost,
 } from '../systems/combatMath.ts';
-import { getCatCombatStats } from '../systems/gameState.ts';
+import { getCatCombatStats, getEffectiveBattleDeck } from '../systems/gameState.ts';
 import {
   combinePairBondBonuses,
   getActivePairBonds,
@@ -91,6 +103,12 @@ export class BattleScene extends Phaser.Scene {
   private endlessMode = false;
   private endlessWave = 1;
   private endlessNextWaveT = 0;
+  private bossRushMode = false;
+  private rushTier: BossRushTier = 'full';
+  private rushState: BossRushState | null = null;
+  private activeRushBossId: EnemyId | undefined;
+  private lastRushBannerSec = -1;
+  private battleDeck: CatBreedId[] = [];
   private stage!: StageDef;
   private running = true;
   private elapsed = 0;
@@ -154,14 +172,22 @@ export class BattleScene extends Phaser.Scene {
     super('BattleScene');
   }
 
-  init(data?: { stageIdx?: number; endless?: boolean }): void {
-    this.stageIdx = Phaser.Math.Clamp(data?.stageIdx ?? 0, 0, STAGES.length - 1);
-    this.endlessMode = Boolean(data?.endless);
+  init(data?: { stageIdx?: number; endless?: boolean; bossRush?: boolean; rushTier?: BossRushTier }): void {
+    this.bossRushMode = Boolean(data?.bossRush);
+    this.rushTier = data?.rushTier === 'classic' ? 'classic' : 'full';
+    this.stageIdx = this.bossRushMode ? 0 : Phaser.Math.Clamp(data?.stageIdx ?? 0, 0, STAGES.length - 1);
+    this.endlessMode = !this.bossRushMode && Boolean(data?.endless);
   }
 
-  create(data?: { __transStyle?: TransitionStyle; stageIdx?: number; endless?: boolean }): void {
+  create(data?: { __transStyle?: TransitionStyle; stageIdx?: number; endless?: boolean; bossRush?: boolean; rushTier?: BossRushTier }): void {
     this.stage = STAGES[this.stageIdx];
-    platform.setPresence(this.endlessMode ? 'Endless Sunset Survival' : `Battle: ${this.stage.name}`);
+    platform.setPresence(
+      this.bossRushMode
+        ? '10-Boss Rush Gauntlet'
+        : this.endlessMode
+          ? 'Endless Sunset Survival'
+          : `Battle: ${this.stage.name}`,
+    );
     playSceneEnterTransition(this, data?.__transStyle ?? 'bayer', 260);
     sound.setBossPhase(false);
     sound.playBgm('battle');
@@ -176,6 +202,9 @@ export class BattleScene extends Phaser.Scene {
     this.cannonCd = 0; // Ready quickly so player feels the joy of Sardine Splash!
     this.endlessWave = 1;
     this.endlessNextWaveT = 18;
+    this.rushState = this.bossRushMode ? createBossRushState(this.rushTier) : null;
+    this.activeRushBossId = undefined;
+    this.lastRushBannerSec = -1;
     this.heroRespawnT = 0;
     this.cardCooldowns = {};
     this.coinsCollectedInBattle = 0;
@@ -187,20 +216,20 @@ export class BattleScene extends Phaser.Scene {
     this.touchHoldBtns = [];
     this.isTouchDevice = detectCoarsePointer();
     this.lastInputWasKeyboard = false;
-    this.activeBiomeChapter = this.stage.chapter;
+    this.activeBiomeChapter = this.bossRushMode ? 1 : this.stage.chapter;
     this.activeBanterPopup = undefined;
     this.embers = [];
 
     this.allyBaseMaxHp = 320 + store.state.ownedCats.length * 45;
     this.allyBaseHp = this.allyBaseMaxHp;
-    this.enemyBaseMaxHp = this.endlessMode ? 999999 : this.stage.enemyBaseHp;
+    this.enemyBaseMaxHp = this.endlessMode || this.bossRushMode ? 999999 : this.stage.enemyBaseHp;
     this.enemyBaseHp = this.enemyBaseMaxHp;
 
     // Expand wave timetable
     this.spawns = [];
     if (this.endlessMode) {
       this.queueEndlessWave(1, 0.8);
-    } else {
+    } else if (!this.bossRushMode) {
       for (const w of this.stage.waves) {
         for (let i = 0; i < w.count; i++) {
           this.spawns.push({ atSec: w.timeSec + i * w.spacingSec, enemyId: w.enemyId, spawned: false });
@@ -208,7 +237,15 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
-    const squadIds = Array.from(new Set<string>([...store.state.ownedCats, store.state.selectedCatId]));
+    const rawDeck = getEffectiveBattleDeck(store.state);
+    this.battleDeck = rawDeck
+      .filter((id): id is CatBreedId => Boolean(CAT_BREED_MAP[id as CatBreedId]))
+      .slice(0, 6);
+    if (this.battleDeck.length === 0) {
+      this.battleDeck = store.state.ownedCats.slice(0, 6);
+    }
+
+    const squadIds = Array.from(new Set<string>([...this.battleDeck, store.state.selectedCatId]));
     this.activeBonds = getActivePairBonds(squadIds);
     this.bondBonuses = combinePairBondBonuses(this.activeBonds);
 
@@ -218,23 +255,33 @@ export class BattleScene extends Phaser.Scene {
     this.buildHud();
     this.spawnHeroUnit();
 
-    // Pre-spawn a welcoming biome-authentic scout on the lane so the battlefield is immediately lively!
-    const scoutId: EnemyId =
-      this.stage.chapter === 6
-        ? 'ember_beetle'
-        : this.stage.chapter === 7
-          ? 'frost_puffin'
-          : 'crow';
-    this.spawnEnemy(scoutId, 340);
+    if (this.bossRushMode && this.rushState) {
+      this.spawnCurrentRushBoss(false);
+    } else {
+      // Pre-spawn a welcoming biome-authentic scout on the lane so the battlefield is immediately lively!
+      const scoutId: EnemyId =
+        this.stage.chapter === 6
+          ? 'ember_beetle'
+          : this.stage.chapter === 7
+            ? 'frost_puffin'
+            : this.stage.chapter === 8
+              ? 'astral_moth'
+              : this.stage.chapter === 9
+                ? 'reef_lancer'
+                : this.stage.chapter === 10
+                  ? 'cloud_griffin'
+                  : 'crow';
+      this.spawnEnemy(scoutId, 340);
+    }
 
     // Subtle biome-tuned PostFX grading in WebGL (safe Canvas fallback)
     if (store.state.settings.shadersEnabled) {
       const fx = attachAtmospherePostFX(this);
-      const skyPreset: SkyPreset = this.stage.skyPreset;
+      const skyPreset: SkyPreset = this.resolveStageSkyPreset(this.activeBiomeChapter, this.stage.skyPreset);
       const mood =
-        skyPreset === 'dusk' || skyPreset === 'night' || skyPreset === 'aurora'
+        skyPreset === 'dusk' || skyPreset === 'night' || skyPreset === 'aurora' || skyPreset === 'starlight'
           ? 'night'
-          : skyPreset === 'day'
+          : skyPreset === 'day' || skyPreset === 'coral'
             ? 'day'
             : 'sunset';
       updateAtmosphereUniforms(fx, mood, 0);
@@ -263,6 +310,14 @@ export class BattleScene extends Phaser.Scene {
 
     (window as unknown as { __kittyDebug?: unknown }).__kittyDebug = {
       go: (sceneKey: string, payload?: object) => this.scene.start(sceneKey, payload),
+      selectStage: (idxOrId: number | string) => {
+        const idx = typeof idxOrId === 'string' ? STAGES.findIndex((s) => s.id === idxOrId) : idxOrId;
+        if (idx >= 0 && idx < STAGES.length) {
+          this.scene.restart({ stageIdx: idx, endless: false, bossRush: false });
+        }
+      },
+      startBossRush: (tier: BossRushTier = 'full') =>
+        this.scene.restart({ stageIdx: 0, endless: false, bossRush: true, rushTier: tier }),
       spawnBoss: (id?: EnemyId) => this.spawnEnemy(id ?? this.stage.bossId ?? 'baron_crow', 320),
       spawnEnemy: (id: EnemyId, x = 280) => this.spawnEnemy(id, x),
       fireCannon: () => {
@@ -312,9 +367,43 @@ export class BattleScene extends Phaser.Scene {
     this.endlessNextWaveT = 18 + Math.min(12, waveNum * 1.2);
   }
 
+  private resolveStageSkyPreset(chapter: number, fallback: StageDef['skyPreset']): SkyPreset {
+    if (chapter === 8) return 'starlight';
+    if (chapter === 9) return 'coral';
+    if (chapter === 10) return 'skypalace';
+    return fallback;
+  }
+
+  private spawnCurrentRushBoss(showFlash: boolean): void {
+    if (!this.rushState) return;
+    const entry = getCurrentRushEntry(this.rushState);
+    if (!entry) return;
+
+    if (entry.chapter !== this.activeBiomeChapter || showFlash) {
+      this.applyBiomeParallax(entry.chapter, true);
+      if (showFlash) this.cameras.main.flash(180, 255, 240, 210, false);
+    }
+
+    const lang = store.state.settings.lang;
+    const secFloor = Math.floor(this.rushState.elapsedSec);
+    this.lastRushBannerSec = secFloor;
+    this.waveBannerTxt.setText(
+      sanitizePixelText(
+        `${t(lang, 'bossRushBtn')} ${entry.index + 1}/${this.rushState.totalBosses} • ${formatRushTime(this.rushState.elapsedSec)}`,
+      ),
+    );
+
+    const bossX = entry.index === 0 ? 356 : ENEMY_BASE_X - 42;
+    const escortX = entry.index === 0 ? 314 : ENEMY_BASE_X - 74;
+    this.activeRushBossId = entry.bossId as EnemyId;
+    this.spawnEnemy(entry.bossId as EnemyId, bossX, entry.hpScale, entry.atkScale);
+    this.spawnEnemy(entry.escortId as EnemyId, escortX, entry.hpScale * 0.8, entry.atkScale * 0.85);
+  }
+
   private buildParallaxCastleWorld(): void {
     // Layer 0: 4x4 Ordered Bayer-dithered sky fixed to camera (crisp 1x1 native pixel dither!)
-    const skyKey = ensureBayerSkyTexture(this, this.stage.skyPreset, 480, 210, 1);
+    const initSky = this.resolveStageSkyPreset(this.activeBiomeChapter, this.stage.skyPreset);
+    const skyKey = ensureBayerSkyTexture(this, initSky, 480, 210, 1);
     this.skyImg = this.add.image(240, 105, skyKey).setScrollFactor(0).setDepth(0);
 
     const bt = this.stage.biomeTint;
@@ -360,12 +449,12 @@ export class BattleScene extends Phaser.Scene {
       this.embers.push({ img, vx: -14, vy: -5, phase: i * 0.9, sway: 0 });
     }
 
-    this.applyBiomeParallax(this.stage.chapter, false);
-    this.styleAmbientParticles(this.stage.chapter);
+    this.applyBiomeParallax(this.activeBiomeChapter, false);
+    this.styleAmbientParticles(this.activeBiomeChapter);
   }
 
   private applyBiomeParallax(chapter: number, updateSkyAndClouds: boolean): void {
-    const ch = Phaser.Math.Clamp(chapter, 1, 7);
+    const ch = Phaser.Math.Clamp(chapter, 1, 10);
     this.activeBiomeChapter = ch;
 
     const useBespoke =
@@ -383,11 +472,11 @@ export class BattleScene extends Phaser.Scene {
     if (this.roadLayer.texture.key !== roadKey) this.roadLayer.setTexture(roadKey);
 
     if (useBespoke) {
-      // Keep bespoke Ch.2-7 pixel palettes crisp and un-muddied (neutral 0xffffff)
+      // Keep bespoke Ch.2-10 pixel palettes crisp and un-muddied (neutral 0xffffff)
       this.farLayer.clearTint();
       this.midLayer.clearTint();
       this.roadLayer.clearTint();
-    } else if (this.stage.biomeTint && !this.endlessMode) {
+    } else if (this.stage.biomeTint && !this.endlessMode && !this.bossRushMode) {
       this.farLayer.setTint(this.stage.biomeTint.far);
       this.midLayer.setTint(this.stage.biomeTint.mid);
       this.roadLayer.setTint(this.stage.biomeTint.road);
@@ -396,6 +485,9 @@ export class BattleScene extends Phaser.Scene {
       this.midLayer.clearTint();
       this.roadLayer.clearTint();
     }
+
+    // Underwater Ch.9 Coral Citadel hides sky clouds; always re-show for all other chapters!
+    this.cloudsLayer.setVisible(ch !== 9);
 
     if (updateSkyAndClouds) {
       const skyByChapter: Record<number, { preset: SkyPreset; clouds?: number; cloudAlpha?: number }> = {
@@ -406,6 +498,9 @@ export class BattleScene extends Phaser.Scene {
         5: { preset: 'dusk', clouds: 0xffebb8 },
         6: { preset: 'volcano', clouds: 0x8c3a32, cloudAlpha: 0.72 },
         7: { preset: 'aurora', clouds: 0x4d6b94, cloudAlpha: 0.38 },
+        8: { preset: 'starlight', clouds: 0x6b508a, cloudAlpha: 0.32 },
+        9: { preset: 'coral', cloudAlpha: 0 },
+        10: { preset: 'skypalace', clouds: 0xfff0cc, cloudAlpha: 0.62 },
       };
       const theme = skyByChapter[ch] ?? skyByChapter[1];
       const nextSkyKey = ensureBayerSkyTexture(this, theme.preset, 480, 210, 1);
@@ -425,17 +520,25 @@ export class BattleScene extends Phaser.Scene {
       this.cloudsLayer
         .setTint(this.stage.skyPreset === 'day' ? 0xccecff : 0x4d6b94)
         .setAlpha(this.stage.skyPreset === 'day' ? 0.76 : 0.36);
+    } else if (ch === 8) {
+      // Dim violet astral clouds letting Starlight Ruin stars shine through
+      this.cloudsLayer.setTint(0x6b508a).setAlpha(0.32);
+    } else if (ch === 9) {
+      this.cloudsLayer.setAlpha(0);
+    } else if (ch === 10) {
+      // Warm sunlit cream-gold clouds framing Celestial Sky Palace
+      this.cloudsLayer.setTint(0xfff0cc).setAlpha(0.62);
     } else {
       this.cloudsLayer.setAlpha(1);
     }
   }
 
   private styleAmbientParticles(chapter: number): void {
-    const isSakura = chapter === 4 || (!this.endlessMode && this.stage.skyPreset === 'sakura');
+    const isSakura = chapter === 4 || (!this.endlessMode && !this.bossRushMode && this.stage.skyPreset === 'sakura');
     this.embers.forEach((em, idx) => {
       em.sway = 0;
       if (isSakura) {
-        em.img.setFrame(4).setTint(0xffbfd6).setAlpha(idx < 12 ? 0.84 : 0);
+        em.img.setFrame(4).setTint(0xffbfd6).setAlpha(idx < 12 ? 0.84 : 0).setScale(1);
         em.vx = -12 - Math.random() * 14;
         em.vy = 10 + Math.random() * 8;
         em.sway = 6;
@@ -453,6 +556,27 @@ export class BattleScene extends Phaser.Scene {
         em.vx = -8 - Math.random() * 10;
         em.vy = 14 + Math.random() * 14;
         em.sway = 11;
+      } else if (chapter === 8) {
+        // Starlight Ruin rising twinkling lavender & gold star-motes!
+        const col = idx % 3 === 0 ? 0xffe88c : idx % 3 === 1 ? 0xdcb8ff : 0xffffff;
+        em.img.setFrame(idx % 4 === 0 ? 2 : 7).setTint(col).setAlpha(0.82).setScale(idx % 3 === 0 ? 0.85 : 0.65);
+        em.vx = -4 - Math.random() * 8;
+        em.vy = -8 - Math.random() * 10;
+        em.sway = 7;
+      } else if (chapter === 9) {
+        // Coral Citadel gently rising translucent pale-aqua underwater bubbles!
+        const col = idx % 2 === 0 ? 0xd8fcff : 0x9ef0f2;
+        em.img.setFrame(3).setTint(col).setAlpha(idx % 3 === 0 ? 0.62 : 0.44).setScale(idx % 4 === 0 ? 1.0 : 0.68);
+        em.vx = -2 + Math.random() * 4;
+        em.vy = -11 - Math.random() * 13;
+        em.sway = 10;
+      } else if (chapter === 10) {
+        // Celestial Sky Palace floating golden sun-motes!
+        const col = idx % 2 === 0 ? 0xfff3a8 : 0xffd970;
+        em.img.setFrame(idx % 4 === 0 ? 2 : 7).setTint(col).setAlpha(0.78).setScale(idx % 3 === 0 ? 0.95 : 0.72);
+        em.vx = -6 - Math.random() * 10;
+        em.vy = -5 - Math.random() * 7;
+        em.sway = 6;
       } else if (chapter === 5) {
         // Golden Belfry warm drifting sun-motes
         em.img.setFrame(7).setTint(0xffe98a).setAlpha(idx < 10 ? 0.62 : 0).setScale(1);
@@ -493,8 +617,8 @@ export class BattleScene extends Phaser.Scene {
     g.fillStyle(0x52cc72, 1);
     g.fillRect(ALLY_BASE_X - 23, GROUND_Y - 57, Math.round(46 * Math.max(0, this.allyBaseHp / this.allyBaseMaxHp)), 5);
 
-    // Enemy tower HP bar (hidden in Endless mode where tower is an infinite portal!)
-    if (!this.endlessMode) {
+    // Enemy tower HP bar (hidden in Endless & Boss Rush modes!)
+    if (!this.endlessMode && !this.bossRushMode) {
       g.fillStyle(0x1c1420, 1);
       g.fillRect(ENEMY_BASE_X - 24, GROUND_Y - 70, 48, 7);
       g.fillStyle(0xe85151, 1);
@@ -508,9 +632,9 @@ export class BattleScene extends Phaser.Scene {
     drawWoodPanel(topG, 6, 4, 468, 22, 0x2c1d24, 0x8f5d38, 0.94);
 
     makeWoodButton(this, {
-      x: 34,
+      x: 31,
       y: 15,
-      w: 48,
+      w: 42,
       h: 16,
       label: `◀ ${lang === 'vi' ? 'VƯỜN' : 'HOME'}`,
       fontSize: 5,
@@ -519,12 +643,13 @@ export class BattleScene extends Phaser.Scene {
       onClick: () => transitionToScene(this, 'GardenScene', {}, 'bayer'),
     }).setScrollFactor(0);
 
-    // 5-Chapter navigator: ◀ CH.X ▶ + 3 stage pills (X-1, X-2, X-3★) + ∞ ENDLESS toggle!
+    // 10-Chapter navigator: ◀ CH.X ▶ + 3 stage pills (X-1, X-2, X-3★) + ∞ WAVE + RUSH!
+    // Exact integer-aligned horizontal layout inside [10..470] with zero overlap in EN & VI @ ls=0
     const curChap = this.stage.chapter;
     makeWoodButton(this, {
-      x: 67,
+      x: 60,
       y: 15,
-      w: 14,
+      w: 12,
       h: 16,
       label: '◀',
       fontSize: 5,
@@ -532,21 +657,22 @@ export class BattleScene extends Phaser.Scene {
       onClick: () => {
         const nextCh = curChap <= 1 ? CHAPTERS.length : curChap - 1;
         const target = STAGES.findIndex((s) => s.chapter === nextCh);
-        if (target >= 0) this.scene.restart({ stageIdx: target, endless: false });
+        if (target >= 0) this.scene.restart({ stageIdx: target, endless: false, bossRush: false });
       },
     }).setScrollFactor(0);
-    makePixelText(this, 88, 15, `CH.${curChap}`, {
+    makePixelText(this, 80, 15, `CH.${curChap}`, {
       font: 'pixel_sm_outline',
       size: 13,
       color: '#ffe794',
       originX: 0.5,
       originY: 0.5,
+      letterSpacing: 0,
       depth: 95,
     }).setScrollFactor(0);
     makeWoodButton(this, {
-      x: 109,
+      x: 100,
       y: 15,
-      w: 14,
+      w: 12,
       h: 16,
       label: '▶',
       fontSize: 5,
@@ -554,61 +680,93 @@ export class BattleScene extends Phaser.Scene {
       onClick: () => {
         const nextCh = curChap >= CHAPTERS.length ? 1 : curChap + 1;
         const target = STAGES.findIndex((s) => s.chapter === nextCh);
-        if (target >= 0) this.scene.restart({ stageIdx: target, endless: false });
+        if (target >= 0) this.scene.restart({ stageIdx: target, endless: false, bossRush: false });
       },
     }).setScrollFactor(0);
 
     const chapStages = STAGES.map((st, idx) => ({ st, idx })).filter((x) => x.st.chapter === curChap);
+    const pillSpecs: { cx: number; w: number }[] = [
+      { cx: 123, w: 30 },
+      { cx: 155, w: 30 },
+      { cx: 189, w: 34 },
+    ];
     chapStages.forEach(({ st, idx }, pos) => {
-      const act = !this.endlessMode && idx === this.stageIdx;
+      const spec = pillSpecs[pos] ?? { cx: 123 + pos * 32, w: 30 };
+      const act = !this.endlessMode && !this.bossRushMode && idx === this.stageIdx;
       const cleared = store.state.clearedStages.includes(st.id);
       const label = `${st.chapter}-${st.number}${st.bossId ? '★' : cleared ? '✓' : ''}`;
       makeWoodButton(this, {
-        x: 137 + pos * 36,
+        x: spec.cx,
         y: 15,
-        w: 34,
+        w: spec.w,
         h: 16,
         label,
         fontSize: 5,
         fillHex: act ? 0x8c3a32 : cleared ? 0x3f5e42 : 0x45353a,
         borderHex: act ? 0xf5c242 : 0x8a5d3b,
         depth: 95,
-        onClick: () => this.scene.restart({ stageIdx: idx, endless: false }),
+        onClick: () => this.scene.restart({ stageIdx: idx, endless: false, bossRush: false }),
       }).setScrollFactor(0);
     });
 
-    // Endless Sunset Survival toggle pill
+    // Endless Sunset Survival toggle pill ([208..250])
     makeWoodButton(this, {
-      x: 251,
+      x: 229,
       y: 15,
-      w: 46,
+      w: 42,
       h: 16,
       label: '∞ WAVE',
       fontSize: 5,
       fillHex: this.endlessMode ? 0x6e3b8a : 0x3a2e45,
       borderHex: this.endlessMode ? 0xf5c242 : 0x8a5d3b,
       depth: 95,
-      onClick: () => this.scene.restart({ stageIdx: this.stageIdx, endless: !this.endlessMode }),
+      onClick: () => this.scene.restart({ stageIdx: this.stageIdx, endless: !this.endlessMode, bossRush: false }),
     }).setScrollFactor(0);
 
-    // Stage name or live Endless wave counter
-    const headText = this.endlessMode
-      ? `${t(lang, 'wave')} 1 • ${t(lang, 'best')} ${store.state.stats.bestEndlessWave}`
-      : lang === 'vi'
-        ? this.stage.nameVi
-        : this.stage.name;
-    this.waveBannerTxt = makePixelText(this, 336, 15, headText, {
+    // 10-Boss Rush Gauntlet toggle pill ([252..284])
+    makeWoodButton(this, {
+      x: 268,
+      y: 15,
+      w: 32,
+      h: 16,
+      label: t(lang, 'bossRushBtn'),
+      fontSize: 5,
+      fillHex: this.bossRushMode ? 0x9c2c46 : 0x6e2a3b,
+      hoverHex: 0xb03854,
+      borderHex: this.bossRushMode ? 0xffe478 : 0xf5c242,
+      textColor: '#fff5db',
+      depth: 95,
+      onClick: () =>
+        this.scene.restart({
+          stageIdx: this.bossRushMode ? this.stageIdx : 0,
+          endless: false,
+          bossRush: !this.bossRushMode,
+          rushTier: 'full',
+        }),
+    }).setScrollFactor(0);
+
+    // Stage name (stripped numeric prefix since active X-Y pill is visible) / Endless / Boss Rush live banner ([286..396] = 110px!)
+    const rawStageTitle = lang === 'vi' ? this.stage.nameVi : this.stage.name;
+    const shortStageTitle = rawStageTitle.replace(/^\d+-\d+\s+/, '');
+    const headText =
+      this.bossRushMode && this.rushState
+        ? `${t(lang, 'bossRushBtn')} 1/${this.rushState.totalBosses} • 00:00`
+        : this.endlessMode
+          ? `${t(lang, 'wave')} 1 • ${t(lang, 'best')} ${store.state.stats.bestEndlessWave}`
+          : shortStageTitle;
+    this.waveBannerTxt = makePixelText(this, 341, 15, headText, {
       font: 'pixel_sm_outline',
       size: 13,
-      color: '#ffe794',
+      color: this.bossRushMode ? '#ffd8e4' : '#ffe794',
       originX: 0.5,
       originY: 0.5,
+      letterSpacing: 0,
       depth: 95,
     }).setScrollFactor(0);
 
-    // Auto-battle toggle (wide enough for crisp native 13px EN & VI labels)
+    // Auto-battle toggle ([398..470], wide enough for crisp native 13px EN & VI labels)
     const autoBtn = makeWoodButton(this, {
-      x: 433,
+      x: 434,
       y: 15,
       w: 72,
       h: 16,
@@ -624,7 +782,7 @@ export class BattleScene extends Phaser.Scene {
     }).setScrollFactor(0);
     this.autoBtnTxt = makePixelText(
       this,
-      433,
+      434,
       15,
       store.state.settings.autoBattle ? t(lang, 'autoOn') : t(lang, 'autoOff'),
       {
@@ -726,9 +884,8 @@ export class BattleScene extends Phaser.Scene {
       depth: 96,
     }).setScrollFactor(0);
 
-    // Owned Squad deploy cards (center!)
-    const owned = store.state.ownedCats.slice(0, 6);
-    owned.forEach((breedId, i) => {
+    // Active 6-Slot Squad Deck deploy cards (center!)
+    this.battleDeck.forEach((breedId, i) => {
       const def = CAT_BREED_MAP[breedId];
       const cx = 114 + i * 48;
       const cy = 240;
@@ -1076,6 +1233,8 @@ export class BattleScene extends Phaser.Scene {
       sound.setBossPhase(true);
       if (def.id === 'magma_tortoise') sound.fireSlam();
       else if (def.id === 'yeti_penguin') sound.frostGale();
+      else if (def.id === 'kraken_chef') sound.koiSplash();
+      else if (def.id === 'celestial_dragon') sound.comboChime(8, true);
       else sound.crowCaw();
       this.shake(3.2, 220);
       const banterChapter = this.resolveBossBanterChapter(def.id);
@@ -1103,6 +1262,12 @@ export class BattleScene extends Phaser.Scene {
         return 6;
       case 'yeti_penguin':
         return 7;
+      case 'astral_owl':
+        return 8;
+      case 'kraken_chef':
+        return 9;
+      case 'celestial_dragon':
+        return 10;
       default:
         return this.stage.chapter;
     }
@@ -1118,11 +1283,13 @@ export class BattleScene extends Phaser.Scene {
     }
 
     const sheetKey =
-      entry.portraitSheet === 'boss_portraits_2' && this.textures.exists('boss_portraits_2')
-        ? 'boss_portraits_2'
-        : entry.portraitSheet === 'boss_portraits' && this.textures.exists('boss_portraits')
-          ? 'boss_portraits'
-          : 'portraits_sheet';
+      entry.portraitSheet === 'boss_portraits_3' && this.textures.exists('boss_portraits_3')
+        ? 'boss_portraits_3'
+        : entry.portraitSheet === 'boss_portraits_2' && this.textures.exists('boss_portraits_2')
+          ? 'boss_portraits_2'
+          : entry.portraitSheet === 'boss_portraits' && this.textures.exists('boss_portraits')
+            ? 'boss_portraits'
+            : 'portraits_sheet';
 
     const popup = this.add.container(240, 84).setScrollFactor(0).setDepth(140);
     this.activeBanterPopup = popup;
@@ -1146,7 +1313,7 @@ export class BattleScene extends Phaser.Scene {
     });
     popup.add([frame, portMat, port, spk, txt]);
 
-    this.time.delayedCall(3400, () => {
+    this.time.delayedCall(this.bossRushMode ? 2400 : 3400, () => {
       if (!popup.active) return;
       this.tweens.add({
         targets: popup,
@@ -1239,8 +1406,8 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
-    // Hit Enemy Watchtower if close enough (skipped in Endless survival mode)
-    if (!this.endlessMode && ENEMY_BASE_X - unit.x <= reach + 24 && dir > 0) {
+    // Hit Enemy Watchtower if close enough (skipped in Endless & Boss Rush modes)
+    if (!this.endlessMode && !this.bossRushMode && ENEMY_BASE_X - unit.x <= reach + 24 && dir > 0) {
       const roll = calculateAttackDamage(unit.atk, unit.crit, isSpecial);
       this.enemyBaseHp = Math.max(0, this.enemyBaseHp - roll.amount);
       this.enemyBaseImg.setTintFill(0xfff4d8);
@@ -1296,6 +1463,51 @@ export class BattleScene extends Phaser.Scene {
       }
       spawnFloatingText(this, deadX, GROUND_Y - 42, 'SPLIT!!', '#8ef59c', 8);
     }
+
+    // 10-Boss Rush progression & between-boss Sardine Snack heal!
+    if (
+      this.bossRushMode &&
+      this.rushState &&
+      !this.rushState.finished &&
+      en.def.isBoss &&
+      en.def.id === this.activeRushBossId
+    ) {
+      this.activeRushBossId = undefined;
+      const res = advanceBossRush(this.rushState);
+      if (res.completed) {
+        this.time.delayedCall(450, () => {
+          if (this.running) this.finishBattle(true);
+        });
+      } else if (res.snackHeal) {
+        this.allyBaseHp = Math.min(
+          this.allyBaseMaxHp,
+          Math.round(this.allyBaseHp + this.allyBaseMaxHp * SNACK_WAGON_HEAL_PCT),
+        );
+        this.redrawBaseHp();
+        const hero = this.allies.find((a) => a.isHero);
+        if (hero) {
+          hero.hp = Math.min(hero.maxHp, Math.round(hero.hp + hero.maxHp * SNACK_HERO_HEAL_PCT));
+        }
+        this.energy = Math.min(calculateMaxEnergy(this.workerLv), this.energy + SNACK_ENERGY_BONUS);
+        sound.comboChime(this.rushState.clearedCount, true);
+        const lang = store.state.settings.lang;
+        spawnFloatingText(
+          this,
+          this.cameras.main.scrollX + 240,
+          82,
+          t(lang, 'bossRushSnack'),
+          '#9ef5a8',
+          9,
+          20,
+          1500,
+        );
+        this.time.delayedCall(950, () => {
+          if (this.running && this.bossRushMode && this.rushState && !this.rushState.finished) {
+            this.spawnCurrentRushBoss(true);
+          }
+        });
+      }
+    }
   }
 
   private shake(intensity: number, ms: number): void {
@@ -1315,7 +1527,24 @@ export class BattleScene extends Phaser.Scene {
     let totalReward = Math.round(this.coinsCollectedInBattle * bentoCoinMult * bondCoinMult);
     store.consumeBattleBento();
     let firstClear = false;
-    if (this.endlessMode) {
+    let rushXpReward = 0;
+    let rushCompleted = false;
+    if (this.bossRushMode && this.rushState) {
+      this.rushState.finished = true;
+      rushCompleted = won && this.rushState.clearedCount >= this.rushState.totalBosses;
+      const rushRewards = computeBossRushRewards(this.rushState.clearedCount, rushCompleted, this.rushState.tier);
+      rushXpReward = rushRewards.xp;
+      totalReward += Math.round(rushRewards.coins * bondCoinMult);
+      if (rushCompleted || this.rushState.clearedCount > 0) sound.victory();
+      else sound.defeat();
+      store.recordBossRushResult(
+        this.rushState.clearedCount,
+        this.rushState.elapsedSec,
+        rushCompleted && this.rushState.tier === 'full',
+        totalReward,
+        rushXpReward,
+      );
+    } else if (this.endlessMode) {
       sound.victory();
       const waveBonus = Math.round(computeEndlessCoins(this.endlessWave) * bondCoinMult);
       totalReward += waveBonus;
@@ -1334,25 +1563,35 @@ export class BattleScene extends Phaser.Scene {
     const box = this.add.container(240, 128).setScrollFactor(0).setDepth(500);
     box.add(makeNineSlicePanel(this, -124, -58, 248, 116, 2));
 
-    const headline = this.endlessMode
-      ? `${t(lang, 'wave')} ${this.endlessWave}!`
-      : won
-        ? `★ ${t(lang, 'victory')} ★`
-        : t(lang, 'defeat');
+    const headline =
+      this.bossRushMode && this.rushState
+        ? rushCompleted
+          ? lang === 'vi'
+            ? '★ THẮNG ĐẠI CHIẾN TRÙM! ★'
+            : '★ BOSS RUSH CLEAR! ★'
+          : `${t(lang, 'bossRushBtn')} ${this.rushState.clearedCount}/${this.rushState.totalBosses}`
+        : this.endlessMode
+          ? `${t(lang, 'wave')} ${this.endlessWave}!`
+          : won
+            ? `★ ${t(lang, 'victory')} ★`
+            : t(lang, 'defeat');
     box.add(
       makePixelText(this, 0, -35, headline, {
         font: 'pixel_lg_outline',
         size: 16,
-        color: won || this.endlessMode ? '#ffe77a' : '#ff9b9b',
+        color: won || this.endlessMode || (this.bossRushMode && (this.rushState?.clearedCount ?? 0) > 0) ? '#ffe77a' : '#ff9b9b',
         originX: 0.5,
         originY: 0.5,
       }),
     );
-    const subLabel = this.endlessMode
-      ? `${t(lang, 'endlessMode')} • ${t(lang, 'bestWave')}: ${store.state.stats.bestEndlessWave}`
-      : lang === 'vi'
-        ? this.stage.nameVi
-        : this.stage.name;
+    const subLabel =
+      this.bossRushMode && this.rushState
+        ? `${lang === 'vi' ? 'TRÙM' : 'BOSSES'}: ${this.rushState.clearedCount}/${this.rushState.totalBosses} • ${formatRushTime(this.rushState.elapsedSec)}`
+        : this.endlessMode
+          ? `${t(lang, 'endlessMode')} • ${t(lang, 'bestWave')}: ${store.state.stats.bestEndlessWave}`
+          : lang === 'vi'
+            ? this.stage.nameVi
+            : this.stage.name;
     box.add(
       makePixelText(this, 0, -10, subLabel, {
         font: 'pixel_sm_outline',
@@ -1363,8 +1602,12 @@ export class BattleScene extends Phaser.Scene {
       }),
     );
     const tagTxt = this.endlessMode ? (firstClear ? ' (NEW BEST!)' : '') : firstClear ? ` (${t(lang, 'firstClear')})` : '';
+    const rewardLabel =
+      this.bossRushMode && rushXpReward > 0
+        ? `+${totalReward}g • +${rushXpReward} XP`
+        : `+${totalReward}g${tagTxt}`;
     box.add(
-      makePixelText(this, 0, 8, `+${totalReward}g${tagTxt}`, {
+      makePixelText(this, 0, 8, rewardLabel, {
         font: 'pixel_sm_outline',
         size: 13,
         color: '#ffd54a',
@@ -1373,13 +1616,14 @@ export class BattleScene extends Phaser.Scene {
       }),
     );
 
-    const hasNext = !this.endlessMode && won && this.stageIdx < STAGES.length - 1;
-    const isBaronClear = !this.endlessMode && won && this.stage.id === 'ch1_3';
-    const isFinalClear = !this.endlessMode && won && this.stage.id === 'ch5_3';
-    const isCh7Clear = !this.endlessMode && won && this.stage.id === 'ch7_3';
+    const hasNext = !this.endlessMode && !this.bossRushMode && won && this.stageIdx < STAGES.length - 1;
+    const isBaronClear = !this.endlessMode && !this.bossRushMode && won && this.stage.id === 'ch1_3';
+    const isFinalClear = !this.endlessMode && !this.bossRushMode && won && this.stage.id === 'ch5_3';
+    const isCh7Clear = !this.endlessMode && !this.bossRushMode && won && this.stage.id === 'ch7_3';
+    const isCh10Clear = !this.endlessMode && !this.bossRushMode && won && this.stage.id === 'ch10_3';
     box.add(
       makeWoodButton(this, {
-        x: hasNext || isFinalClear || isCh7Clear ? -64 : -50,
+        x: hasNext || isFinalClear || isCh7Clear || isCh10Clear ? -64 : -50,
         y: 36,
         w: 84,
         h: 20,
@@ -1390,7 +1634,21 @@ export class BattleScene extends Phaser.Scene {
       }),
     );
 
-    if (isFinalClear) {
+    if (isCh10Clear) {
+      box.add(
+        makeWoodButton(this, {
+          x: 42,
+          y: 36,
+          w: 118,
+          h: 20,
+          label: lang === 'vi' ? 'TRUYỆN CH.10 ▶' : 'CH.10 STORY ▶',
+          fontSize: 6,
+          fillHex: 0x7d4c30,
+          borderHex: 0xffe082,
+          onClick: () => transitionToScene(this, 'StoryScene', { mode: 'ch10', nextScene: 'GardenScene' }, 'iris'),
+        }),
+      );
+    } else if (isFinalClear) {
       box.add(
         makeWoodButton(this, {
           x: 42,
@@ -1457,7 +1715,13 @@ export class BattleScene extends Phaser.Scene {
           fontSize: 6,
           fillHex: 0x8c3a32,
           borderHex: 0xf5c242,
-          onClick: () => this.scene.restart({ stageIdx: this.stageIdx, endless: this.endlessMode }),
+          onClick: () =>
+            this.scene.restart({
+              stageIdx: this.stageIdx,
+              endless: this.endlessMode,
+              bossRush: this.bossRushMode,
+              rushTier: this.rushTier,
+            }),
         }),
       );
     }
@@ -1473,7 +1737,19 @@ export class BattleScene extends Phaser.Scene {
     // Gentle cloud & sky bird ambiance always animates
     this.cloudsLayer.tilePositionX += dt * 7;
     this.birdGfx.clear();
-    this.birdGfx.fillStyle(this.activeBiomeChapter === 7 ? 0xb4e0f5 : 0x3a2034, this.activeBiomeChapter === 7 ? 0.65 : 0.85);
+    const birdCol =
+      this.activeBiomeChapter === 7
+        ? 0xb4e0f5
+        : this.activeBiomeChapter === 8
+          ? 0xd9c2ff
+          : this.activeBiomeChapter === 9
+            ? 0x165a6e
+            : this.activeBiomeChapter === 10
+              ? 0x6e4347
+              : 0x3a2034;
+    const birdAlpha =
+      this.activeBiomeChapter === 9 ? 0.36 : this.activeBiomeChapter === 7 || this.activeBiomeChapter === 8 ? 0.65 : 0.85;
+    this.birdGfx.fillStyle(birdCol, birdAlpha);
     for (const b of this.birds) {
       b.x += b.speed * dt;
       if (b.x > 520) b.x = -16;
@@ -1520,6 +1796,20 @@ export class BattleScene extends Phaser.Scene {
       this.cardCooldowns[k] = Math.max(0, this.cardCooldowns[k] - dt);
     }
 
+    if (this.bossRushMode && this.rushState && !this.rushState.finished) {
+      this.rushState.elapsedSec += dt;
+      const secFloor = Math.floor(this.rushState.elapsedSec);
+      if (secFloor !== this.lastRushBannerSec) {
+        this.lastRushBannerSec = secFloor;
+        const shownIdx = Math.min(this.rushState.currentIndex + 1, this.rushState.totalBosses);
+        this.waveBannerTxt.setText(
+          sanitizePixelText(
+            `${t(langNow, 'bossRushBtn')} ${shownIdx}/${this.rushState.totalBosses} • ${formatRushTime(this.rushState.elapsedSec)}`,
+          ),
+        );
+      }
+    }
+
     // Wave spawner (+ continuous Endless Survival wave escalation!)
     for (const sp of this.spawns) {
       if (!sp.spawned && this.elapsed >= sp.atSec) {
@@ -1557,10 +1847,10 @@ export class BattleScene extends Phaser.Scene {
       }
     }
 
-    // Auto-deploy companion cat softly when Auto-Battle is ON
+    // Auto-deploy companion cat from active 6-slot deck softly when Auto-Battle is ON
     const autoOn = store.state.settings.autoBattle;
     if (autoOn && this.allies.length < 7) {
-      for (const bid of store.state.ownedCats) {
+      for (const bid of this.battleDeck) {
         const def = CAT_BREED_MAP[bid];
         if (this.energy >= def.deployCost + 10 && (this.cardCooldowns[bid] ?? 0) <= 0) {
           this.tryDeployCat(bid);
