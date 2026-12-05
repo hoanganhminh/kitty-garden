@@ -14,7 +14,15 @@ export type ActiveSceneKey =
   | 'BonsaiScene';
 
 export type MapTabId = 'sanctuary' | 'campaign' | 'fishing';
-export type ModalKindId = 'wardrobe' | 'cats' | 'decor' | 'fishdex' | 'achievements' | 'settings';
+export type ModalKindId =
+  | 'wardrobe'
+  | 'cats'
+  | 'decor'
+  | 'fishdex'
+  | 'achievements'
+  | 'settings'
+  | 'nursery'
+  | 'festivals';
 
 export interface BattleCardSnapshot {
   breedId: string;
@@ -111,6 +119,7 @@ export interface StickVector {
 
 type SnapshotListener = (snap: MobileHudSnapshot) => void;
 type PortraitListener = (portrait: boolean) => void;
+type ClusterListener = (active: boolean) => void;
 
 function createDefaultSnapshot(): MobileHudSnapshot {
   return {
@@ -145,8 +154,10 @@ class MobileBridge {
   private actions: MobileSceneActions = {};
   private stick: StickVector = { dx: 0, dy: 0, magnitude: 0, active: false };
   private portraitActive = false;
+  private landscapeCluster = false;
   private listeners = new Set<SnapshotListener>();
   private portraitListeners = new Set<PortraitListener>();
+  private clusterListeners = new Set<ClusterListener>();
 
   getSnapshot(): MobileHudSnapshot {
     return this.snap;
@@ -205,6 +216,29 @@ class MobileBridge {
     return () => this.portraitListeners.delete(fn);
   }
 
+  setLandscapeClusterActive(active: boolean): void {
+    if (this.landscapeCluster === active) return;
+    this.landscapeCluster = active;
+    if (!active && !this.portraitActive) {
+      this.stick = { dx: 0, dy: 0, magnitude: 0, active: false };
+    }
+    this.clusterListeners.forEach((fn) => fn(active));
+  }
+
+  isLandscapeClusterActive(): boolean {
+    return this.landscapeCluster;
+  }
+
+  /** True when a DOM thumbstick is covering the canvas, so in-canvas sticks should hide. */
+  hidesCanvasTouch(): boolean {
+    return this.portraitActive || this.landscapeCluster;
+  }
+
+  onLandscapeClusterChange(fn: ClusterListener): () => void {
+    this.clusterListeners.add(fn);
+    return () => this.clusterListeners.delete(fn);
+  }
+
   setStick(dx: number, dy: number, active: boolean): void {
     const safeDx = Number.isFinite(dx) ? Math.max(-1, Math.min(1, dx)) : 0;
     const safeDy = Number.isFinite(dy) ? Math.max(-1, Math.min(1, dy)) : 0;
@@ -221,6 +255,7 @@ class MobileBridge {
     this.actions = {};
     this.stick = { dx: 0, dy: 0, magnitude: 0, active: false };
     this.portraitActive = false;
+    this.landscapeCluster = false;
   }
 
   private emit(): void {

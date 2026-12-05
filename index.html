@@ -65,12 +65,13 @@
         align-items: center;
         justify-content: center;
         background: #140e18;
+        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
       }
 
       #game-container {
         width: 100%;
         height: 100%;
-        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+        padding: 0;
         background: #140e18;
         display: flex;
         align-items: center;
@@ -118,6 +119,36 @@
             rgba(12, 7, 16, 0.08) 6px
           ),
           linear-gradient(180deg, #241722 0%, #1b121c 100%);
+      }
+
+      .kg-handheld-column {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        width: 100%;
+        min-width: 0;
+      }
+
+      .kg-deck-column {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+        width: 100%;
+      }
+
+      body.portrait-mode.tablet-handheld #portrait-header {
+        justify-content: center;
+      }
+
+      body.portrait-mode.tablet-handheld #portrait-deck {
+        align-items: center;
+      }
+
+      body.portrait-mode.tablet-handheld .kg-handheld-column,
+      body.portrait-mode.tablet-handheld .kg-deck-column {
+        width: min(560px, 100%);
       }
 
       /* Top walnut-brass status bar */
@@ -283,6 +314,7 @@
         display: block;
         overflow: hidden;
         position: relative;
+        padding: 0;
         border-top: 2px solid #8f5d38;
         border-bottom: 2px solid #c78d57;
         background: #140e18;
@@ -1299,6 +1331,92 @@
         0% { transform: translateX(-100%); }
         100% { transform: translateX(260%); }
       }
+
+      /* Phone menu: full-width rows at least 44px, scrolled inside the deck */
+      .kg-menu-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        scrollbar-width: none;
+      }
+
+      .kg-menu-list::-webkit-scrollbar {
+        display: none;
+      }
+
+      .kg-menu-sec {
+        margin: 4px 2px 0 2px;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.7px;
+        color: rgba(245, 207, 132, 0.78);
+        text-shadow: 1px 1px 0 #140c18;
+      }
+
+      .kg-menu-list .kg-btn {
+        width: 100%;
+        min-height: 44px;
+        height: 44px;
+        flex: 0 0 auto;
+        justify-content: flex-start;
+        padding-left: 12px;
+        font-size: 12px;
+        letter-spacing: 0.35px;
+      }
+
+      .kg-deck-body > .kg-btn--close {
+        flex: 0 0 auto;
+        min-height: 48px;
+        height: 48px;
+      }
+
+      /* Landscape phone corner cluster. The stage owns safe-area padding so Phaser's parent box stays inset. */
+      #landscape-cluster {
+        display: none;
+      }
+
+      body.landscape-phone #landscape-cluster:not([hidden]) {
+        display: flex;
+        position: fixed;
+        inset: 0;
+        z-index: 25;
+        pointer-events: none;
+        align-items: flex-end;
+        justify-content: space-between;
+        padding:
+          env(safe-area-inset-top, 0px)
+          calc(env(safe-area-inset-right, 0px) + 10px)
+          calc(env(safe-area-inset-bottom, 0px) + 8px)
+          calc(env(safe-area-inset-left, 0px) + 10px);
+      }
+
+      body.landscape-phone #landscape-cluster .kg-stick-wrap,
+      body.landscape-phone #landscape-cluster .kg-land-action {
+        pointer-events: auto;
+      }
+
+      body.landscape-phone #landscape-cluster .kg-stick {
+        width: 84px;
+        height: 84px;
+      }
+
+      body.landscape-phone #landscape-cluster .kg-stick-knob {
+        width: 36px;
+        height: 36px;
+        margin-left: -18px;
+        margin-top: -18px;
+      }
+
+      .kg-land-action {
+        min-width: 96px;
+        height: 64px;
+        padding: 0 12px;
+        font-size: 13px;
+        letter-spacing: 0.4px;
+      }
     </style>
   </head>
   <body>
@@ -1308,6 +1426,7 @@
       <div id="game-container"></div>
     </main>
     <section id="portrait-deck" aria-label="Touch controls"></section>
+    <div id="landscape-cluster" hidden aria-label="Landscape touch controls"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
