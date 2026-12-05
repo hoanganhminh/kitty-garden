@@ -1,11 +1,14 @@
 export type FishRarity = 'common' | 'uncommon' | 'rare' | 'legendary';
-export type FishingSpotId = 'pond' | 'harbor' | 'sakura';
+export type FishingSpotId = 'pond' | 'harbor' | 'sakura' | 'lagoon' | 'moat';
+export type RodId = 'bamboo' | 'oak' | 'coral' | 'starlight' | 'golden';
+export type BaitId = 'none' | 'worm' | 'shrimp' | 'royal';
 
 export interface FishDef {
   id: string;
   name: string;
   nameVi: string;
-  frame: number; // col index 0..11 in fish_sheet.png
+  sheet?: 'fish_sheet' | 'fish_sheet_2'; // defaults to 'fish_sheet'
+  frame: number; // col index 0..11 in sheet
   rarity: FishRarity;
   spots: readonly FishingSpotId[];
   minWeight: number; // kg
@@ -25,10 +28,38 @@ export interface FishingSpotDef {
   id: FishingSpotId;
   name: string;
   nameVi: string;
-  skyPreset: 'sunset' | 'day' | 'sakura';
+  skyPreset: 'sunset' | 'day' | 'sakura' | 'night' | 'dusk';
   waterColors: [number, number, number, number]; // foam, shallow, mid, deep
   unlockCost: number;
   description: string;
+}
+
+export interface RodDef {
+  id: RodId;
+  name: string;
+  nameVi: string;
+  cost: number;
+  barBonus: number;
+  luckBonus: number;
+  reelSpeedMult: number;
+  colorHex: string;
+  flavor: string;
+  flavorVi: string;
+}
+
+export interface BaitDef {
+  id: BaitId;
+  name: string;
+  nameVi: string;
+  packCost: number;
+  packQty: number;
+  waitMult: number;
+  luckBonus: number;
+  shinyBonus: number;
+  chestBonus: number;
+  colorHex: string;
+  flavor: string;
+  flavorVi: string;
 }
 
 export const FISHING_SPOTS: readonly FishingSpotDef[] = [
@@ -59,9 +90,28 @@ export const FISHING_SPOTS: readonly FishingSpotDef[] = [
     unlockCost: 90,
     description: 'Blossom-dusted twilight stream hiding glowing lanternfish & treasures.',
   },
+  {
+    id: 'lagoon',
+    name: 'Moonlit Lagoon',
+    nameVi: 'Đầm Ánh Trăng',
+    skyPreset: 'night',
+    waterColors: [0xdcf7ff, 0x3b78a8, 0x1d4770, 0x0d1e38],
+    unlockCost: 160,
+    description: 'Silver-lit cove shimmering with moon jellies, gliding rays & deep secrets.',
+  },
+  {
+    id: 'moat',
+    name: 'Castle Moat',
+    nameVi: 'Hào Lâu Đài',
+    skyPreset: 'dusk',
+    waterColors: [0xf2e4ee, 0x5c7d82, 0x324b57, 0x182530],
+    unlockCost: 240,
+    description: 'Ancient stone waters beneath Sunset Castle guarding legends & chests.',
+  },
 ];
 
 export const FISH_CATALOG: readonly FishDef[] = [
+  // Classic 12 species (fish_sheet)
   { id: 'minnow', name: 'Silver Minnow', nameVi: 'Cá Lòng Tong', frame: 0, rarity: 'common', spots: ['pond', 'harbor', 'sakura'], minWeight: 0.1, maxWeight: 0.4, sellValue: 8, xpValue: 10, pullStrength: 0.34, depthMin: 0.12, depthMax: 0.45, speed: 34, colorHex: '#b8d0d8', flavor: 'Tiny bite-sized appetizer.', flavorVi: 'Món khai vị bé xíu, nuốt cái rột là hết.' },
   { id: 'sardine', name: 'Sunset Sardine', nameVi: 'Cá Mòi Hoàng Hôn', frame: 1, rarity: 'common', spots: ['harbor'], minWeight: 0.2, maxWeight: 0.6, sellValue: 12, xpValue: 14, pullStrength: 0.40, depthMin: 0.15, depthMax: 0.58, speed: 42, colorHex: '#89b7c7', flavor: 'Travels in glittering schools. Mochi’s favorite!', flavorVi: 'Bơi thành từng đàn lấp lánh. Món khoái khẩu số một của Mochi!' },
   { id: 'carp', name: 'Mossy Carp', nameVi: 'Cá Chép Rêu', frame: 2, rarity: 'common', spots: ['pond'], minWeight: 0.8, maxWeight: 2.5, sellValue: 14, xpValue: 16, pullStrength: 0.44, depthMin: 0.35, depthMax: 0.78, speed: 28, colorHex: '#b8945e', flavor: 'Chubby, sleepy, loves lily pad shade.', flavorVi: 'Mũm mĩm, hay buồn ngủ, mê tít bóng râm dưới lá sen.' },
@@ -74,9 +124,148 @@ export const FISH_CATALOG: readonly FishDef[] = [
   { id: 'tuna', name: 'Bluefin Tuna', nameVi: 'Cá Ngừ Đại Dương', frame: 8, rarity: 'rare', spots: ['harbor'], minWeight: 8.0, maxWeight: 22.0, sellValue: 68, xpValue: 65, pullStrength: 0.90, depthMin: 0.55, depthMax: 0.90, speed: 56, colorHex: '#4b7ca8', flavor: 'Heavier than three Mochi knights stacked up!', flavorVi: 'Nặng hơn cả ba hiệp sĩ Mochi chồng lên nhau!' },
   { id: 'lanternfish', name: 'Starlight Lantern', nameVi: 'Cá Đèn Lồng Sao', frame: 10, rarity: 'rare', spots: ['sakura'], minWeight: 0.9, maxWeight: 2.8, sellValue: 75, xpValue: 70, pullStrength: 0.86, depthMin: 0.62, depthMax: 0.92, speed: 40, colorHex: '#7ef2ff', flavor: 'Its tiny bulb glows like a sunken firefly.', flavorVi: 'Chiếc đèn nhỏ phát sáng hệt như chú đom đóm lạc dưới đáy suối.' },
   { id: 'golden_sardine', name: 'Golden Sardine', nameVi: 'Cá Mòi Hoàng Kim', frame: 11, rarity: 'legendary', spots: ['pond', 'harbor', 'sakura'], minWeight: 1.2, maxWeight: 3.0, sellValue: 160, xpValue: 140, pullStrength: 1.05, depthMin: 0.65, depthMax: 0.92, speed: 58, colorHex: '#ffd74a', flavor: 'A shimmering cousin of the stolen Crown!', flavorVi: 'Họ hàng lấp lánh của chiếc Vương Miện bị trộm mất!' },
+  // 12 expansion species (fish_sheet_2)
+  { id: 'clownfish', name: 'Clownfish', nameVi: 'Cá Hề', sheet: 'fish_sheet_2', frame: 0, rarity: 'common', spots: ['harbor', 'lagoon'], minWeight: 0.1, maxWeight: 0.4, sellValue: 16, xpValue: 16, pullStrength: 0.42, depthMin: 0.14, depthMax: 0.52, speed: 40, colorHex: '#ff8243', flavor: 'Tells terrible reef jokes. Mochi still laughs.', flavorVi: 'Kể chuyện cười nhạt thếch ngoài rạn san hô, vậy mà Mochi vẫn khoái.' },
+  { id: 'seahorse', name: 'Coral Seahorse', nameVi: 'Cá Ngựa San Hô', sheet: 'fish_sheet_2', frame: 1, rarity: 'uncommon', spots: ['harbor', 'sakura'], minWeight: 0.05, maxWeight: 0.25, sellValue: 34, xpValue: 32, pullStrength: 0.56, depthMin: 0.34, depthMax: 0.74, speed: 24, colorHex: '#f7b267', flavor: 'Too tiny to ride into battle, sadly.', flavorVi: 'Bé xíu nên tiếc là không cưỡi ra trận đánh quạ được.' },
+  { id: 'jellyfish', name: 'Moon Jelly', nameVi: 'Sứa Ánh Trăng', sheet: 'fish_sheet_2', frame: 2, rarity: 'uncommon', spots: ['lagoon'], minWeight: 0.3, maxWeight: 1.2, sellValue: 38, xpValue: 36, pullStrength: 0.60, depthMin: 0.22, depthMax: 0.68, speed: 22, colorHex: '#d5a6ff', flavor: 'Wobbly floating umbrella. Do not boop the fringe!', flavorVi: 'Chiếc ô núng nính phát sáng. Cấm lấy đệm thịt chọc tua nhé!' },
+  { id: 'blue_tang', name: 'Azure Tang', nameVi: 'Cá Đuôi Gai Xanh', sheet: 'fish_sheet_2', frame: 3, rarity: 'common', spots: ['harbor', 'lagoon'], minWeight: 0.3, maxWeight: 1.0, sellValue: 18, xpValue: 18, pullStrength: 0.46, depthMin: 0.18, depthMax: 0.58, speed: 45, colorHex: '#4aa3f0', flavor: 'Forgets it just saw your bobber three seconds ago.', flavorVi: 'Vừa thấy cái phao ba giây trước đã quên sạch sành sanh.' },
+  { id: 'eel', name: 'Ribbon Eel', nameVi: 'Lươn Ruy Băng', sheet: 'fish_sheet_2', frame: 4, rarity: 'uncommon', spots: ['lagoon', 'moat'], minWeight: 1.2, maxWeight: 4.0, sellValue: 44, xpValue: 42, pullStrength: 0.72, depthMin: 0.52, depthMax: 0.88, speed: 48, colorHex: '#5ad1a8', flavor: 'Slippery sea noodle with dramatic curls.', flavorVi: 'Sợi mì đại dương trơn tuột, uốn lượn cực kỳ điệu đà.' },
+  { id: 'moon_ray', name: 'Moonlight Ray', nameVi: 'Cá Đuối Trăng', sheet: 'fish_sheet_2', frame: 5, rarity: 'rare', spots: ['lagoon'], minWeight: 5.0, maxWeight: 15.0, sellValue: 86, xpValue: 78, pullStrength: 0.88, depthMin: 0.48, depthMax: 0.88, speed: 42, colorHex: '#9bc4ff', flavor: 'Glides beneath ripples like a folded silk scarf.', flavorVi: 'Lướt nhẹ dưới làn nước như dải khăn lụa bạc giữa đêm trăng.' },
+  { id: 'catfish', name: 'Whisker Catfish', nameVi: 'Cá Trê Ria Dài', sheet: 'fish_sheet_2', frame: 6, rarity: 'common', spots: ['pond', 'moat'], minWeight: 1.5, maxWeight: 5.5, sellValue: 22, xpValue: 22, pullStrength: 0.52, depthMin: 0.58, depthMax: 0.90, speed: 27, colorHex: '#7c8b8f', flavor: 'Honorable mustache rival to Grandpa Biscuit.', flavorVi: 'Đối thủ đọ ria mép ngang tài ngang sức với Ông Nội Bánh Quy.' },
+  { id: 'pike', name: 'Iron Moat Pike', nameVi: 'Cá Măng Sắt', sheet: 'fish_sheet_2', frame: 7, rarity: 'uncommon', spots: ['moat'], minWeight: 2.5, maxWeight: 8.5, sellValue: 48, xpValue: 46, pullStrength: 0.76, depthMin: 0.30, depthMax: 0.76, speed: 54, colorHex: '#8fa87e', flavor: 'Grumpy moat guard who glares at shiny hooks.', flavorVi: 'Lính gác hào thành khó tính, lườm nguýt mọi lưỡi câu sáng bóng.' },
+  { id: 'angler_queen', name: 'Angler Queen', nameVi: 'Nữ Hoàng Cá Đèn', sheet: 'fish_sheet_2', frame: 8, rarity: 'rare', spots: ['lagoon', 'moat'], minWeight: 3.2, maxWeight: 9.5, sellValue: 98, xpValue: 88, pullStrength: 0.94, depthMin: 0.68, depthMax: 0.94, speed: 34, colorHex: '#80ffea', flavor: 'Carries her own bedside reading lamp everywhere.', flavorVi: 'Đi đâu cũng mang theo chiếc đèn ngủ cá nhân siêu chói.' },
+  { id: 'octopus', name: 'Cheeky Octopus', nameVi: 'Bạch Tuộc Tinh Nghịch', sheet: 'fish_sheet_2', frame: 9, rarity: 'rare', spots: ['harbor', 'moat'], minWeight: 1.8, maxWeight: 6.4, sellValue: 88, xpValue: 80, pullStrength: 0.90, depthMin: 0.54, depthMax: 0.90, speed: 38, colorHex: '#e86f8c', flavor: 'Could pet eight kittens at the exact same time!', flavorVi: 'Có thể nựng cùng lúc tám bé mèo con—quá đỉnh!' },
+  { id: 'crystal_carp', name: 'Crystal Carp', nameVi: 'Cá Chép Pha Lê', sheet: 'fish_sheet_2', frame: 10, rarity: 'rare', spots: ['sakura', 'pond'], minWeight: 1.6, maxWeight: 4.8, sellValue: 82, xpValue: 76, pullStrength: 0.84, depthMin: 0.42, depthMax: 0.84, speed: 36, colorHex: '#b8f4ff', flavor: 'Scales chime faintly like glass windbells.', flavorVi: 'Lớp vảy long lanh khẽ ngân như tiếng chuông gió thủy tinh.' },
+  { id: 'crown_leviathan', name: 'Crown Leviathan', nameVi: 'Thủy Quái Vương Miện', sheet: 'fish_sheet_2', frame: 11, rarity: 'legendary', spots: ['lagoon', 'moat'], minWeight: 18.0, maxWeight: 48.0, sellValue: 220, xpValue: 190, pullStrength: 1.16, depthMin: 0.72, depthMax: 0.95, speed: 60, colorHex: '#ffcf4d', flavor: 'Ancient monarch of the deep! Even Baron Crow trembles.', flavorVi: 'Bá chủ cổ đại dưới đáy sâu! Đến Nam Tước Quạ cũng phải rụng lông.' },
 ];
 
 export const FISH_MAP = Object.fromEntries(FISH_CATALOG.map((f) => [f.id, f])) as Record<string, FishDef>;
+
+export const RODS: readonly RodDef[] = [
+  {
+    id: 'bamboo',
+    name: 'Bamboo Rod',
+    nameVi: 'Cần Trúc',
+    cost: 0,
+    barBonus: 0,
+    luckBonus: 0,
+    reelSpeedMult: 1.0,
+    colorHex: '#c9a66b',
+    flavor: 'Grandpa Biscuit’s trusty spare. Smells like river breeze.',
+    flavorVi: 'Chiếc cần dự phòng bền bỉ của Ông Nội Bánh Quy, thơm mùi gió sông.',
+  },
+  {
+    id: 'oak',
+    name: 'Oakwood Rod',
+    nameVi: 'Cần Gỗ Sồi',
+    cost: 65,
+    barBonus: 0.03,
+    luckBonus: 0.08,
+    reelSpeedMult: 1.1,
+    colorHex: '#9c6644',
+    flavor: 'Sturdy meadow oak with a smooth brass reel.',
+    flavorVi: 'Gỗ sồi chắc nịch gắn cuộn dây đồng quay êm ru.',
+  },
+  {
+    id: 'coral',
+    name: 'Coral Rod',
+    nameVi: 'Cần San Hô',
+    cost: 140,
+    barBonus: 0.06,
+    luckBonus: 0.16,
+    reelSpeedMult: 1.2,
+    colorHex: '#f28482',
+    flavor: 'Carved from rosy tide-branch. Reef fish adore it.',
+    flavorVi: 'Gọt từ nhánh san hô hồng dịu, cá biển cứ thích bơi lại ngắm.',
+  },
+  {
+    id: 'starlight',
+    name: 'Starlight Rod',
+    nameVi: 'Cần Ánh Sao',
+    cost: 240,
+    barBonus: 0.09,
+    luckBonus: 0.26,
+    reelSpeedMult: 1.32,
+    colorHex: '#7ef2ff',
+    flavor: 'Hums softly under moonlit ripples to lure deep rarities.',
+    flavorVi: 'Ngân vang dịu nhẹ dưới sóng trăng, dụ mấy loài cá hiếm đáy sâu.',
+  },
+  {
+    id: 'golden',
+    name: 'Golden Rod',
+    nameVi: 'Cần Hoàng Kim',
+    cost: 420,
+    barBonus: 0.13,
+    luckBonus: 0.4,
+    reelSpeedMult: 1.45,
+    colorHex: '#ffd54a',
+    flavor: 'Forged for legends. Fish practically line up for selfies.',
+    flavorVi: 'Chế tác cho huyền thoại. Cá xếp hàng cắn câu như đi chụp ảnh.',
+  },
+];
+
+export const ROD_MAP: Record<RodId, RodDef> = Object.fromEntries(RODS.map((r) => [r.id, r])) as Record<RodId, RodDef>;
+
+export const BAITS: readonly BaitDef[] = [
+  {
+    id: 'none',
+    name: 'Bare Hook',
+    nameVi: 'Không Mồi',
+    packCost: 0,
+    packQty: 0,
+    waitMult: 1.0,
+    luckBonus: 0,
+    shinyBonus: 0,
+    chestBonus: 0,
+    colorHex: '#b8c4cc',
+    flavor: 'Pure patience and optimistic orange-cat vibes.',
+    flavorVi: 'Thuần kiên nhẫn và niềm tin mãnh liệt của mèo cam.',
+  },
+  {
+    id: 'worm',
+    name: 'Wiggly Worms',
+    nameVi: 'Giun Đất Mũm',
+    packCost: 18,
+    packQty: 5,
+    waitMult: 0.82,
+    luckBonus: 0.08,
+    shinyBonus: 0.02,
+    chestBonus: 0.03,
+    colorHex: '#e5989b',
+    flavor: 'Freshly dug from tall grass. Faster bites guaranteed!',
+    flavorVi: 'Mới đào ngay bụi cỏ cao. Cá cắn câu nhanh thấy rõ!',
+  },
+  {
+    id: 'shrimp',
+    name: 'Sweet Shrimp',
+    nameVi: 'Tép Ngọt',
+    packCost: 40,
+    packQty: 5,
+    waitMult: 0.68,
+    luckBonus: 0.18,
+    shinyBonus: 0.05,
+    chestBonus: 0.07,
+    colorHex: '#ff9ebb',
+    flavor: 'Plump pink snack—try not to eat it before casting.',
+    flavorVi: 'Tép hồng béo ngọt—ráng nhịn đừng ăn trước khi quăng cần nhé.',
+  },
+  {
+    id: 'royal',
+    name: 'Royal Paste',
+    nameVi: 'Pate Hoàng Gia',
+    packCost: 80,
+    packQty: 5,
+    waitMult: 0.55,
+    luckBonus: 0.35,
+    shinyBonus: 0.12,
+    chestBonus: 0.15,
+    colorHex: '#ffd74a',
+    flavor: 'Five-star gourmet bait! Irresistible to shinies & chests.',
+    flavorVi: 'Mồi thượng hạng năm sao! Hút cá ánh kim lẫn rương kho báu cực mạnh.',
+  },
+];
+
+export const BAIT_MAP: Record<BaitId, BaitDef> = Object.fromEntries(BAITS.map((b) => [b.id, b])) as Record<BaitId, BaitDef>;
 
 export const RARITY_COLOR: Record<FishRarity, string> = {
   common: '#d7e3e8',

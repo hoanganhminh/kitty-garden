@@ -2,8 +2,8 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.3.0",
-  "currentSprint": 4,
+  "version": "0.4.0",
+  "currentSprint": 5,
   "totalSprintsPlanned": 7,
   "autoEvolveThreshold": 15,
   "goals": [
@@ -63,7 +63,7 @@
       "id": "GOAL-04",
       "sprint": 4,
       "name": "5 Fishing Biomes, 24+ Fish Species, Rods, Bait & Sunken Treasure",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "All 5 distinct cross-section fishing maps playable with bespoke palettes",
         "24+ pixel fish sprites + rare golden shiny variants + size crowns",

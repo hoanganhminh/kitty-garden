@@ -35,6 +35,10 @@ export function deserializeState(raw: string | null): GameStateData {
         ? parsed.placedDecor.map((p) => (p.id === 'paper_lantern' ? { ...p, id: 'lantern' } : p))
         : fallback.placedDecor,
       unlockedSpots: Array.isArray(parsed.unlockedSpots) ? Array.from(new Set(['harbor', 'pond', ...parsed.unlockedSpots])) : fallback.unlockedSpots,
+      ownedRods: Array.isArray(parsed.ownedRods) ? Array.from(new Set(['bamboo', ...parsed.ownedRods])) : fallback.ownedRods,
+      equippedRod: parsed.equippedRod ?? fallback.equippedRod,
+      activeBait: parsed.activeBait ?? fallback.activeBait,
+      baitBag: parsed.baitBag && typeof parsed.baitBag === 'object' ? parsed.baitBag : fallback.baitBag,
       fishBag: parsed.fishBag && typeof parsed.fishBag === 'object' ? parsed.fishBag : fallback.fishBag,
       fishDex: parsed.fishDex && typeof parsed.fishDex === 'object' ? parsed.fishDex : fallback.fishDex,
       clearedStages: Array.isArray(parsed.clearedStages) ? parsed.clearedStages : fallback.clearedStages,

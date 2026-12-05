@@ -30,6 +30,8 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('weapons_sheet', './assets/sprites/weapons_sheet.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('enemies_sheet', './assets/sprites/enemies_sheet.png', { frameWidth: 36, frameHeight: 36 });
     this.load.spritesheet('fish_sheet', './assets/sprites/fish_sheet.png', { frameWidth: 24, frameHeight: 16 });
+    this.load.spritesheet('fish_sheet_2', './assets/sprites/fish_sheet_2.png', { frameWidth: 24, frameHeight: 16 });
+    this.load.spritesheet('treasure_chest', './assets/sprites/treasure_chest.png', { frameWidth: 24, frameHeight: 24 });
     this.load.spritesheet('grass_tufts', './assets/sprites/grass_tufts.png', { frameWidth: 20, frameHeight: 20 });
     this.load.spritesheet('rock_moss', './assets/sprites/rock_moss.png', { frameWidth: 24, frameHeight: 18 });
     this.load.spritesheet('lily_pad', './assets/sprites/lily_pad.png', { frameWidth: 20, frameHeight: 14 });

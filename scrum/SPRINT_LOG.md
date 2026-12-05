@@ -59,3 +59,12 @@
   - Polished circular glow halos (`fillCircle`/`fillEllipse`) & rounded stepping stones in `FireflyScene`, distinct dock icons, and nudged `sakura_tree` / `CASTLE ROAD ▶` sign spacing.
 - **Quality Gate**: `typecheck` PASS | `vitest` 23/23 PASS | `build` PASS | `verify:visual` PASS (9/9 scenes, 0 errors).
 - **Visual Score**: **9.2 / 10** (up from 9.0/10 pre-halo fix).
+
+## Sprint 4 — 5 Fishing Biomes, 24 Fish Species, Rods/Bait & Sunken Treasure (2026-12-05)
+- **Shipped**:
+  - `fish_sheet_2.png` (+12 binary-alpha dark-outlined species = **24 total collectible fish**) & `treasure_chest.png` (closed/open overflowing gold chest).
+  - 5 Fishing Biomes (`Sunset Cove`, `Willow Pond`, `Sakura Brook`, `Moonlit Lagoon`, `Castle Moat`) with bespoke Bayer skies & horizon silhouettes (Gothic castle ramparts on Moat, starry reflections on Lagoon).
+  - `fishingSim.ts` upgrades: `SizeCrown` (`S`/`M`/`L`/`KING`), Golden **Shiny** variants (`2.2×` coins / `1.6×` XP), **Sunken Treasure Chests** (`rollTreasureHook` + `openSunkenTreasure`), rod bar & reel-speed bonuses.
+  - Un-warped in-scene **Tackle Shop** (5 Rods w/ colored rod shafts + 4 Baits w/ live counts), 2-page **Fishdex (`1/2`, `2/2`)** & 2-page **Achievements** (`20` total badges).
+- **Quality Gate**: `typecheck` PASS | `vitest` 27/27 PASS | `build` PASS | `verify:visual` PASS (11/11 scenes, 0 errors, **0 P0/P1 defects**).
+- **Visual Score**: **9.2 / 10** (`05b_fishing_lagoon.png`: **9.4 / 10**!).

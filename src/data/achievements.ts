@@ -26,6 +26,9 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'firefly_ace', title: 'Lantern Dancer', titleVi: 'Vũ Công Đom Đóm', desc: 'Score 18+ in Dusk Firefly Catcher.', descVi: 'Đạt 18+ điểm bắt đom đóm.', rewardCoins: 90, iconFrame: 6 },
   { id: 'decor_cozy', title: 'Cozy Corner', titleVi: 'Góc Vườn Xinh', desc: 'Buy & place your first garden decoration.', descVi: 'Mua và đặt món trang trí vườn đầu tiên.', rewardCoins: 40, iconFrame: 9 },
   { id: 'grass_explorer', title: 'Meadow Sleuth', titleVi: 'Thám Tử Bụi Cỏ', desc: 'Discover 3 hidden secrets in tall grass.', descVi: 'Khám phá 3 bí mật ẩn trong cỏ cao.', rewardCoins: 60, iconFrame: 2 },
+  { id: 'master_angler', title: 'Master Angler', titleVi: 'Bậc Thầy Câu Cá', desc: 'Discover 14 unique fish species.', descVi: 'Khám phá 14 loài cá khác nhau.', rewardCoins: 160, iconFrame: 7 },
+  { id: 'shiny_hunter', title: 'Glitter Catch', titleVi: 'Thợ Săn Ánh Kim', desc: 'Catch a sparkling Golden Shiny fish.', descVi: 'Câu được một bé cá Ánh Kim lấp lánh.', rewardCoins: 140, iconFrame: 6 },
+  { id: 'treasure_diver', title: 'Treasure Diver', titleVi: 'Thợ Vớt Kho Báu', desc: 'Reel up a sunken treasure chest.', descVi: 'Kéo lên một chiếc rương kho báu chìm.', rewardCoins: 110, iconFrame: 0 },
 ];
 
 export const ACHIEVEMENT_MAP = Object.fromEntries(

@@ -20,6 +20,8 @@ export class ModalController {
   private root: Phaser.GameObjects.Container | null = null;
   private activeKind: ModalKind | null = null;
   private wardrobeTab: 'hat' | 'weapon' | 'trail' = 'hat';
+  private fishPage = 0;
+  private achPage = 0;
   private resetConfirm = false;
   private onMutate?: () => void;
 
@@ -586,19 +588,57 @@ export class ModalController {
       s.add.text(
         x + 2,
         y + 5,
-        `${lang === 'vi' ? 'Đã khám phá' : 'Discovered'}: ${found}/${FISH_CATALOG.length}   •   ${lang === 'vi' ? 'Trong túi' : 'Bag'}: ${bagCount}`,
-        pixelTextStyle(7, '#f5dec2', 2),
+        `${t(lang, 'discovered')}: ${found}/${FISH_CATALOG.length}  •  ${t(lang, 'bag')}: ${bagCount}`,
+        pixelTextStyle(6, '#f5dec2', 1.5),
       ),
+    );
+
+    const perPage = 12;
+    const totalPages = Math.max(1, Math.ceil(FISH_CATALOG.length / perPage));
+    this.fishPage = Phaser.Math.Clamp(this.fishPage, 0, totalPages - 1);
+
+    root.add(
+      makeWoodButton(s, {
+        x: x + 224,
+        y: y + 8,
+        w: 20,
+        h: 16,
+        label: '◀',
+        fontSize: 6,
+        onClick: () => {
+          this.fishPage = (this.fishPage - 1 + totalPages) % totalPages;
+          this.render();
+        },
+      }),
+    );
+    root.add(
+      s.add
+        .text(x + 248, y + 8, `${this.fishPage + 1}/${totalPages}`, pixelTextStyle(6, '#ffe794', 1.5))
+        .setOrigin(0.5),
+    );
+    root.add(
+      makeWoodButton(s, {
+        x: x + 272,
+        y: y + 8,
+        w: 20,
+        h: 16,
+        label: '▶',
+        fontSize: 6,
+        onClick: () => {
+          this.fishPage = (this.fishPage + 1) % totalPages;
+          this.render();
+        },
+      }),
     );
 
     root.add(
       makeWoodButton(s, {
-        x: x + 344,
+        x: x + 346,
         y: y + 8,
-        w: 112,
+        w: 108,
         h: 17,
         label: bagCount > 0 ? `${t(lang, 'sellAll')} (+${bagValue}g)` : `${t(lang, 'sellAll')} (0)`,
-        fontSize: 6,
+        fontSize: 5,
         fillHex: bagCount > 0 ? 0x8a6124 : 0x44393b,
         hoverHex: bagCount > 0 ? 0xb07c2c : 0x44393b,
         borderHex: bagCount > 0 ? 0xf5c242 : 0x6e5549,
@@ -606,7 +646,7 @@ export class ModalController {
           const r = store.sellAllFish();
           if (r.coinsEarned > 0) {
             sound.coin();
-            spawnFloatingText(s, x + 344, y + 2, `+${r.coinsEarned}g!`, '#ffd54a', 8);
+            spawnFloatingText(s, x + 346, y + 2, `+${r.coinsEarned}g!`, '#ffd54a', 8);
             this.onMutate?.();
             this.render();
           }
@@ -617,7 +657,8 @@ export class ModalController {
     const cols = 3;
     const cw = 130;
     const ch = 35;
-    FISH_CATALOG.forEach((f, idx) => {
+    const slice = FISH_CATALOG.slice(this.fishPage * perPage, (this.fishPage + 1) * perPage);
+    slice.forEach((f, idx) => {
       const col = idx % cols;
       const row = Math.floor(idx / cols);
       const cx = x + col * (cw + 7);
@@ -636,26 +677,30 @@ export class ModalController {
       }
       root.add(cg);
 
-      const icon = s.add.image(cx + 19, cy + 18, 'fish_sheet', f.frame).setScale(1.1);
+      const sheetKey = f.sheet ?? 'fish_sheet';
+      const icon = s.add.image(cx + 19, cy + 18, sheetKey, f.frame).setScale(1.08);
       if (!entry) icon.setTint(0x10131c);
+      else if (entry.hasShiny) icon.setTint(0xffe985);
       root.add(icon);
 
-      const name = entry ? (lang === 'vi' ? f.nameVi : f.name) : '???';
-      root.add(s.add.text(cx + 36, cy + 5, name, pixelTextStyle(6, entry ? RARITY_COLOR[f.rarity] : '#6f7885', 2)));
+      const badge = entry?.hasShiny ? '★ ' : '';
+      const name = entry ? `${badge}${lang === 'vi' ? f.nameVi : f.name}` : '???';
+      root.add(s.add.text(cx + 35, cy + 4, name, pixelTextStyle(5, entry ? RARITY_COLOR[f.rarity] : '#6f7885', 1.5)));
+      const crownTag = entry?.bestCrown === 'KING' ? ' 👑' : entry?.bestCrown ? ` [${entry.bestCrown}]` : '';
       root.add(
         s.add.text(
-          cx + 36,
+          cx + 35,
           cy + 15,
-          entry ? `x${entry.caughtCount} • Max ${entry.bestWeight}kg` : f.rarity.toUpperCase(),
-          pixelTextStyle(5, '#c4d8e0', 2),
+          entry ? `x${entry.caughtCount} • ${entry.bestWeight}kg${crownTag}` : f.rarity.toUpperCase(),
+          pixelTextStyle(5, '#c4d8e0', 1.5),
         ),
       );
       root.add(
         s.add.text(
-          cx + 36,
+          cx + 35,
           cy + 24,
-          entry ? `${f.sellValue}g / +${f.xpValue}XP${inBag > 0 ? ` [${inBag}]` : ''}` : 'Catch to unlock',
-          pixelTextStyle(5, inBag > 0 ? '#ffe57f' : '#8aa5b0', 2),
+          entry ? `${f.sellValue}g/+${f.xpValue}XP${inBag > 0 ? ` [${inBag}]` : ''}` : t(lang, 'catchToUnlock'),
+          pixelTextStyle(5, inBag > 0 ? '#ffe57f' : '#8aa5b0', 1.5),
         ),
       );
     });
@@ -674,14 +719,53 @@ export class ModalController {
       ),
     );
 
+    const perPage = 12;
+    const totalPages = Math.max(1, Math.ceil(ACHIEVEMENTS.length / perPage));
+    this.achPage = Phaser.Math.Clamp(this.achPage, 0, totalPages - 1);
+
+    if (totalPages > 1) {
+      root.add(
+        makeWoodButton(s, {
+          x: x + 332,
+          y: y + 6,
+          w: 22,
+          h: 15,
+          label: '◀',
+          fontSize: 6,
+          onClick: () => {
+            this.achPage = (this.achPage - 1 + totalPages) % totalPages;
+            this.render();
+          },
+        }),
+      );
+      root.add(
+        s.add.text(x + 358, y + 6, `${this.achPage + 1}/${totalPages}`, pixelTextStyle(6, '#ffe794', 1.5)).setOrigin(0.5),
+      );
+      root.add(
+        makeWoodButton(s, {
+          x: x + 384,
+          y: y + 6,
+          w: 22,
+          h: 15,
+          label: '▶',
+          fontSize: 6,
+          onClick: () => {
+            this.achPage = (this.achPage + 1) % totalPages;
+            this.render();
+          },
+        }),
+      );
+    }
+
     const cols = 2;
     const cw = 198;
-    const ch = 16;
-    ACHIEVEMENTS.forEach((a, idx) => {
+    const ch = 23;
+    const pageList = ACHIEVEMENTS.slice(this.achPage * perPage, (this.achPage + 1) * perPage);
+    pageList.forEach((a, idx) => {
       const col = idx % cols;
       const row = Math.floor(idx / cols);
       const cx = x + col * (cw + 8);
-      const cy = y + 14 + row * (ch + 2);
+      const cy = y + 17 + row * (ch + 3);
       const unlocked = store.state.unlockedAchievements.includes(a.id);
 
       const cg = s.add.graphics();
@@ -695,16 +779,19 @@ export class ModalController {
       }
       root.add(cg);
 
-      const ic = s.add.image(cx + 10, cy + 8, 'icons', a.iconFrame).setScale(0.62);
+      const ic = s.add.image(cx + 12, cy + 11, 'icons', a.iconFrame).setScale(0.75);
       if (!unlocked) ic.setTint(0x564c5c);
       root.add(ic);
 
       root.add(
-        s.add.text(cx + 20, cy + 8, lang === 'vi' ? a.titleVi : a.title, pixelTextStyle(5, unlocked ? '#ffe794' : '#9c90a6', 1.5)).setOrigin(0, 0.5),
+        s.add.text(cx + 24, cy + 3, lang === 'vi' ? a.titleVi : a.title, pixelTextStyle(6, unlocked ? '#ffe794' : '#9c90a6', 1.5)),
+      );
+      root.add(
+        s.add.text(cx + 24, cy + 12, lang === 'vi' ? a.descVi : a.desc, pixelTextStyle(5, unlocked ? '#d4e8c4' : '#73687c', 1.5)),
       );
       root.add(
         s.add
-          .text(cx + cw - 5, cy + 8, unlocked ? '✓' : `+${a.rewardCoins}g`, pixelTextStyle(5, unlocked ? '#8ef08e' : '#f5c242', 1.5))
+          .text(cx + cw - 5, cy + 11, unlocked ? '✓' : `+${a.rewardCoins}g`, pixelTextStyle(5, unlocked ? '#8ef08e' : '#f5c242', 1.5))
           .setOrigin(1, 0.5),
       );
     });

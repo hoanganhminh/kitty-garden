@@ -130,6 +130,19 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "05_fishing.png"))
             print("Saved 05_fishing.png")
 
+            # Switch to Moonlit Lagoon biome (night sky + fish_sheet_2 bioluminescent species!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.setSpot && window.__kittyDebug.setSpot('lagoon')")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.openTackle)", timeout=10000)
+            page.wait_for_timeout(850)
+            page.screenshot(path=str(OUT_DIR / "05b_fishing_lagoon.png"))
+            print("Saved 05b_fishing_lagoon.png")
+
+            # Open Tackle Shop overlay (5 rods + 4 baits)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.openTackle()")
+            page.wait_for_timeout(320)
+            page.screenshot(path=str(OUT_DIR / "05c_tackle_shop.png"))
+            print("Saved 05c_tackle_shop.png")
+
             # Switch to BattleScene (Stage 1-3 Castle Road parallax + Baron Crow boss banter popup!)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.go('BattleScene', { stageIdx: 2 })")
             page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.spawnBoss)", timeout=10000)
@@ -162,7 +175,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 9 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 11 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

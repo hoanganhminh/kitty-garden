@@ -5390,6 +5390,611 @@ def build_emotes_sheet() -> Image.Image:
 
 
 # =============================================================================
+# 27. FISH SHEET 2 — 288 x 32 (24x16, 12 cols x 2 swim rows, facing RIGHT)
+# Row 0 = pose A, Row 1 = pose B (matches fish_sheet.png contract!)
+# 0:clownfish, 1:seahorse, 2:jellyfish, 3:blue_tang, 4:eel, 5:moon_ray,
+# 6:catfish, 7:pike, 8:angler_queen, 9:octopus, 10:crystal_carp, 11:crown_leviathan
+# =============================================================================
+def draw_fish2_frame(species: int, pose_b: bool) -> Image.Image:
+    c = PixelCanvas(24, 16)
+    ty = 1 if pose_b else -1
+
+    def tail_fork(x_join: int, y_mid: int, length: int, spread: int, col_hi: RGBA, col_dk: RGBA) -> None:
+        c.poly(
+            [
+                (x_join, y_mid),
+                (x_join - length, y_mid - spread + ty),
+                (x_join - length + 1, y_mid + ty),
+                (x_join - length, y_mid + spread + ty),
+            ],
+            col_hi,
+        )
+        c.line(x_join - 1, y_mid + 1, x_join - length, y_mid + spread + ty, col_dk)
+
+    if species == 0:  # clownfish (vivid tangerine-orange & crisp white dark-bordered bands)
+        o_hi = hx("#ffb042")
+        o_md = hx("#ff721c")
+        o_dk = hx("#bf4010")
+        wh = hx("#ffffff")
+        wh_s = hx("#d4dfe8")
+        # Rounded fan tail rimmed dark
+        c.ellipse(5, 8 + ty, 2.5, 3.0, o_md)
+        c.vline(3, 6 + ty, 10 + ty, o_dk)
+        # Plump rounded oval body
+        c.ellipse_shaded(13, 8, 6.4, 4.1, o_hi, o_md, o_dk, lx=0.0, ly=-0.7)
+        # Cute rounded dorsal & ventral fins
+        c.ellipse(12, 4, 3.0, 1.4, o_md)
+        c.hline(10, 14, 3, o_hi)
+        c.hline(11, 14, 12, o_dk)
+        # Iconic 3 dark-bordered crisp white reef bands!
+        for bx, bw in [(8, 1), (12, 2), (16, 1)]:
+            for y in range(4, 12):
+                if c.is_solid(bx, y):
+                    c.px(bx - 1, y, INK_SOFT)
+                    for dx in range(bw):
+                        if c.is_solid(bx + dx, y):
+                            c.px(bx + dx, y, wh if y < 9 else wh_s)
+                    if c.is_solid(bx + bw, y):
+                        c.px(bx + bw, y, INK_SOFT)
+        # Cute fluttering pectoral fin & glossy dark eye
+        c.rect(14, 8 + (1 if pose_b else 0), 15, 9 + (1 if pose_b else 0), o_hi)
+        c.px(18, 7, INK)
+        c.px(18, 6, wh)
+
+    elif species == 1:  # seahorse (cute curved golden-coral miniature seahorse w/ dorsal flutter)
+        s_sp = hx("#ffed94")
+        s_hi = hx("#ffb35c")
+        s_md = hx("#f06e54")
+        s_dk = hx("#a83838")
+        bob = 1 if pose_b else 0
+        # Fluttering delicate dorsal fin on back-left!
+        if pose_b:
+            c.rect(6, 7, 8, 9, s_sp)
+            c.px(6, 8, s_hi)
+        else:
+            c.rect(7, 7, 8, 9, s_hi)
+            c.px(7, 8, s_sp)
+        # Curled spiral prehensile tail at bottom (y=11..13)
+        for tx, ty_p in [(11, 11), (10, 12), (10, 13), (11, 13), (12, 14), (13, 13), (13, 12)]:
+            c.px(tx, min(14, ty_p), s_md if ty_p < 13 else s_dk)
+        c.px(12, 13 - (1 if pose_b else 0), s_hi)
+        # Arched plump belly & segmented torso
+        c.ellipse_shaded(11.8, 8.2 + bob * 0.3, 2.8, 3.2, s_hi, s_md, s_dk, lx=0.35, ly=-0.5)
+        for ry in (7, 9, 10):
+            c.hline(12, 14, ry, s_sp if ry != 10 else s_hi)
+            c.px(10, ry, s_dk)
+        # Slender curved neck + crowned head
+        c.rect(11, 4, 13, 6, s_md)
+        c.ellipse_shaded(13, 4.2, 2.5, 2.1, s_hi, s_md, s_dk, lx=-0.2, ly=-0.7)
+        # Tiny coronet crest spikes on crown
+        c.px(11, 2, s_sp); c.px(13, 2, s_hi); c.px(14, 2, s_sp)
+        # Iconic slender tubular snout poking right!
+        c.hline(15, 18, 5, s_hi)
+        c.hline(15, 18, 6, s_dk)
+        c.px(18, 5, s_sp)
+        # Cute bright glossy eye
+        c.px(14, 4, INK)
+        c.px(13, 3, hx("#ffffff"))
+
+    elif species == 2:  # jellyfish (dreamy pastel pink-lavender moon jelly w/ pulsing bell & waving tentacles)
+        j_sp = hx("#fff5fc")
+        j_hi = hx("#ffc4e4")
+        j_md = hx("#da9be8")
+        j_dk = hx("#975eb5")
+        j_gl = hx("#8ef2ff")
+        # Graceful drifting rightward tilt: waving tentacles trail left, pulsing bell leads right!
+        t_rows = [5, 7, 9, 11]
+        for idx_t, base_y in enumerate(t_rows):
+            length = 7 if idx_t in (1, 2) else 5
+            for s in range(length):
+                xx = 11 - s
+                wave = int(round(math.sin(s * 0.9 + (math.pi if pose_b else 0.0) + idx_t * 1.1)))
+                yy = max(2, min(13, base_y + wave))
+                col = j_hi if (s + idx_t) % 2 == 0 else (j_md if s < length - 1 else j_dk)
+                c.px(xx, yy, col)
+        # Pulsing translucent-look moon jelly umbrella bell (pose B flares wider!)
+        bell_rx = 4.2 if pose_b else 4.8
+        bell_ry = 5.4 if pose_b else 4.5
+        c.ellipse_shaded(15.2, 8, bell_rx, bell_ry, j_hi, j_md, j_dk, spec=j_sp, lx=0.4, ly=-0.5)
+        # Trim slightly concave trailing left bell rim w/ ruffled frill
+        for y in range(3, 13):
+            if c.is_solid(11, y) and (y % 2 == (1 if pose_b else 0)):
+                c.px(11, y, j_sp)
+            if c.is_solid(12, y):
+                c.px(12, y, j_dk if y % 2 == 0 else j_hi)
+        # Glowing cyan moon-jelly inner clover spots + glossy dome highlight arc!
+        c.px(15, 6, j_gl); c.px(15, 10, j_gl); c.px(16, 8, j_sp)
+        c.line(16, 4, 18, 6, j_sp)
+        # Tiny kawaii bead eyes near dome edge
+        c.px(18, 7, INK); c.px(18, 9, INK)
+
+    elif species == 3:  # blue_tang (sleek royal sapphire w/ black stripe & lemon-yellow tail!)
+        b_hi = hx("#5cb0ff")
+        b_md = hx("#1e67db")
+        b_dk = hx("#103682")
+        y_sp = hx("#fff9a8")
+        y_hi = hx("#ffed4a")
+        y_md = hx("#e0a912")
+        # Bright lemon-yellow wedge tail swinging!
+        c.poly([(7, 8), (2, 4 + ty), (3, 8 + ty), (2, 12 + ty)], y_hi)
+        c.line(6, 7, 2, 4 + ty, y_sp)
+        c.line(6, 9, 2, 12 + ty, y_md)
+        # Sleek oval royal-blue reef body
+        c.ellipse_shaded(14, 8, 7.0, 4.2, b_hi, b_md, b_dk, lx=0.0, ly=-0.75)
+        # Dorsal & ventral sapphire fins
+        c.hline(9, 16, 3, b_hi)
+        c.hline(10, 15, 12, b_dk)
+        # Iconic jet-black palette surgeonfish stripe!
+        c.hline(7, 17, 6, INK)
+        c.hline(10, 14, 5, INK)
+        c.hline(9, 12, 7, INK)
+        c.px(8, 7, b_hi)  # Blue teardrop oval inside stripe!
+        c.px(11, 7, b_hi)
+        c.hline(11, 14, 8, b_md)
+        # Bright yellow-tipped pectoral fin + crisp eye
+        c.px(14, 9 + (1 if pose_b else 0), y_hi)
+        c.px(13, 10 + (1 if pose_b else 0), y_sp)
+        c.px(18, 7, hx("#ffffff"))
+        c.px(19, 7, INK)
+
+    elif species == 4:  # eel (sinuous emerald-violet spotted ribbon eel undulating horizontally)
+        e_hi = hx("#69e395")
+        e_md = hx("#289c68")
+        e_dk = hx("#135947")
+        v_hi = hx("#c794ff")
+        v_md = hx("#7a42c2")
+        spot = hx("#ffe880")
+        phase = math.pi if pose_b else 0.0
+        for x in range(2, 20):
+            t = (x - 2) / 17.0
+            cy = 8.0 + 2.2 * math.sin(t * 2.4 * math.pi + phase)
+            iy = int(round(cy))
+            thick = 1 if x < 6 else 2
+            # Flowing violet ribbon dorsal crest on top!
+            c.px(x, iy - 2 if thick == 2 else iy - 1, v_hi if (x % 3 != 0) else v_md)
+            c.px(x, iy - 1, e_hi)
+            c.px(x, iy, e_md)
+            if thick == 2:
+                c.px(x, iy + 1, e_dk)
+                # Subtle lower violet ribbon edge
+                if x % 2 == 0 and x > 7:
+                    c.px(x, iy + 2, v_md)
+            if x in (8, 12, 16):
+                c.px(x, iy, spot)
+        # Expressive sleek eel head facing RIGHT w/ little grin!
+        hy = int(round(8.0 + 1.1 * math.sin(phase)))
+        c.rect(18, hy - 2, 21, hy + 1, e_md)
+        c.hline(18, 21, hy - 2, e_hi)
+        c.px(22, hy - 1, e_hi)
+        c.px(22, hy + 1, e_dk)  # Slight open lower jaw
+        c.px(20, hy - 1, hx("#ffe84d"))
+        c.px(21, hy - 1, INK)
+        c.px(19, hy - 3, v_hi)  # Head ribbon crest!
+
+    elif species == 5:  # moon_ray (graceful indigo-aqua star-speckled mini manta ray w/ whip tail)
+        r_hi = hx("#6e82e0")
+        r_md = hx("#3b438a")
+        r_dk = hx("#212352")
+        aq_h = hx("#8ff5fc")
+        aq_m = hx("#36a9bd")
+        star = hx("#fff7bd")
+        # Long delicate whip tail trailing far LEFT (waves up/down!)
+        for x in range(2, 11):
+            wt = (10 - x) / 8.0
+            wy = int(round(8.0 + ty * 1.9 * math.sin(wt * 2.2)))
+            c.px(x, wy, r_dk if x < 6 else r_md)
+        # Flapping diamond manta wings!
+        span = 6 if not pose_b else 4
+        c.poly([(9, 8), (14, 8 - span), (20, 7), (20, 9), (14, 8 + span)], r_md)
+        c.poly([(11, 8), (15, 8 - span + 1), (19, 8)], r_hi)
+        c.poly([(11, 8), (15, 8 + span - 1), (19, 8)], r_dk)
+        # Shimmering aqua wingtip gradients!
+        c.px(14, 8 - span, aq_h); c.px(15, 8 - span + 1, aq_m); c.px(13, 8 - span + 1, aq_m)
+        c.px(14, 8 + span, aq_h); c.px(15, 8 + span - 1, aq_m); c.px(13, 8 + span - 1, aq_m)
+        # Glowing starry constellation speckles across back!
+        c.px(13, 7, star); c.px(16, 6, aq_h); c.px(15, 9, star); c.px(12, 9, aq_h)
+        # Two cute curved cephalic manta snout fins facing RIGHT!
+        c.px(21, 6, aq_m); c.px(21, 10, aq_m)
+        c.px(19, 7, hx("#ffffff")); c.px(19, 9, r_dk)
+        c.px(20, 7, INK)
+
+    elif species == 6:  # catfish (plump earthy-olive mud catfish w/ adorable drooping pixel whiskers!)
+        m_hi = hx("#a5ba61")
+        m_md = hx("#69823c")
+        m_dk = hx("#3e5225")
+        bel = hx("#e3dbb0")
+        bel_s = hx("#b8b086")
+        # Rounded cozy paddle tail
+        c.poly([(6, 8), (2, 5 + ty), (2, 11 + ty)], m_md)
+        c.line(5, 9, 2, 11 + ty, m_dk)
+        # Plump pudgy catfish body
+        c.ellipse_shaded(13, 8, 7.2, 4.1, m_hi, m_md, m_dk, lx=0.0, ly=-0.7)
+        c.ellipse(14, 10.1, 5.5, 1.8, bel)
+        c.hline(10, 18, 11, bel_s)
+        # Mossy mud freckles on back & tiny dorsal fin
+        for fx, fy in [(9, 6), (12, 5), (14, 6), (11, 7)]:
+            c.px(fx, fy, m_dk)
+        c.hline(10, 12, 3, m_md); c.px(11, 3, m_hi)
+        # Cute wide friendly derpy eye & smile!
+        c.px(17, 6, hx("#fffbe8"))
+        c.px(18, 6, INK)
+        c.hline(19, 20, 8, m_dk)
+        # ADORABLE DROOPING CATFISH WHISKERS (barbels)!
+        w_dx = 1 if pose_b else 0
+        c.line(19, 9, 22 - w_dx, 12, bel)
+        c.px(22 - w_dx, 13, bel_s)
+        c.line(18, 10, 20 - w_dx, 13, bel_s)
+        c.px(21, 9, m_hi)  # Tiny upper cheek whisker nub!
+
+    elif species == 7:  # pike (fierce armored steel-grey castle moat pike w/ metallic sheen & ruby eye)
+        s_sp = hx("#f2f7fc")
+        s_hi = hx("#c0cfe0")
+        s_md = hx("#75879c")
+        s_dk = hx("#404c5e")
+        # Sleek sharp forked tail
+        tail_fork(5, 8, 3, 3, s_hi, s_dk)
+        # Long torpedo armored body
+        c.ellipse_shaded(13, 8, 8.2, 3.0, s_hi, s_md, s_dk, spec=s_sp, lx=0.0, ly=-0.8)
+        c.hline(8, 19, 6, s_sp)  # Bright metallic dorsal specular glint!
+        c.hline(9, 18, 10, s_hi)
+        # Diagonal armor-plate scale chevrons!
+        for sx in (8, 11, 14):
+            c.px(sx, 7, s_dk); c.px(sx + 1, 8, s_dk); c.px(sx, 9, s_dk)
+            c.px(sx + 1, 7, s_sp)
+        # Classic rear-swept pike dorsal & anal fins
+        c.poly([(7, 5), (5, 3), (9, 5)], s_md)
+        c.px(6, 3, s_hi)
+        c.poly([(7, 11), (5, 13), (9, 11)], s_dk)
+        # Menacing elongated jaw + crisp white tooth glint!
+        c.hline(18, 22, 8, s_md)
+        c.hline(19, 22, 7, s_hi)
+        c.hline(19, 22, 9, INK)
+        c.px(20, 9, s_sp); c.px(22, 9, s_sp)  # Tiny sharp teeth!
+        c.hline(19, 21, 10, s_dk)
+        # Fierce glowing RUBY EYE!
+        c.px(18, 7, hx("#ff294d"))
+        c.px(17, 7, hx("#ffc2cc"))
+
+    elif species == 8:  # angler_queen (royal purple bioluminescent angler w/ pulsing gold-cyan lure!)
+        p_hi = hx("#9d63de")
+        p_md = hx("#612e99")
+        p_dk = hx("#321559")
+        g_hi = hx("#ffe866")
+        g_md = hx("#d98f1a")
+        cy_h = hx("#e8ffff")
+        cy_m = hx("#4cf0ff")
+        tail_fork(6, 9, 3, 3, p_hi, p_dk)
+        c.ellipse_shaded(12, 9, 5.8, 4.3, p_hi, p_md, p_dk, lx=-0.2, ly=-0.7)
+        # Tiny jeweled royal gold queen crest on back!
+        c.px(10, 4, g_hi); c.px(11, 3, hx("#fffbe0")); c.px(12, 4, g_md)
+        # Sparkling bioluminescent lavender-cyan flank dots
+        c.px(8, 10, cy_m); c.px(10, 11, g_hi); c.px(12, 11, cy_m)
+        # Fierce queen grin w/ ivory fangs!
+        c.hline(14, 17, 11, hx("#180c2b"))
+        c.px(14, 10, hx("#fff5f7")); c.px(16, 10, hx("#fff5f7")); c.px(17, 11, hx("#fff5f7"))
+        c.px(15, 8, g_hi); c.px(16, 8, INK)
+        # Graceful arching lantern stalk & PULSING GOLD-CYAN LURE!
+        c.line(13, 5, 17, 2, hx("#b888f0"))
+        c.line(17, 2, 20, 5, g_hi)
+        if pose_b:
+            c.rect(19, 5, 21, 7, cy_m)
+            c.px(20, 6, hx("#ffffff"))
+            c.px(20, 4, g_hi); c.px(20, 8, g_hi); c.px(22, 6, g_hi)
+        else:
+            c.rect(19, 5, 21, 7, g_hi)
+            c.px(20, 6, cy_h)
+            c.px(19, 6, cy_m); c.px(21, 6, cy_m)
+
+    elif species == 9:  # octopus (adorable grumpy berry-crimson baby octopus w/ curled arms!)
+        o_sp = hx("#ffd1db")
+        o_hi = hx("#ff6e89")
+        o_md = hx("#db3257")
+        o_dk = hx("#8f1938")
+        sk = hx("#ffbfd0")  # Cute tiny sucker cup dots!
+        # Bulbous glossy domed octopus head!
+        c.ellipse_shaded(14, 6.2, 5.2, 4.3, o_hi, o_md, o_dk, lx=-0.25, ly=-0.65)
+        c.px(12, 4, o_sp); c.px(13, 3, o_sp); c.px(11, 5, o_hi)
+        # 5 cute curled waving pixel arms sweeping left & down!
+        if pose_b:
+            arms = [
+                [(10, 9), (7, 9), (5, 8), (4, 9)],
+                [(11, 10), (8, 11), (6, 12), (5, 11)],
+                [(13, 10), (11, 12), (10, 13), (12, 13)],
+                [(15, 10), (15, 12), (14, 13)],
+                [(17, 10), (19, 11), (20, 10)],
+            ]
+        else:
+            arms = [
+                [(10, 9), (7, 10), (5, 10), (4, 8)],
+                [(11, 10), (9, 12), (7, 13), (6, 12)],
+                [(13, 10), (12, 12), (11, 13), (13, 13)],
+                [(15, 10), (16, 12), (15, 13)],
+                [(17, 10), (18, 12), (20, 12)],
+            ]
+        for arm in arms:
+            for k, (ax, ay) in enumerate(arm):
+                c.px(ax, ay, o_md if k < len(arm) - 1 else o_dk)
+                if k == 1:
+                    c.px(ax, min(14, ay + 1), sk)
+        # Adorable grumpy furrowed eyes facing RIGHT!
+        c.rect(13, 6, 14, 7, hx("#fff7cc"))
+        c.px(14, 7, INK)
+        c.rect(17, 6, 18, 7, hx("#fff7cc"))
+        c.px(18, 7, INK)
+        c.px(13, 5, o_dk); c.px(14, 6, INK)  # Grumpy tilted brows!
+        c.px(18, 5, o_dk); c.px(17, 6, INK)
+        c.px(16, 8, o_dk)  # Tiny pout!
+
+    elif species == 10:  # crystal_carp (shimmering faceted ice-aqua glass koi w/ diamond glints!)
+        i_w = hx("#ffffff")
+        i_sp = hx("#e0fcff")
+        i_hi = hx("#82e9f7")
+        i_md = hx("#39accf")
+        i_dk = hx("#1c648f")
+        i_pr = hx("#c7d6ff")  # Pastel periwinkle prism refraction!
+        # Faceted flowing crystal ribbon tail
+        tail_fork(6, 8, 4, 4, i_hi, i_md)
+        c.px(3, 5 + ty, i_sp); c.px(3, 11 + ty, i_pr)
+        # Plump crystalline koi body
+        c.ellipse_shaded(13, 8, 6.8, 4.0, i_hi, i_md, i_dk, spec=i_sp, lx=-0.1, ly=-0.75)
+        # Sharp geometric diamond glass facets across flank!
+        c.poly([(11, 5), (14, 8), (11, 11), (8, 8)], i_sp)
+        c.poly([(11, 6), (13, 8), (11, 10), (9, 8)], i_hi)
+        c.poly([(15, 5), (18, 8), (15, 11), (13, 8)], i_pr)
+        c.px(14, 7, i_w); c.px(10, 7, i_w); c.px(12, 9, i_dk); c.px(16, 9, i_md)
+        # Jagged prism dorsal & pectoral fins
+        c.poly([(10, 4), (12, 2), (15, 4)], i_sp)
+        c.px(12, 2, i_w)
+        c.hline(11, 13, 12, i_hi)
+        # Sapphire crystal eye & delicate barbel
+        c.px(18, 7, hx("#14396b"))
+        c.px(17, 6, i_w)
+        c.px(20, 10, i_sp)
+        img = c.outlined(INK)
+        # Alternating twinkling un-outlined white diamond glints!
+        arr = np.array(img, dtype=np.uint8)
+        gx, gy = (19, 3) if pose_b else (7, 1)
+        arr[gy, gx] = i_w
+        arr[gy + 1, gx - 1] = i_sp; arr[gy + 1, gx] = i_w; arr[gy + 1, gx + 1] = i_sp
+        if gy + 2 < 16:
+            arr[gy + 2, gx] = i_w
+        return Image.fromarray(arr, mode="RGBA")
+
+    elif species == 11:  # crown_leviathan (LEGENDARY jade-emerald & royal-gold jeweled dragon-fish!)
+        j_sp = hx("#9cffbd")
+        j_hi = hx("#3ad47e")
+        j_md = hx("#178552")
+        j_dk = hx("#0c4a38")
+        g_sp = hx("#fffde0")
+        g_hi = hx("#ffe566")
+        g_md = hx("#e09619")
+        rb = hx("#ff3355")
+        # Ornate fanned crimson-and-gold dragon tail!
+        c.poly([(6, 9), (2, 4 + ty), (3, 9 + ty), (2, 13 + ty)], rb)
+        c.line(6, 8, 2, 4 + ty, g_hi)
+        c.line(6, 10, 2, 13 + ty, g_md)
+        c.px(3, 9 + ty, g_sp)
+        # Sinuous jeweled jade-emerald dragon-fish torso w/ molten gold belly plates!
+        for x in range(6, 18):
+            wave = int(round(math.sin((x - 6) * 0.55 + (1.2 if pose_b else 0.0))))
+            cy = 9 + (wave if x < 14 else 0)
+            c.px(x, cy - 3, g_hi if x % 2 == 0 else rb)  # Royal dorsal ridge mane!
+            c.px(x, cy - 2, j_sp if x % 3 == 0 else j_hi)
+            c.px(x, cy - 1, j_hi if x % 2 == 0 else j_md)
+            c.px(x, cy, j_md)
+            c.px(x, cy + 1, j_dk)
+            c.px(x, cy + 2, g_hi if x % 2 == 0 else g_md)  # Gold belly scales!
+        # Regal sculpted dragon head on right (x=16..21)
+        c.rect(16, 6, 20, 10, j_hi)
+        c.hline(16, 20, 6, j_sp)
+        c.hline(17, 21, 10, g_hi)
+        c.px(21, 8, j_hi); c.px(21, 9, j_md)
+        c.px(19, 8, rb); c.px(18, 7, g_sp)  # Fierce jeweled ruby eye!
+        # Sweeping golden dragon whisker!
+        c.line(20, 11, 22, 12 + (1 if pose_b else 0), g_hi)
+        # GLEAMING TINY GOLDEN CROWN CREST atop head!
+        c.hline(15, 19, 5, g_hi)
+        c.px(15, 3, g_sp); c.px(15, 4, g_hi)
+        c.px(17, 2, g_sp); c.px(17, 3, g_hi); c.px(17, 4, g_hi)
+        c.px(19, 3, g_sp); c.px(19, 4, g_hi)
+        c.px(17, 5, rb)  # Ruby crown jewel!
+        img = c.outlined(INK)
+        # Legendary twinkling golden sparkles alternating by pose!
+        arr = np.array(img, dtype=np.uint8)
+        sx, sy = (10, 2) if not pose_b else (12, 2)
+        arr[sy, sx] = g_sp
+        arr[sy + 1, sx - 1] = g_hi; arr[sy + 1, sx] = hx("#ffffff"); arr[sy + 1, sx + 1] = g_hi
+        arr[sy + 2, sx] = g_sp
+        return Image.fromarray(arr, mode="RGBA")
+
+    return c.outlined(INK)
+
+
+def build_fish_sheet_2() -> Image.Image:
+    """288 x 32 (24x16, 12 cols x 2 swim rows) crisp dark-outlined multi-biome fish sheet 2."""
+    sheet = Image.new("RGBA", (288, 32), TRANSPARENT)
+    for col in range(12):
+        paste_frame(sheet, draw_fish2_frame(col, False), col, 0, 24, 16)
+        paste_frame(sheet, draw_fish2_frame(col, True), col, 1, 24, 16)
+    return sheet
+
+
+# =============================================================================
+# 28. TREASURE CHEST — 48 x 24 (24x24, 2 cols x 1 row, grounded at y=22)
+# 0: closed sunken oak-and-iron chest w/ brass lock & kelp/barnacles
+# 1: open chest overflowing w/ golden Fish Coins, turquoise pearl & ruby sparkle!
+# =============================================================================
+def draw_chest_base(c: PixelCanvas) -> None:
+    """Shared sturdy weathered oak-and-iron chest base box (y=14..21 -> outline y=22)."""
+    w_hi = hx("#b07646")
+    w_md = hx("#82512e")
+    w_dk = hx("#54311c")
+    w_dp = hx("#331c11")
+    ir_h = hx("#8c9cb0")
+    ir_m = hx("#566275")
+    ir_d = hx("#313847")
+    rv = hx("#d4e0ed")
+
+    # Oak plank body (x=3..20, y=14..21)
+    c.rect(3, 14, 20, 21, w_md)
+    for y in (15, 18, 21):
+        c.hline(3, 20, y, w_dk)
+    c.hline(4, 19, 16, w_hi)
+    c.hline(4, 19, 19, w_hi)
+    c.hline(3, 20, 21, w_dp)
+    # Subtle wood grain flecks
+    c.px(9, 17, w_dk); c.px(15, 20, w_dk)
+
+    # Vertical forged-iron reinforcing straps & bottom corner brackets!
+    for ix in (3, 4, 19, 20):
+        c.vline(ix, 14, 21, ir_m if ix in (4, 19) else ir_d)
+    c.vline(4, 14, 20, ir_h)
+    c.rect(7, 14, 8, 21, ir_m); c.vline(7, 14, 20, ir_h)
+    c.rect(15, 14, 16, 21, ir_m); c.vline(16, 14, 21, ir_d)
+    c.hline(3, 20, 21, ir_d)
+    # Tiny gleaming iron rivets!
+    for rx, ry in [(4, 16), (4, 19), (7, 19), (16, 19), (19, 16), (19, 19)]:
+        c.px(rx, ry, rv)
+
+
+def draw_chest_sea_accents(c: PixelCanvas) -> None:
+    """Tiny sunken olive-teal kelp sprig (left) & pale ivory-pink barnacles (bottom-right)."""
+    k_hi = hx("#7cc45e")
+    k_md = hx("#478543")
+    k_dk = hx("#264f30")
+    # Curling sea kelp draping on left side!
+    for kx, ky, kc in [
+        (3, 16, k_hi), (2, 17, k_hi), (3, 17, k_md), (4, 18, k_md),
+        (3, 19, k_hi), (2, 20, k_md), (3, 20, k_dk), (4, 21, k_dk), (5, 21, k_md),
+    ]:
+        c.px(kx, ky, kc)
+    # Two cute tiny sunken barnacles clinging near bottom-right!
+    c.rect(17, 20, 18, 21, hx("#e8e0cf"))
+    c.px(17, 20, hx("#fffaf0")); c.px(18, 20, hx("#7a6f68"))
+    c.px(19, 21, hx("#d4c9b8")); c.px(20, 21, hx("#9c9084"))
+
+
+def build_treasure_chest() -> Image.Image:
+    """48 x 24 (24x24, 2 cols x 1 row, grounded at y=22): closed & overflowing open treasure chest."""
+    sheet = Image.new("RGBA", (48, 24), TRANSPARENT)
+    w_sp = hx("#c98d59")
+    w_hi = hx("#b07646")
+    w_md = hx("#82512e")
+    w_dk = hx("#54311c")
+    w_dp = hx("#2e1810")
+    ir_h = hx("#8c9cb0")
+    ir_m = hx("#566275")
+    ir_d = hx("#313847")
+    g_sp = hx("#fffde0")
+    g_hi = hx("#ffe566")
+    g_md = hx("#e39b1e")
+    g_dk = hx("#9c5d0c")
+
+    # --- COL 0: CLOSED SUNKEN TREASURE CHEST ---
+    c0 = PixelCanvas(24, 24)
+    draw_chest_base(c0)
+    # Curved arched oak barrel lid (x=3..20, y=8..14)
+    c0.rect(4, 8, 19, 13, w_md)
+    c0.rect(3, 10, 20, 13, w_md)
+    c0.hline(5, 18, 8, w_sp)
+    c0.hline(4, 19, 9, w_hi)
+    c0.hline(3, 20, 11, w_dk)
+    c0.hline(3, 20, 12, w_hi)
+    c0.hline(3, 20, 13, w_dp)  # Dark lid lip seam!
+    # Matching curved forged-iron lid straps
+    for ix in (3, 4, 19, 20):
+        c0.vline(ix, 10 if ix in (3, 20) else 8, 13, ir_m if ix in (4, 19) else ir_d)
+    c0.vline(4, 9, 12, ir_h)
+    c0.rect(7, 8, 8, 13, ir_m); c0.vline(7, 8, 12, ir_h)
+    c0.rect(15, 8, 16, 13, ir_m); c0.vline(16, 8, 13, ir_d)
+    c0.hline(3, 20, 13, ir_d)
+    # Gleaming BRASS LOCK & KEYHOLE CLASP centered at x=10..13, y=12..16!
+    c0.rect(10, 12, 13, 16, g_md)
+    c0.hline(10, 13, 12, g_sp)
+    c0.vline(10, 12, 15, g_hi)
+    c0.hline(10, 13, 16, g_dk)
+    c0.vline(13, 13, 16, g_dk)
+    c0.px(11, 14, INK); c0.px(12, 14, INK); c0.px(11, 15, INK)  # Tiny keyhole!
+    # Drape tiny extra kelp leaf over lid lip
+    c0.px(4, 13, hx("#7cc45e")); c0.px(3, 14, hx("#478543")); c0.px(3, 15, hx("#7cc45e"))
+    draw_chest_sea_accents(c0)
+    paste_frame(sheet, c0.outlined(INK), 0, 0, 24, 24)
+
+    # --- COL 1: OPEN OVERFLOWING TREASURE CHEST ---
+    c1 = PixelCanvas(24, 24)
+    # Swung-open arched lid tilted dramatically backward (x=3..20, y=3..11)!
+    c1.rect(4, 3, 19, 10, w_dk)
+    c1.rect(3, 5, 20, 11, w_dp)
+    c1.hline(5, 18, 3, w_sp)   # Lit outer top lip of open lid!
+    c1.hline(4, 19, 4, ir_h)   # Steel lid trim rim
+    c1.rect(5, 5, 18, 10, hx("#3b2219"))  # Hollow dark recessed inner lid!
+    c1.hline(5, 18, 7, hx("#543223"))
+    c1.hline(5, 18, 9, hx("#291611"))
+    # Inner iron side rims + flipped golden clasp tongue at top center!
+    c1.vline(3, 5, 11, ir_d); c1.vline(4, 4, 11, ir_m)
+    c1.vline(19, 4, 11, ir_m); c1.vline(20, 5, 11, ir_d)
+    c1.rect(10, 3, 13, 4, g_hi); c1.hline(10, 12, 3, g_sp)
+
+    # Sturdy base box (identical y=14..21 anchor -> zero jump when opening!)
+    draw_chest_base(c1)
+    # Inner rim cavity right behind front plank
+    c1.rect(4, 11, 19, 14, hx("#241512"))
+
+    # OVERFLOWING HEAP OF GLEAMING GOLDEN FISH COINS (x=4..19, y=8..15)!
+    c1.ellipse(11.5, 12.2, 7.2, 3.4, g_md)
+    c1.ellipse(11.5, 11.4, 6.2, 2.5, g_hi)
+    # Individual sparkling stacked coin highlights & bevels
+    for cx, cy, col in [
+        (5, 12, g_hi), (6, 11, g_sp), (7, 13, g_dk), (8, 10, g_sp),
+        (9, 12, g_hi), (10, 9, g_hi), (11, 9, g_sp), (12, 10, g_sp),
+        (13, 12, g_hi), (14, 10, g_hi), (15, 11, g_sp), (16, 13, g_dk),
+        (17, 11, g_hi), (18, 12, g_sp), (6, 14, g_hi), (17, 14, g_md),
+        (11, 14, g_sp), (12, 14, g_hi),
+    ]:
+        c1.px(cx, cy, col)
+    # Subtle coin stacking shadow dimples
+    for dx, dy in [(7, 11), (10, 11), (13, 10), (16, 12), (9, 13)]:
+        c1.px(dx, dy, g_dk)
+
+    # LUSTROUS GIANT ROUND TURQUOISE SEA PEARL nestled left-center (x=7..9, y=10..12)!
+    c1.rect(7, 10, 9, 12, hx("#2eb8c9"))
+    c1.rect(7, 10, 8, 11, hx("#8af7fa"))
+    c1.px(7, 10, hx("#ffffff"))
+    c1.px(9, 10, hx("#5ce0eb"))
+    c1.px(9, 12, g_dk)  # Rounded bottom corner tucked into gold coins!
+
+    # DAZZLING FACETED CRIMSON RUBY GEM gleaming right-center (x=13..15, y=10..12)!
+    c1.rect(13, 10, 15, 12, hx("#ff2950"))
+    c1.px(13, 10, hx("#ffc7d4"))
+    c1.px(14, 10, hx("#ffffff"))
+    c1.px(15, 12, hx("#96122d"))
+    c1.px(13, 12, hx("#c91a3d"))
+    # Tiny bonus jade-emerald bead peeking in center!
+    c1.px(11, 12, hx("#4ce68a")); c1.px(11, 11, hx("#d6ffea"))
+
+    # Open lower brass lock plate mounted on front plank (x=10..13, y=15..17)
+    c1.rect(10, 15, 13, 17, g_md)
+    c1.hline(10, 12, 15, g_hi)
+    c1.hline(10, 13, 17, g_dk)
+    c1.px(11, 16, INK)
+
+    draw_chest_sea_accents(c1)
+    img1 = c1.outlined(INK)
+    # Pure un-outlined twinkling gold & ruby-white treasure sparkles floating ABOVE the open lid!
+    arr1 = np.array(img1, dtype=np.uint8)
+    for sx, sy, rim in [(2, 2, g_hi), (21, 2, hx("#ff7a96")), (12, 8, g_hi), (22, 9, g_sp)]:
+        arr1[sy, sx] = hx("#ffffff")
+        if sy == 2:
+            arr1[sy - 1, sx] = rim; arr1[sy + 1, sx] = rim
+            arr1[sy, sx - 1] = rim; arr1[sy, sx + 1] = rim
+        elif sy == 8:
+            arr1[sy - 1, sx] = g_hi; arr1[sy, sx - 1] = g_hi; arr1[sy, sx + 1] = g_hi
+    paste_frame(sheet, Image.fromarray(arr1, mode="RGBA"), 1, 0, 24, 24)
+
+    return sheet
+
+
+# =============================================================================
 # VERIFICATION & CONTACT SHEET GENERATOR
 # =============================================================================
 EXPECTED_FILES: List[Tuple[Path, int, int]] = [
@@ -5398,6 +6003,8 @@ EXPECTED_FILES: List[Tuple[Path, int, int]] = [
     (SPRITES_DIR / "weapons_sheet.png", 192, 32),
     (SPRITES_DIR / "enemies_sheet.png", 144, 180),
     (SPRITES_DIR / "fish_sheet.png", 288, 32),
+    (SPRITES_DIR / "fish_sheet_2.png", 288, 32),
+    (SPRITES_DIR / "treasure_chest.png", 48, 24),
     (SPRITES_DIR / "grass_tufts.png", 80, 20),
     (SPRITES_DIR / "tree_oak.png", 64, 72),
     (SPRITES_DIR / "bush_moss.png", 32, 26),
@@ -5616,6 +6223,8 @@ def generate_all(make_contact: bool = False) -> None:
         (SPRITES_DIR / "weapons_sheet.png", build_weapons_sheet()),
         (SPRITES_DIR / "enemies_sheet.png", build_enemies_sheet()),
         (SPRITES_DIR / "fish_sheet.png", build_fish_sheet()),
+        (SPRITES_DIR / "fish_sheet_2.png", build_fish_sheet_2()),
+        (SPRITES_DIR / "treasure_chest.png", build_treasure_chest()),
         (SPRITES_DIR / "grass_tufts.png", build_grass_tufts()),
         (SPRITES_DIR / "tree_oak.png", build_tree_oak()),
         (SPRITES_DIR / "bush_moss.png", build_bush_moss()),

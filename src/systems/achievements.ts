@@ -41,6 +41,12 @@ function isConditionMet(state: GameStateData, id: string): boolean {
       return state.stats.totalGrassSecrets >= 5;
     case 'firefly_ace':
       return state.stats.bestFireflyScore >= 18;
+    case 'master_angler':
+      return Object.keys(state.fishDex).length >= 14;
+    case 'shiny_hunter':
+      return state.stats.totalShinyCaught >= 1;
+    case 'treasure_diver':
+      return state.stats.totalTreasuresOpened >= 1;
     default:
       return false;
   }

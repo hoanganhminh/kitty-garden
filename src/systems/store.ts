@@ -1,15 +1,20 @@
 import type { AchievementDef } from '../data/achievements.ts';
 import type { CatBreedId } from '../data/cats.ts';
-import type { FishingSpotId } from '../data/fish.ts';
+import type { BaitId, FishingSpotId, RodId } from '../data/fish.ts';
+import type { SizeCrown } from './fishingSim.ts';
 import { sound } from '../audio/SoundEngine.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
 import { evaluateAchievements } from './achievements.ts';
 import {
   addCaughtFish,
   applyFireflyResult,
+  applyTreasureLoot,
+  buyBaitPack,
   buyOrEquipCosmetic,
+  buyOrEquipRod,
   buyOrToggleDecor,
   collectGrassSecret,
+  consumeActiveBait,
   createInitialGameState,
   feedFishToCat,
   movePlacedDecor,
@@ -115,10 +120,45 @@ class GameStore {
     }
   }
 
-  catchFish(fishId: string, weight: number): { isNewSpecies: boolean; isNewRecord: boolean } {
-    const res = addCaughtFish(this.state, fishId, weight);
+  catchFish(
+    fishId: string,
+    weight: number,
+    isShiny = false,
+    crown?: SizeCrown,
+  ): { isNewSpecies: boolean; isNewRecord: boolean } {
+    const res = addCaughtFish(this.state, fishId, weight, isShiny, crown);
     this.emit(true);
     return res;
+  }
+
+  buyOrEquipRod(rodId: RodId) {
+    const res = buyOrEquipRod(this.state, rodId);
+    if (res.ok) this.emit(true);
+    return res;
+  }
+
+  buyBaitPack(baitId: BaitId): boolean {
+    const ok = buyBaitPack(this.state, baitId);
+    if (ok) this.emit(true);
+    return ok;
+  }
+
+  selectBait(baitId: BaitId): void {
+    if (baitId === 'none' || (this.state.baitBag[baitId] ?? 0) > 0) {
+      this.state.activeBait = baitId;
+      this.emit();
+    }
+  }
+
+  consumeBait(): BaitId {
+    const used = consumeActiveBait(this.state);
+    if (used !== 'none') this.emit();
+    return used;
+  }
+
+  recordTreasure(coins: number, bonusBaitId: BaitId, bonusBaitQty: number): void {
+    applyTreasureLoot(this.state, coins, bonusBaitId, bonusBaitQty);
+    this.emit(true);
   }
 
   feed(breedId: CatBreedId, fishId: string) {

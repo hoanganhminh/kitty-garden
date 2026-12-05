@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HATS, TRAILS, WEAPONS } from '../src/data/cosmetics.ts';
 import { DECOR_CATALOG } from '../src/data/decor.ts';
-import { FISH_CATALOG } from '../src/data/fish.ts';
+import { BAITS, FISH_CATALOG, FISH_MAP, FISHING_SPOTS, RODS } from '../src/data/fish.ts';
 import { t, type I18nKey } from '../src/data/i18n.ts';
 import { BOSS_BANTER_CH1, PROLOGUE_BEATS, VICTORY_STORY_CH1 } from '../src/data/story.ts';
 import { evaluateAchievements } from '../src/systems/achievements.ts';
@@ -15,13 +15,27 @@ import {
   stepFireflyGame,
   type FireflyTarget,
 } from '../src/systems/fireflySim.ts';
-import { createReelState, pickFishForSpot, rollFishWeight, stepReelMiniGame } from '../src/systems/fishingSim.ts';
+import {
+  computeCatchValues,
+  computeSizeCrown,
+  createReelState,
+  openSunkenTreasure,
+  pickFishForSpot,
+  rollFishWeight,
+  rollShinyVariant,
+  rollTreasureHook,
+  stepReelMiniGame,
+} from '../src/systems/fishingSim.ts';
 import {
   addCaughtFish,
   applyFireflyResult,
+  applyTreasureLoot,
+  buyBaitPack,
   buyOrEquipCosmetic,
+  buyOrEquipRod,
   buyOrToggleDecor,
   collectGrassSecret,
+  consumeActiveBait,
   createInitialGameState,
   feedFishToCat,
   getCatCombatStats,
@@ -596,5 +610,151 @@ describe('Garden Decor Catalog & Sprint 3 Achievements', () => {
     expect(applyFireflyResult(s, 15, 10, 2)).toBe(false);
     const unlockedFirefly = evaluateAchievements(s);
     expect(unlockedFirefly.some((a) => a.id === 'firefly_ace')).toBe(true);
+  });
+});
+
+describe('Fishing Expansion (Biomes, Gear, Variants, Treasure & Achievements)', () => {
+  it('defines 5 fishing biomes and 24 unique species with >= 5 species per biome', () => {
+    expect(FISHING_SPOTS.map((s) => s.id)).toEqual(['harbor', 'pond', 'sakura', 'lagoon', 'moat']);
+    expect(FISH_CATALOG).toHaveLength(24);
+
+    const ids = new Set<string>();
+    for (const fish of FISH_CATALOG) {
+      ids.add(fish.id);
+      expect(fish.name.trim().length, `${fish.id} name`).toBeGreaterThan(0);
+      expect(fish.nameVi.trim().length, `${fish.id} nameVi`).toBeGreaterThan(0);
+      expect(fish.flavor.trim().length, `${fish.id} flavor`).toBeGreaterThan(0);
+      expect(fish.flavorVi.trim().length, `${fish.id} flavorVi`).toBeGreaterThan(0);
+      expect(fish.frame).toBeGreaterThanOrEqual(0);
+      expect(fish.frame).toBeLessThanOrEqual(11);
+    }
+    expect(ids.size).toBe(24);
+
+    for (const spot of FISHING_SPOTS) {
+      const count = FISH_CATALOG.filter((f) => f.spots.includes(spot.id)).length;
+      expect(count, `biome ${spot.id} species count`).toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  it('validates 5 rods & 4 baits, gear economy helpers, and saveSystem round-trip', () => {
+    expect(RODS).toHaveLength(5);
+    expect(BAITS).toHaveLength(4);
+    for (let i = 1; i < RODS.length; i++) {
+      expect(RODS[i].cost).toBeGreaterThan(RODS[i - 1].cost);
+      expect(RODS[i].barBonus).toBeGreaterThan(RODS[i - 1].barBonus);
+      expect(RODS[i].luckBonus).toBeGreaterThan(RODS[i - 1].luckBonus);
+    }
+    for (const r of RODS) {
+      expect(r.name.trim().length).toBeGreaterThan(0);
+      expect(r.nameVi.trim().length).toBeGreaterThan(0);
+      expect(r.flavorVi.trim().length).toBeGreaterThan(0);
+    }
+    for (const b of BAITS) {
+      expect(b.name.trim().length).toBeGreaterThan(0);
+      expect(b.nameVi.trim().length).toBeGreaterThan(0);
+      expect(b.flavorVi.trim().length).toBeGreaterThan(0);
+    }
+
+    const s = createInitialGameState();
+    s.coins = 20;
+    expect(buyOrEquipRod(s, 'oak')).toEqual({ ok: false, bought: false });
+
+    s.coins = 250;
+    expect(buyOrEquipRod(s, 'oak')).toEqual({ ok: true, bought: true });
+    expect(s.equippedRod).toBe('oak');
+    expect(s.ownedRods).toContain('oak');
+    // Re-equipping owned rod does not charge coins
+    const afterRodCoins = s.coins;
+    expect(buyOrEquipRod(s, 'bamboo')).toEqual({ ok: true, bought: false });
+    expect(buyOrEquipRod(s, 'oak')).toEqual({ ok: true, bought: false });
+    expect(s.coins).toBe(afterRodCoins);
+
+    // Bait purchase & consumption (accounts for starter worms in initial state)
+    expect(buyBaitPack(s, 'none')).toBe(false);
+    const startWorms = s.baitBag.worm ?? 0;
+    expect(buyBaitPack(s, 'worm')).toBe(true);
+    expect(s.activeBait).toBe('worm');
+    expect(s.baitBag.worm).toBe(startWorms + 5);
+    expect(consumeActiveBait(s)).toBe('worm');
+    expect(s.baitBag.worm).toBe(startWorms + 4);
+    for (let i = 0; i < startWorms + 4; i++) expect(consumeActiveBait(s)).toBe('worm');
+    expect(s.activeBait).toBe('none');
+    expect(consumeActiveBait(s)).toBe('none');
+
+    // Treasure loot application
+    const coinsBeforeLoot = s.coins;
+    applyTreasureLoot(s, 55, 'royal', 3);
+    expect(s.coins).toBe(coinsBeforeLoot + 55);
+    expect(s.baitBag.royal).toBe(3);
+    expect(s.stats.totalTreasuresOpened).toBe(1);
+
+    // Save / load round-trip preserves rods, baits, dex crowns & shiny state
+    s.activeBait = 'royal';
+    addCaughtFish(s, 'moon_ray', 14.8, true, 'KING');
+    const restored = deserializeState(serializeState(s));
+    expect(restored.ownedRods).toEqual(s.ownedRods);
+    expect(restored.equippedRod).toBe('oak');
+    expect(restored.activeBait).toBe('royal');
+    expect(restored.baitBag.royal).toBe(3);
+    expect(restored.stats.totalTreasuresOpened).toBe(1);
+    expect(restored.stats.totalShinyCaught).toBe(1);
+    expect(restored.fishDex.moon_ray?.hasShiny).toBe(true);
+    expect(restored.fishDex.moon_ray?.bestCrown).toBe('KING');
+  });
+
+  it('computes size crowns, shiny/treasure rolls, catch multipliers, and sunken treasure loot', () => {
+    const tuna = FISH_MAP.tuna; // minWeight 8, maxWeight 22, sellValue 68, xpValue 65
+    expect(computeSizeCrown(tuna, 8.5)).toBe('S');
+    expect(computeSizeCrown(tuna, 13.0)).toBe('M');
+    expect(computeSizeCrown(tuna, 18.0)).toBe('L');
+    expect(computeSizeCrown(tuna, 21.5)).toBe('KING');
+
+    // Shiny variant roll (base 6%, capped at 45%)
+    expect(rollShinyVariant(0, 0, () => 0.05)).toBe(true);
+    expect(rollShinyVariant(0, 0, () => 0.07)).toBe(false);
+    expect(rollShinyVariant(5, 0.5, () => 0.44)).toBe(true);
+    expect(rollShinyVariant(5, 0.5, () => 0.46)).toBe(false);
+
+    // Catch value multipliers (shiny 2.2x coins / 1.6x xp, KING 1.35x)
+    const baseVal = computeCatchValues(tuna, false, 'M');
+    expect(baseVal).toEqual({ sellValue: tuna.sellValue, xpValue: tuna.xpValue });
+    const shinyVal = computeCatchValues(tuna, true, 'M');
+    expect(shinyVal.sellValue).toBe(Math.round(tuna.sellValue * 2.2));
+    expect(shinyVal.xpValue).toBe(Math.round(tuna.xpValue * 1.6));
+    const kingVal = computeCatchValues(tuna, false, 'KING');
+    expect(kingVal.sellValue).toBe(Math.round(tuna.sellValue * 1.35));
+    const shinyKingVal = computeCatchValues(tuna, true, 'KING');
+    expect(shinyKingVal.sellValue).toBe(Math.round(tuna.sellValue * 2.2 * 1.35));
+
+    // Treasure hook roll (base 11%, capped at 38%)
+    expect(rollTreasureHook(0, () => 0.10)).toBe(true);
+    expect(rollTreasureHook(0, () => 0.12)).toBe(false);
+    expect(rollTreasureHook(0.9, () => 0.37)).toBe(true);
+    expect(rollTreasureHook(0.9, () => 0.39)).toBe(false);
+
+    // Sunken treasure scales with spot tier & produces valid bait + localized title
+    const lowTier = openSunkenTreasure(0, () => 0.1);
+    const highTier = openSunkenTreasure(4, () => 0.6);
+    expect(highTier.coins).toBeGreaterThan(lowTier.coins);
+    expect(['worm', 'shrimp', 'royal']).toContain(lowTier.bonusBaitId);
+    expect(highTier.bonusBaitId).toBe('royal');
+    expect(lowTier.bonusBaitQty).toBeGreaterThanOrEqual(2);
+    expect(lowTier.bonusBaitQty).toBeLessThanOrEqual(3);
+    expect(lowTier.title.trim().length).toBeGreaterThan(0);
+    expect(lowTier.titleVi.trim().length).toBeGreaterThan(0);
+  });
+
+  it('unlocks master_angler, shiny_hunter, and treasure_diver achievements', () => {
+    const s = createInitialGameState();
+    for (let i = 0; i < 14; i++) {
+      const f = FISH_CATALOG[i];
+      addCaughtFish(s, f.id, f.maxWeight, i === 0, i === 0 ? 'KING' : 'M');
+    }
+    applyTreasureLoot(s, 40, 'shrimp', 2);
+
+    const unlocked = evaluateAchievements(s).map((a) => a.id);
+    expect(unlocked).toContain('master_angler');
+    expect(unlocked).toContain('shiny_hunter');
+    expect(unlocked).toContain('treasure_diver');
   });
 });

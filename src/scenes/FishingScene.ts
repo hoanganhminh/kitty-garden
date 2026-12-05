@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FISH_CATALOG, FISHING_SPOTS, RARITY_COLOR, type FishDef, type FishingSpotDef } from '../data/fish.ts';
+import { BAITS, BAIT_MAP, FISH_CATALOG, FISHING_SPOTS, RARITY_COLOR, RODS, ROD_MAP, type FishDef, type FishingSpotDef } from '../data/fish.ts';
 import { t } from '../data/i18n.ts';
 import { sound } from '../audio/SoundEngine.ts';
 import { ensureBayerSkyTexture } from '../fx/BayerSky.ts';
@@ -9,7 +9,19 @@ import { playSceneEnterTransition, transitionToScene, type TransitionStyle } fro
 import { WeatherLayer } from '../fx/WeatherLayer.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
 import { stepBoids, type Boid } from '../systems/boids.ts';
-import { createReelState, pickFishForSpot, rollFishWeight, stepReelMiniGame, type ReelState } from '../systems/fishingSim.ts';
+import {
+  computeCatchValues,
+  computeSizeCrown,
+  createReelState,
+  openSunkenTreasure,
+  pickFishForSpot,
+  rollFishWeight,
+  rollShinyVariant,
+  rollTreasureHook,
+  stepReelMiniGame,
+  type ReelState,
+  type SizeCrown,
+} from '../systems/fishingSim.ts';
 import { getFishingLuckBonus, totalBagFishCount } from '../systems/gameState.ts';
 import { store } from '../systems/store.ts';
 import { bindAchievementToast, createCatRig, drawWoodPanel, makeWoodButton, pixelTextStyle, type CatAvatarRig } from '../ui/PixelUi.ts';
@@ -57,6 +69,10 @@ export class FishingScene extends Phaser.Scene {
   private weatherLayer!: WeatherLayer;
   private uiCam!: Phaser.Cameras.Scene2D.Camera;
   private uiObjects: Phaser.GameObjects.GameObject[] = [];
+  private tackleOverlay: Phaser.GameObjects.Container | null = null;
+  private rodShaftGfx!: Phaser.GameObjects.Graphics;
+  private hookedIsTreasure = false;
+  private activeCastBait = BAIT_MAP.none;
 
   constructor() {
     super('FishingScene');
@@ -74,6 +90,9 @@ export class FishingScene extends Phaser.Scene {
     this.hookedFish = null;
     this.reelState = null;
     this.catchCard = null;
+    this.tackleOverlay = null;
+    this.hookedIsTreasure = false;
+    this.activeCastBait = BAIT_MAP.none;
     this.ripples = [];
     this.petals = [];
 
@@ -81,13 +100,31 @@ export class FishingScene extends Phaser.Scene {
     const skyKey = ensureBayerSkyTexture(this, this.spot.skyPreset, 480, WATER_Y + 6, 1);
     this.add.image(240, (WATER_Y + 6) / 2, skyKey).setDepth(0);
 
-    // Distant horizon hills silhouette
+    // Biome-specific horizon silhouettes (castle towers on Castle Moat, moonlit peaks on Lagoon!)
     const hills = this.add.graphics().setDepth(2);
-    hills.fillStyle(this.spot.skyPreset === 'day' ? 0x628c96 : this.spot.skyPreset === 'sakura' ? 0x996b8f : 0xb3706e, 0.85);
+    const hillCol =
+      this.spot.id === 'pond'
+        ? 0x4b745d
+        : this.spot.id === 'sakura'
+          ? 0x996b8f
+          : this.spot.id === 'lagoon'
+            ? 0x223359
+            : this.spot.id === 'moat'
+              ? 0x46304c
+              : 0xb3706e;
+    hills.fillStyle(hillCol, 0.9);
     hills.fillRect(0, WATER_Y - 12, 480, 14);
     for (let x = 0; x < 480; x += 4) {
       const h = Math.round(Math.max(0, Math.sin(x * 0.018 + 0.8) * 9 + Math.cos(x * 0.043) * 4));
       hills.fillRect(x, WATER_Y - 12 - h, 4, h);
+    }
+    if (this.spot.id === 'moat') {
+      // Distant Gothic castle ramparts across the moat!
+      this.add.image(280, WATER_Y - 48, 'bg_castle_far').setScale(0.75).setAlpha(0.78).setDepth(3);
+    } else if (this.spot.id === 'lagoon') {
+      // Shimmering moonlit pillar reflection near horizon
+      hills.fillStyle(0xbdefff, 0.25);
+      hills.fillRect(284, WATER_Y - 10, 28, 10);
     }
 
     // Dithered cross-section ocean/pond backdrop texture
@@ -180,7 +217,7 @@ export class FishingScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => transitionToScene(this, 'GardenScene', {}, 'bayer'));
 
     this.input.on('pointerdown', (ptr: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (over.length > 0 || ptr.y < 28 || this.catchCard) return;
+      if (over.length > 0 || ptr.y < 28 || this.catchCard || this.tackleOverlay) return;
       sound.unlock();
       this.onActionDown();
     });
@@ -188,13 +225,25 @@ export class FishingScene extends Phaser.Scene {
 
     (window as unknown as { __kittyDebug?: unknown }).__kittyDebug = {
       go: (sceneKey: string, payload?: object) => this.scene.start(sceneKey, payload),
+      setSpot: (id: FishingSpotDef['id']) => {
+        if (!store.state.unlockedSpots.includes(id)) store.state.unlockedSpots.push(id);
+        store.setSpot(id);
+        this.scene.restart();
+      },
+      openTackle: () => this.openTackleShop(),
       startReelDemo: () => {
         this.bobberX = 278;
         this.bobberY = WATER_Y + 34;
         this.hookedFish = pickFishForSpot(this.spot.id, 0);
-        this.reelState = createReelState(this.hookedFish.pullStrength);
+        const rod = ROD_MAP[store.state.equippedRod] ?? ROD_MAP.bamboo;
+        this.reelState = createReelState(this.hookedFish.pullStrength, rod.barBonus);
         this.phase = 'reeling';
         this.statusTxt.setText(t(store.state.settings.lang, 'reelHoldHint'));
+      },
+      treasureDemo: () => {
+        const tier = Math.max(0, FISHING_SPOTS.findIndex((sp) => sp.id === this.spot.id));
+        const loot = openSunkenTreasure(tier, () => 0.72);
+        this.showTreasurePopup(loot, false);
       },
     };
   }
@@ -297,11 +346,19 @@ export class FishingScene extends Phaser.Scene {
     this.catRig.container.setDepth(18);
     this.catRig.setFacing(true);
 
-    // Fishing rod bamboo shaft angled out from cat's paw
-    g.lineStyle(2, 0x1c1420, 1);
-    g.lineBetween(64, 113, ROD_TIP_X, ROD_TIP_Y);
-    g.lineStyle(1, 0xd9a752, 1);
-    g.lineBetween(64, 113, ROD_TIP_X, ROD_TIP_Y);
+    // Fishing rod shaft tinted to equipped rod tier!
+    this.rodShaftGfx = this.add.graphics().setDepth(19);
+    this.redrawRodShaft();
+  }
+
+  private redrawRodShaft(): void {
+    const rod = ROD_MAP[store.state.equippedRod] ?? ROD_MAP.bamboo;
+    const col = Phaser.Display.Color.HexStringToColor(rod.colorHex).color;
+    this.rodShaftGfx.clear();
+    this.rodShaftGfx.lineStyle(2, 0x1c1420, 1);
+    this.rodShaftGfx.lineBetween(64, 113, ROD_TIP_X, ROD_TIP_Y);
+    this.rodShaftGfx.lineStyle(1, col, 1);
+    this.rodShaftGfx.lineBetween(64, 113, ROD_TIP_X, ROD_TIP_Y);
   }
 
   private buildFishSchool(): void {
@@ -316,8 +373,8 @@ export class FishingScene extends Phaser.Scene {
       const fx = 120 + ((i * 33) % 330);
       const fy = yMin + Math.random() * Math.max(8, yMax - yMin);
       const dir = i % 2 === 0 ? 1 : -1;
-      const spr = this.add.image(fx, fy, 'fish_sheet', def.frame).setDepth(15).setAlpha(0.92);
-      if (def.rarity === 'legendary') spr.setScale(1.12);
+      const spr = this.add.image(fx, fy, def.sheet ?? 'fish_sheet', def.frame).setDepth(15).setAlpha(0.94);
+      if (def.rarity === 'legendary') spr.setScale(1.14);
       else if (def.rarity === 'common') spr.setScale(0.86);
 
       this.fishBoids.push({
@@ -343,26 +400,33 @@ export class FishingScene extends Phaser.Scene {
     drawWoodPanel(g, 6, 4, 468, 22, 0x2c1d24, 0x8f5d38, 0.94);
 
     makeWoodButton(this, {
-      x: 42,
+      x: 34,
       y: 15,
-      w: 62,
+      w: 48,
       h: 16,
-      label: `◀ ${t(lang, 'garden')}`,
-      fontSize: 6,
+      label: `◀ ${lang === 'vi' ? 'VƯỜN' : 'HOME'}`,
+      fontSize: 5,
       fillHex: 0x3b6944,
       depth: 95,
       onClick: () => transitionToScene(this, 'GardenScene', {}, 'bayer'),
     });
 
-    // Spot switcher pills
+    // All 5 unlockable biome spot pills neatly across the top bar!
+    const shortLabels: Record<FishingSpotDef['id'], [string, string]> = {
+      harbor: ['Cove', 'Vịnh'],
+      pond: ['Pond', 'Ao'],
+      sakura: ['Sakura', 'Đào'],
+      lagoon: ['Lagoon', 'Trăng'],
+      moat: ['Moat', 'Hào'],
+    };
     FISHING_SPOTS.forEach((sp, idx) => {
       const unlocked = store.state.unlockedSpots.includes(sp.id);
       const active = sp.id === this.spot.id;
-      const label = unlocked ? (lang === 'vi' ? sp.nameVi : sp.name) : `🔒 ${sp.unlockCost}g`;
+      const label = unlocked ? shortLabels[sp.id][lang === 'vi' ? 1 : 0] : `🔒${sp.unlockCost}g`;
       makeWoodButton(this, {
-        x: 122 + idx * 84,
+        x: 84 + idx * 49,
         y: 15,
-        w: 80,
+        w: 47,
         h: 16,
         label,
         fontSize: 5,
@@ -382,16 +446,200 @@ export class FishingScene extends Phaser.Scene {
       });
     });
 
-    this.add.image(356, 15, 'icons', 0).setScale(0.7).setDepth(95);
-    this.coinTxt = this.add.text(364, 15, `${store.state.coins}g`, pixelTextStyle(7, '#ffd54a', 2)).setOrigin(0, 0.5).setDepth(95);
-    this.add.image(420, 15, 'icons', 1).setScale(0.7).setDepth(95);
-    this.bagTxt = this.add.text(429, 15, `${totalBagFishCount(store.state)}`, pixelTextStyle(7, '#9ce8f0', 2)).setOrigin(0, 0.5).setDepth(95);
+    // Tackle Shop button (5 Rods & 4 Baits!)
+    makeWoodButton(this, {
+      x: 336,
+      y: 15,
+      w: 50,
+      h: 16,
+      label: t(lang, 'tackleShop'),
+      fontSize: 5,
+      fillHex: 0x7c5729,
+      borderHex: 0xf5c242,
+      depth: 95,
+      onClick: () => this.openTackleShop(),
+    });
+
+    this.add.image(374, 15, 'icons', 0).setScale(0.68).setDepth(95);
+    this.coinTxt = this.add.text(382, 15, `${store.state.coins}g`, pixelTextStyle(6, '#ffd54a', 1.5)).setOrigin(0, 0.5).setDepth(95);
+    this.add.image(432, 15, 'icons', 1).setScale(0.68).setDepth(95);
+    this.bagTxt = this.add.text(441, 15, `${totalBagFishCount(store.state)}`, pixelTextStyle(6, '#9ce8f0', 1.5)).setOrigin(0, 0.5).setDepth(95);
+
+    // Subtle sunken decorative chest glinting on seabed floor
+    if (this.textures.exists('treasure_chest')) {
+      this.add.image(422, 248, 'treasure_chest', 0).setScale(0.75).setAlpha(0.65).setDepth(13);
+    }
 
     this.statusTxt = this.add
       .text(240, 258, t(lang, 'castHint'), pixelTextStyle(6, '#fff4d8', 2))
       .setOrigin(0.5)
       .setDepth(95);
     this.uiObjects.push(this.statusTxt);
+  }
+
+  private openTackleShop(): void {
+    if (this.tackleOverlay) {
+      this.tackleOverlay.destroy(true);
+      this.tackleOverlay = null;
+      return;
+    }
+    const lang = store.state.settings.lang;
+    const root = this.add.container(0, 0).setDepth(240);
+    this.cameras.main.ignore(root);
+    this.tackleOverlay = root;
+
+    const dim = this.add.rectangle(240, 135, 480, 270, 0x0e0a14, 0.6).setInteractive();
+    dim.on('pointerup', () => this.openTackleShop());
+    root.add(dim);
+
+    const g = this.add.graphics();
+    drawWoodPanel(g, 34, 34, 412, 200, 0x24313d, 0xf5c242, 0.98);
+    root.add(this.add.rectangle(240, 134, 412, 200, 0, 0).setInteractive());
+    root.add(g);
+
+    root.add(this.add.text(48, 44, `🎣 ${t(lang, 'tackleShop')}  •  ${store.state.coins}g`, pixelTextStyle(8, '#ffe794', 2)));
+    root.add(
+      makeWoodButton(this, {
+        x: 428,
+        y: 48,
+        w: 18,
+        h: 16,
+        label: 'X',
+        fontSize: 6,
+        fillHex: 0x8c3535,
+        onClick: () => this.openTackleShop(),
+      }),
+    );
+
+    // Left column: 5 Rods
+    root.add(this.add.text(48, 60, t(lang, 'rods'), pixelTextStyle(7, '#9ce8f0', 1.5)));
+    RODS.forEach((rod, idx) => {
+      const ry = 74 + idx * 30;
+      const owned = store.state.ownedRods.includes(rod.id);
+      const eq = store.state.equippedRod === rod.id;
+      const canBuy = store.state.coins >= rod.cost;
+      const rg = this.add.graphics();
+      rg.fillStyle(eq ? 0x2f5f4e : 0x1c2630, 1);
+      rg.fillRect(46, ry, 188, 26);
+      rg.lineStyle(1, eq ? 0xf5c242 : 0x5c7587, 1);
+      rg.strokeRect(46.5, ry + 0.5, 187, 25);
+      // Colored rod stripe swatch
+      rg.fillStyle(Phaser.Display.Color.HexStringToColor(rod.colorHex).color, 1);
+      rg.fillRect(49, ry + 4, 5, 18);
+      root.add(rg);
+
+      root.add(this.add.text(58, ry + 4, lang === 'vi' ? rod.nameVi : rod.name, pixelTextStyle(6, eq ? '#ffe794' : '#eef7fa', 1.5)));
+      root.add(
+        this.add.text(
+          58,
+          ry + 14,
+          `+${Math.round(rod.luckBonus * 100)}% luck • x${rod.reelSpeedMult.toFixed(2)} reel`,
+          pixelTextStyle(5, '#a8d1de', 1.5),
+        ),
+      );
+      root.add(
+        makeWoodButton(this, {
+          x: 210,
+          y: ry + 13,
+          w: 40,
+          h: 16,
+          label: eq ? '✓' : owned ? t(lang, 'equip') : `${rod.cost}g`,
+          fontSize: 5,
+          fillHex: eq ? 0x2f6b3c : owned ? 0x3b6882 : canBuy ? 0x8f6624 : 0x3a3538,
+          onClick: () => {
+            const res = store.buyOrEquipRod(rod.id);
+            if (res.ok) {
+              if (res.bought) sound.coin();
+              this.redrawRodShaft();
+              this.refreshHud();
+              this.openTackleShop();
+              this.openTackleShop();
+            }
+          },
+        }),
+      );
+    });
+
+    // Right column: 4 Baits
+    root.add(this.add.text(250, 60, t(lang, 'bait'), pixelTextStyle(7, '#ffd580', 1.5)));
+    BAITS.forEach((b, idx) => {
+      const by = 74 + idx * 36;
+      const qty = b.id === 'none' ? 999 : store.state.baitBag[b.id] ?? 0;
+      const act = store.state.activeBait === b.id;
+      const canBuy = b.id !== 'none' && store.state.coins >= b.packCost;
+      const bg = this.add.graphics();
+      bg.fillStyle(act ? 0x3e5234 : 0x1c2630, 1);
+      bg.fillRect(248, by, 184, 31);
+      bg.lineStyle(1, act ? 0xf5c242 : 0x5c7587, 1);
+      bg.strokeRect(248.5, by + 0.5, 183, 30);
+      bg.fillStyle(Phaser.Display.Color.HexStringToColor(b.colorHex).color, 1);
+      bg.fillRect(252, by + 10, 8, 10);
+      root.add(bg);
+
+      const qLabel = b.id === 'none' ? '' : ` (x${qty})`;
+      root.add(this.add.text(264, by + 4, `${lang === 'vi' ? b.nameVi : b.name}${qLabel}`, pixelTextStyle(6, act ? '#ffe794' : '#eef7fa', 1.5)));
+      const sub =
+        b.id === 'none'
+          ? lang === 'vi' ? 'Câu tự nhiên' : 'No bonus'
+          : `+${Math.round(b.shinyBonus * 100)}%★ +${Math.round(b.chestBonus * 100)}%📦`;
+      root.add(this.add.text(264, by + 16, sub, pixelTextStyle(5, '#c8e0b8', 1.5)));
+
+      if (b.id !== 'none') {
+        root.add(
+          makeWoodButton(this, {
+            x: 374,
+            y: by + 16,
+            w: 32,
+            h: 16,
+            label: act ? '✓' : 'USE',
+            fontSize: 5,
+            fillHex: act ? 0x2f6b3c : qty > 0 ? 0x3b6882 : 0x363235,
+            onClick: () => {
+              if (qty <= 0) return;
+              store.selectBait(b.id);
+              this.openTackleShop();
+              this.openTackleShop();
+            },
+          }),
+        );
+        root.add(
+          makeWoodButton(this, {
+            x: 410,
+            y: by + 16,
+            w: 36,
+            h: 16,
+            label: `${b.packCost}g`,
+            fontSize: 5,
+            fillHex: canBuy ? 0x8f6624 : 0x363235,
+            onClick: () => {
+              if (store.buyBaitPack(b.id)) {
+                sound.coin();
+                this.refreshHud();
+                this.openTackleShop();
+                this.openTackleShop();
+              }
+            },
+          }),
+        );
+      } else {
+        root.add(
+          makeWoodButton(this, {
+            x: 404,
+            y: by + 16,
+            w: 44,
+            h: 16,
+            label: act ? '✓' : 'USE',
+            fontSize: 5,
+            fillHex: act ? 0x2f6b3c : 0x3b6882,
+            onClick: () => {
+              store.selectBait('none');
+              this.openTackleShop();
+              this.openTackleShop();
+            },
+          }),
+        );
+      }
+    });
   }
 
   private refreshHud(): void {
@@ -432,50 +680,123 @@ export class FishingScene extends Phaser.Scene {
   }
 
   private beginReeling(): void {
+    const usedBaitId = store.consumeBait();
+    this.activeCastBait = BAIT_MAP[usedBaitId] ?? BAIT_MAP.none;
+    const rod = ROD_MAP[store.state.equippedRod] ?? ROD_MAP.bamboo;
     const luck = getFishingLuckBonus(store.state);
+
+    this.hookedIsTreasure = rollTreasureHook(this.activeCastBait.chestBonus);
     this.hookedFish = pickFishForSpot(this.spot.id, luck);
-    this.reelState = createReelState(this.hookedFish.pullStrength);
+    const pull = this.hookedIsTreasure ? 0.62 : this.hookedFish.pullStrength;
+    this.reelState = createReelState(pull, rod.barBonus);
     this.phase = 'reeling';
     this.alertTxt.setVisible(false);
     this.ripples.push({ x: this.bobberX, y: WATER_Y + 1, r: 3, maxR: 26 });
-    spawnParticleBurst(this, this.bobberX, WATER_Y, 3, 6, 0xe8f9ff, 26, 40);
+    spawnParticleBurst(this, this.bobberX, WATER_Y, this.hookedIsTreasure ? 2 : 3, 6, this.hookedIsTreasure ? 0xffe45e : 0xe8f9ff, 26, 40);
     sound.waterPlop();
     const lang = store.state.settings.lang;
     this.statusTxt.setText(t(lang, 'reelHoldHint'));
   }
 
-  private showCatchPopup(fish: FishDef, weight: number, perfect: boolean, isNew: boolean, isRecord: boolean): void {
+  private showTreasurePopup(loot: ReturnType<typeof openSunkenTreasure>, persist = true): void {
     this.phase = 'caught';
     const lang = store.state.settings.lang;
-    const isRare = fish.rarity === 'rare' || fish.rarity === 'legendary';
+    if (persist) {
+      store.recordTreasure(loot.coins, loot.bonusBaitId, loot.bonusBaitQty);
+    }
+    sound.victory();
+    spawnParticleBurst(this, 240, 120, 5, 14, 0xffe45e, 46, 150);
+
+    const card = this.add.container(240, 134).setDepth(210);
+    this.cameras.main.ignore(card);
+    this.catchCard = card;
+
+    const g = this.add.graphics();
+    drawWoodPanel(g, -116, -62, 232, 124, 0x2b2436, 0xf5c242, 0.98);
+    card.add(g);
+
+    card.add(this.add.text(0, -49, `✨ ${t(lang, 'treasureFound')} ✨`, pixelTextStyle(7, '#ffd54a', 2)).setOrigin(0.5));
+    const chest = this.add.image(0, -19, 'treasure_chest', 0).setScale(2.1);
+    card.add(chest);
+    this.time.delayedCall(260, () => chest.active && chest.setFrame(1));
+
+    card.add(this.add.text(0, 9, lang === 'vi' ? loot.titleVi : loot.title, pixelTextStyle(10, '#ffe891', 2)).setOrigin(0.5));
+    const baitDef = BAIT_MAP[loot.bonusBaitId];
+    const baitName = lang === 'vi' ? baitDef.nameVi : baitDef.name;
+    card.add(
+      this.add.text(0, 24, `+${loot.coins}g  •  +${loot.bonusBaitQty} ${baitName}`, pixelTextStyle(7, '#a8f2c2', 1.5)).setOrigin(0.5),
+    );
+
+    card.add(
+      makeWoodButton(this, {
+        x: 0,
+        y: 46,
+        w: 112,
+        h: 19,
+        label: t(lang, 'keepCast'),
+        fontSize: 6,
+        fillHex: 0x3b7854,
+        borderHex: 0xf5c242,
+        onClick: () => {
+          card.destroy(true);
+          this.catchCard = null;
+          this.phase = 'idle';
+          this.catRig.setFrame(0);
+          this.statusTxt.setText(t(lang, 'castHint'));
+          this.refreshHud();
+        },
+      }),
+    );
+
+    card.setScale(0.75);
+    this.tweens.add({ targets: card, scale: 1, duration: 200, ease: 'Back.Out' });
+    this.refreshHud();
+  }
+
+  private showCatchPopup(
+    fish: FishDef,
+    weight: number,
+    perfect: boolean,
+    isNew: boolean,
+    isRecord: boolean,
+    isShiny = false,
+    crown: SizeCrown = 'M',
+  ): void {
+    this.phase = 'caught';
+    const lang = store.state.settings.lang;
+    const isRare = isShiny || fish.rarity === 'rare' || fish.rarity === 'legendary';
+    const vals = computeCatchValues(fish, isShiny, crown);
     sound.fishCatch(isRare);
-    spawnParticleBurst(this, 240, 124, 2, isRare ? 12 : 7, isRare ? 0xffe45e : 0xaef5ff, 44, 150);
+    spawnParticleBurst(this, 240, 124, 2, isRare ? 14 : 7, isShiny ? 0xffe45e : 0xaef5ff, 46, 150);
 
     const card = this.add.container(240, 134).setDepth(200);
     this.cameras.main.ignore(card);
     this.catchCard = card;
 
     const g = this.add.graphics();
-    drawWoodPanel(g, -112, -62, 224, 124, 0x26323d, isRare ? 0xf5c242 : 0xa36e42, 0.98);
+    drawWoodPanel(g, -118, -64, 236, 128, isShiny ? 0x352e22 : 0x26323d, isRare ? 0xf5c242 : 0xa36e42, 0.98);
     card.add(g);
 
     const tags: string[] = [];
+    if (isShiny) tags.push(`★ ${t(lang, 'shinyTag')}`);
+    if (crown === 'KING') tags.push('👑 KING');
     if (isNew) tags.push(t(lang, 'newSpecies'));
-    if (perfect) tags.push('★ PERFECT');
+    if (perfect) tags.push('PERFECT');
     else if (isRecord && !isNew) tags.push(t(lang, 'record'));
     card.add(
-      this.add.text(0, -49, tags.length ? tags.join(' • ') : fish.rarity.toUpperCase(), pixelTextStyle(7, '#ffd54a', 2)).setOrigin(0.5),
+      this.add.text(0, -51, tags.length ? tags.slice(0, 3).join(' • ') : fish.rarity.toUpperCase(), pixelTextStyle(6, '#ffd54a', 2)).setOrigin(0.5),
     );
 
-    const spr = this.add.image(0, -22, 'fish_sheet', fish.frame).setScale(2.4);
+    const spr = this.add.image(0, -22, fish.sheet ?? 'fish_sheet', fish.frame).setScale(2.4);
+    if (isShiny) spr.setTint(0xffe97d);
     card.add(spr);
     this.tweens.add({ targets: spr, y: -26, duration: 520, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
 
     const name = lang === 'vi' ? fish.nameVi : fish.name;
-    card.add(this.add.text(0, 4, name, pixelTextStyle(11, RARITY_COLOR[fish.rarity], 3)).setOrigin(0.5));
+    card.add(this.add.text(0, 4, name, pixelTextStyle(10, isShiny ? '#ffe770' : RARITY_COLOR[fish.rarity], 3)).setOrigin(0.5));
     card.add(
       this.add
-        .text(0, 18, `${weight.toFixed(2)} kg  •  ${fish.sellValue}g  •  +${fish.xpValue} XP`, pixelTextStyle(7, '#e8f4f8', 2))
+        .text(0, 18, `${weight.toFixed(2)}kg [${crown}] • ${vals.sellValue}g • +${vals.xpValue}XP`, pixelTextStyle(6, '#e8f4f8', 1.5))
         .setOrigin(0.5),
     );
     card.add(
@@ -712,7 +1033,9 @@ export class FishingScene extends Phaser.Scene {
       this.drawFishingLineAndBobber(tSec, false);
       if (this.castT >= 1) {
         this.phase = 'waiting';
-        this.waitTimer = 1.4 + Math.random() * 2.2;
+        const curBait = BAIT_MAP[store.state.activeBait] ?? BAIT_MAP.none;
+        const waitMult = store.state.activeBait !== 'none' && (store.state.baitBag[store.state.activeBait] ?? 0) > 0 ? curBait.waitMult : 1;
+        this.waitTimer = (1.3 + Math.random() * 2.1) * waitMult;
         sound.waterPlop();
         this.ripples.push({ x: this.bobberX, y: WATER_Y + 2, r: 2, maxR: 22 });
         spawnParticleBurst(this, this.bobberX, WATER_Y, 3, 5, 0xe8f9ff, 22, 35);
@@ -739,7 +1062,8 @@ export class FishingScene extends Phaser.Scene {
         spawnFloatingText(this, this.bobberX, WATER_Y - 12, t(store.state.settings.lang, 'slipped'), '#ffadad', 7);
       }
     } else if (this.phase === 'reeling' && this.reelState && this.hookedFish) {
-      stepReelMiniGame(this.reelState, isHolding, this.hookedFish.pullStrength, dt);
+      const rod = ROD_MAP[store.state.equippedRod] ?? ROD_MAP.bamboo;
+      stepReelMiniGame(this.reelState, isHolding, this.hookedIsTreasure ? 0.62 : this.hookedFish.pullStrength, dt, Math.random, rod.reelSpeedMult);
       this.catRig.setFrame(isHolding ? 4 : 2);
       const depthPx = (1 - this.reelState.progress) * 74;
       this.bobberY = WATER_Y + 6 + depthPx + Math.sin(tSec * 18) * 1.5;
@@ -747,11 +1071,20 @@ export class FishingScene extends Phaser.Scene {
       this.drawReelGauge(this.reelState, this.hookedFish);
 
       if (this.reelState.status === 'caught') {
-        const fish = this.hookedFish;
-        const perfect = this.reelState.perfectSoFar;
-        const weight = rollFishWeight(fish, perfect);
-        const rec = store.catchFish(fish.id, weight);
-        this.showCatchPopup(fish, weight, perfect, rec.isNewSpecies, rec.isNewRecord);
+        if (this.hookedIsTreasure) {
+          const tier = Math.max(0, FISHING_SPOTS.findIndex((sp) => sp.id === this.spot.id));
+          this.showTreasurePopup(openSunkenTreasure(tier));
+        } else {
+          const fish = this.hookedFish;
+          const perfect = this.reelState.perfectSoFar;
+          const weight = rollFishWeight(fish, perfect);
+          const crown = computeSizeCrown(fish, weight);
+          const isShiny = rollShinyVariant(getFishingLuckBonus(store.state), this.activeCastBait.shinyBonus);
+          const rec = store.catchFish(fish.id, weight, isShiny, crown);
+          const bonusCoins = isShiny ? Math.round(fish.sellValue * 1.2) : 0;
+          if (bonusCoins > 0) store.addCoins(bonusCoins);
+          this.showCatchPopup(fish, weight, perfect, rec.isNewSpecies, rec.isNewRecord, isShiny, crown);
+        }
       } else if (this.reelState.status === 'escaped') {
         this.phase = 'idle';
         this.catRig.setFrame(0);

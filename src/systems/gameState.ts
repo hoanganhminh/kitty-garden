@@ -1,7 +1,8 @@
 import { CAT_BREEDS, CAT_BREED_MAP, type CatBreedId } from '../data/cats.ts';
 import { HATS, HAT_MAP, TRAILS, WEAPONS, WEAPON_MAP } from '../data/cosmetics.ts';
-import { FISH_MAP, type FishingSpotId } from '../data/fish.ts';
+import { BAIT_MAP, FISH_MAP, ROD_MAP, type BaitId, type FishingSpotId, type RodId } from '../data/fish.ts';
 import type { Lang } from '../data/i18n.ts';
+import type { SizeCrown } from './fishingSim.ts';
 
 export type SkyMood = 'auto' | 'day' | 'sunset' | 'night';
 export type WeatherSetting = 'clear' | 'breeze' | 'petals' | 'drizzle';
@@ -20,6 +21,8 @@ export interface CatInstanceState {
 export interface FishDexEntry {
   caughtCount: number;
   bestWeight: number;
+  hasShiny?: boolean;
+  bestCrown?: SizeCrown;
 }
 
 export interface SettingsState {
@@ -50,6 +53,8 @@ export interface StatsState {
   totalGrassRustles: number;
   totalGrassSecrets: number;
   bestFireflyScore: number;
+  totalShinyCaught: number;
+  totalTreasuresOpened: number;
   bossBaronDefeated: boolean;
 }
 
@@ -60,6 +65,10 @@ export interface GameStateData {
   selectedCatId: CatBreedId;
   activeFishingSpot: FishingSpotId;
   unlockedSpots: FishingSpotId[];
+  equippedRod: RodId;
+  ownedRods: RodId[];
+  activeBait: BaitId;
+  baitBag: Record<string, number>;
   cats: Record<string, CatInstanceState>;
   ownedCats: CatBreedId[];
   ownedHats: string[];
@@ -88,6 +97,10 @@ export function createInitialGameState(): GameStateData {
     selectedCatId: 'mochi',
     activeFishingSpot: 'harbor',
     unlockedSpots: ['harbor', 'pond'],
+    equippedRod: 'bamboo',
+    ownedRods: ['bamboo'],
+    activeBait: 'none',
+    baitBag: { worm: 3 },
     ownedCats: ['mochi'],
     cats: {
       mochi: {
@@ -131,6 +144,8 @@ export function createInitialGameState(): GameStateData {
       totalGrassRustles: 0,
       totalGrassSecrets: 0,
       bestFireflyScore: 0,
+      totalShinyCaught: 0,
+      totalTreasuresOpened: 0,
       bossBaronDefeated: false,
     },
   };
@@ -178,21 +193,32 @@ export function petCat(state: GameStateData, breedId: CatBreedId): { bondGain: n
   return { bondGain: 2, coinBonus };
 }
 
+const CROWN_RANK: Record<SizeCrown, number> = { S: 0, M: 1, L: 2, KING: 3 };
+
 export function addCaughtFish(
   state: GameStateData,
   fishId: string,
   weight: number,
+  isShiny = false,
+  crown?: SizeCrown,
 ): { isNewSpecies: boolean; isNewRecord: boolean } {
   state.fishBag[fishId] = (state.fishBag[fishId] ?? 0) + 1;
   state.stats.totalFishCaught += 1;
+  if (isShiny) state.stats.totalShinyCaught += 1;
 
   const prev = state.fishDex[fishId];
   const isNewSpecies = !prev;
   const isNewRecord = !prev || weight > prev.bestWeight;
+  let bestCrown = prev?.bestCrown;
+  if (crown && (!bestCrown || CROWN_RANK[crown] > CROWN_RANK[bestCrown])) {
+    bestCrown = crown;
+  }
 
   state.fishDex[fishId] = {
     caughtCount: (prev?.caughtCount ?? 0) + 1,
     bestWeight: prev ? Math.max(prev.bestWeight, weight) : weight,
+    hasShiny: Boolean(prev?.hasShiny || isShiny),
+    bestCrown,
   };
   return { isNewSpecies, isNewRecord };
 }
@@ -319,7 +345,64 @@ export function getFishingLuckBonus(state: GameStateData): number {
   let bonus = 0;
   if (state.ownedCats.includes('midnight')) bonus += 0.12;
   if (state.ownedCats.includes('golden')) bonus += 0.1;
+  bonus += ROD_MAP[state.equippedRod]?.luckBonus ?? 0;
+  if (state.activeBait !== 'none' && (state.baitBag[state.activeBait] ?? 0) > 0) {
+    bonus += BAIT_MAP[state.activeBait]?.luckBonus ?? 0;
+  }
   return bonus;
+}
+
+export function buyOrEquipRod(state: GameStateData, rodId: RodId): { ok: boolean; bought: boolean } {
+  const def = ROD_MAP[rodId];
+  if (!def) return { ok: false, bought: false };
+  if (state.ownedRods.includes(rodId)) {
+    state.equippedRod = rodId;
+    return { ok: true, bought: false };
+  }
+  if (state.coins < def.cost) return { ok: false, bought: false };
+  state.coins -= def.cost;
+  state.ownedRods.push(rodId);
+  state.equippedRod = rodId;
+  return { ok: true, bought: true };
+}
+
+export function buyBaitPack(state: GameStateData, baitId: BaitId): boolean {
+  const def = BAIT_MAP[baitId];
+  if (!def || baitId === 'none' || def.packQty <= 0) return false;
+  if (state.coins < def.packCost) return false;
+  state.coins -= def.packCost;
+  state.baitBag[baitId] = (state.baitBag[baitId] ?? 0) + def.packQty;
+  state.activeBait = baitId;
+  return true;
+}
+
+export function consumeActiveBait(state: GameStateData): BaitId {
+  const b = state.activeBait;
+  if (b === 'none') return 'none';
+  const count = state.baitBag[b] ?? 0;
+  if (count <= 0) {
+    state.activeBait = 'none';
+    return 'none';
+  }
+  state.baitBag[b] = count - 1;
+  if (state.baitBag[b] <= 0) {
+    delete state.baitBag[b];
+    state.activeBait = 'none';
+  }
+  return b;
+}
+
+export function applyTreasureLoot(
+  state: GameStateData,
+  coins: number,
+  bonusBaitId: BaitId,
+  bonusBaitQty: number,
+): void {
+  state.coins += Math.max(0, Math.floor(coins));
+  if (bonusBaitId !== 'none' && bonusBaitQty > 0) {
+    state.baitBag[bonusBaitId] = (state.baitBag[bonusBaitId] ?? 0) + bonusBaitQty;
+  }
+  state.stats.totalTreasuresOpened += 1;
 }
 
 export function buyOrToggleDecor(

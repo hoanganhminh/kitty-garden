@@ -37,11 +37,11 @@ Priority: `P0` Critical | `P1` High | `P2` Medium | `P3` Delight / Polish
 - [x] `KG-033` (P1) Expressive `16×16` pixel Emote Speech Bubbles (`emotes_sheet.png`: heart, fish craving, music note, sparkle `!`, sleepy `zZ`, firefly bug)
 - [x] `KG-034` (P2) 4-step bouncy cat walk cadence + save migration `'paper_lantern' -> 'lantern'` + 3 Sprint 3 achievements (`decor_cozy`, `grass_explorer`, `firefly_ace`)
 
-## Sprint 4 — Multi-Biome Fishing Expansion & Rod Upgrades
-- [ ] `KG-040` (P1) Unlockable 5 Fishing Maps with unique parallax/palettes: Woodland Pond, Sunset Harbor, Sakura Brook, Moonlit Lagoon, Sunken Castle Moat
-- [ ] `KG-041` (P1) Expand Fishdex to 24+ unique pixel species + Shiny/Golden rare variants + trophy crowns (`S`/`M`/`L`/`★KING`)
-- [ ] `KG-042` (P1) Fishing Rod & Bait Upgrade Shop (Bamboo, Oak, Coral, Starlight, Golden Sardine Rod; Worm, Shrimp, Glow Firefly, Royal Lure)
-- [ ] `KG-043` (P2) Underwater sunken treasure chests (hook during fishing for rare hats, gems, or lore scraps)
+## Completed — Sprint 4 (Multi-Biome Fishing Expansion & Rod Upgrades)
+- [x] `KG-040` (P1) All 5 Fishing Biomes unlocked & playable w/ distinct Bayer skies, palettes & skyline silhouettes (*Sunset Cove*, *Willow Pond*, *Sakura Brook*, *Moonlit Lagoon*, *Castle Moat*)
+- [x] `KG-041` (P1) Expanded Fishdex to **24 unique pixel species** (`fish_sheet.png` + `fish_sheet_2.png`) w/ 2-page Fishdex pagination, **Golden Shiny** rare variants (`2.2×` coins / `1.6×` XP), and **trophy size crowns** (`S`/`M`/`L`/`★KING`)
+- [x] `KG-042` (P1) In-scene **Tackle Shop** modal (`5 Rods` w/ dyed rod shaft color & bar/luck/speed upgrades + `4 Baits` w/ wait/shiny/treasure bonuses)
+- [x] `KG-043` (P2) **Sunken Treasure Chests** (`treasure_chest.png` closed→open gold/pearl/ruby animation + coins & bonus bait pack + `master_angler` / `shiny_hunter` / `treasure_diver` achievements + 2-page Achievements pagination)
 
 ## Sprint 5 — Campaign Chapters 2–5, New Enemies, Bosses & Tactical Depth
 - [ ] `KG-050` (P1) Chapter 2 *Mossy Aqueduct* (3 stages + King Mudslime splitting boss + parallax stone arches & dripping water)

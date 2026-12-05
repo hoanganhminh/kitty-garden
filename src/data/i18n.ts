@@ -112,6 +112,15 @@ const EN = {
   secretCoin: 'Shiny Coin!',
   secretBug: 'Golden Beetle!',
   secretCatnip: 'Fresh Catnip!',
+  // Tackle shop, shiny fish, sunken chests & pagination
+  tackleShop: 'TACKLE SHOP',
+  rods: 'RODS',
+  bait: 'BAIT',
+  shinyTag: '★ SHINY!',
+  treasureFound: 'SUNKEN CHEST!',
+  treasureOpen: 'OPEN CHEST',
+  usesLeft: 'left',
+  page: 'PAGE',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -228,6 +237,15 @@ const VI: Record<I18nKey, string> = {
   secretCoin: 'Lượm được xu!',
   secretBug: 'Bọ cánh vàng!',
   secretCatnip: 'Cỏ mèo tươi!',
+  // Tackle shop, shiny fish, sunken chests & pagination
+  tackleShop: 'TIỆM ĐỒ CÂU',
+  rods: 'CẦN CÂU',
+  bait: 'MỒI CÂU',
+  shinyTag: '★ ÁNH KIM!',
+  treasureFound: 'RƯƠNG KHO BÁU!',
+  treasureOpen: 'MỞ RƯƠNG',
+  usesLeft: 'lần',
+  page: 'TRANG',
 };
 
 export function t(lang: Lang, key: I18nKey): string {
