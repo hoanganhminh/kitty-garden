@@ -1,16 +1,40 @@
 /**
- * Portrait indices in `portraits_sheet.png`:
+ * Portrait indices in `portraits_sheet.png` (`portraitSheet: 'portraits'`, default):
  * 0 = mochi_happy, 1 = mochi_fierce, 2 = grandpa_biscuit, 3 = baron_crow,
- * 4 = crown_emblem, 5 = sesame, 6 = matcha, 7 = cloud
+ * 4 = crown_emblem, 5 = sesame (also used for tuxedo pal Nori), 6 = matcha, 7 = cloud
+ *
+ * Portrait indices in `boss_portraits_sheet.png` (`portraitSheet: 'boss_portraits'`):
+ * 0 = king_slime, 1 = admiral_crab, 2 = ronin_raccoon, 3 = emperor_seagull
  */
+export type PortraitSheetKey = 'portraits' | 'boss_portraits';
+
+export type StoryArtKey =
+  | 'art_story_crow'
+  | 'art_title_hero'
+  | 'art_ending_feast'
+  | 'story_ch2_aqueduct'
+  | 'story_ch3_harbor'
+  | 'story_ch4_sakura';
+
 export interface StoryBeat {
   speaker: string;
   speakerVi: string;
   color: string;
-  artKey: 'art_story_crow' | 'art_title_hero' | 'art_ending_feast';
+  artKey: StoryArtKey;
   portraitFrame: number;
+  portraitSheet?: PortraitSheetKey;
   text: string;
   textVi: string;
+}
+
+export interface BossBanterEntry {
+  speakerEn: string;
+  speakerVi: string;
+  portraitFrame: number;
+  portraitSheet: PortraitSheetKey;
+  color: string;
+  lineEn: string;
+  lineVi: string;
 }
 
 export const PROLOGUE_BEATS: readonly StoryBeat[] = [
@@ -121,6 +145,105 @@ export const VICTORY_STORY_CH1: readonly StoryBeat[] = [
   },
 ];
 
+export const CH2_AQUEDUCT_BEATS: readonly StoryBeat[] = [
+  {
+    speaker: 'Narrator',
+    speakerVi: 'Người Kể Chuyện',
+    color: '#ffd57a',
+    artKey: 'story_ch2_aqueduct',
+    portraitFrame: 4,
+    portraitSheet: 'portraits',
+    text: 'Beyond Sunset Gate, silver scales glitter down the misty, ivy-draped waterfalls of Mossy Aqueduct...',
+    textVi: 'Qua Cổng Hoàng Hôn, từng vảy bạc lấp lánh dẫn lối tới thác nước phủ rêu mờ sương ở Cầu Đá Rêu...',
+  },
+  {
+    speaker: 'King Mudslime',
+    speakerVi: 'Vua Slime Bùn',
+    color: '#7be895',
+    artKey: 'story_ch2_aqueduct',
+    portraitFrame: 0,
+    portraitSheet: 'boss_portraits',
+    text: 'BLORP! Halt, dry paws! This shiny moss crown is TOTALLY mine—finders keepers! Now enjoy a royal splash!',
+    textVi: 'BỌP! Dừng lại, mèo khô ráo! Vương miện rêu lấp lánh này là CỦA TA—nhặt được là lấy! Xem cú té nước đây!',
+  },
+  {
+    speaker: 'Mochi',
+    speakerVi: 'Mochi',
+    color: '#f8a64d',
+    artKey: 'story_ch2_aqueduct',
+    portraitFrame: 1,
+    portraitSheet: 'portraits',
+    text: 'HEY!! My knight boots are soggy now! Keep your wobbly algae hat—just step aside before I pop you!',
+    textVi: 'NÀY!! Ủng hiệp sĩ của ta ướt nhẹp rồi! Giữ lấy cái mũ rong biển núng nính đi—tránh đường mau!',
+  },
+];
+
+export const CH3_HARBOR_BEATS: readonly StoryBeat[] = [
+  {
+    speaker: 'Nori',
+    speakerVi: 'Nori',
+    color: '#9cb2d9',
+    artKey: 'story_ch3_harbor',
+    portraitFrame: 5,
+    portraitSheet: 'portraits',
+    text: 'Look at those sardine crates on Sunset Harbor, captain! My tuxedo was practically tailored for a pier raid.',
+    textVi: 'Nhìn đống thùng cá mòi dọc Bến Hoàng Hôn kìa đội trưởng! Bộ vest của em sinh ra để đột kích cầu tàu đấy.',
+  },
+  {
+    speaker: 'Admiral Pinch',
+    speakerVi: 'Đô Đốc Càng Sắt',
+    color: '#ff9370',
+    artKey: 'story_ch3_harbor',
+    portraitFrame: 1,
+    portraitSheet: 'boss_portraits',
+    text: '*clicks spyglass* SNIP-SNAP! Unlicensed whiskers on my dock! Pay the maritime tax: ALL your sardines!',
+    textVi: '*soi ống nhòm* CẠP-CẠP! Ria mèo không giấy phép trên bến ta! Nộp thuế hàng hải ngay: TOÀN BỘ cá mòi!',
+  },
+  {
+    speaker: 'Mochi',
+    speakerVi: 'Mochi',
+    color: '#f8a64d',
+    artKey: 'story_ch3_harbor',
+    portraitFrame: 1,
+    portraitSheet: 'portraits',
+    text: 'Tax?! On LUNCH?! That’s illegal in every garden! Nori, guard the fish crates—I’m bapping that brass crab!',
+    textVi: 'Đánh thuế?! Lên BỮA TRƯA?! Phạm luật toàn khu vườn nhé! Nori giữ thùng cá—để ta bốp tên cua sắt kia!',
+  },
+];
+
+export const CH4_SAKURA_BEATS: readonly StoryBeat[] = [
+  {
+    speaker: 'Narrator',
+    speakerVi: 'Người Kể Chuyện',
+    color: '#ffd57a',
+    artKey: 'story_ch4_sakura',
+    portraitFrame: 4,
+    portraitSheet: 'portraits',
+    text: 'Soft cherry blossoms drift past glowing stone lanterns as Mochi’s squad steps onto quiet Sakura Bridge...',
+    textVi: 'Cánh anh đào khẽ bay qua hàng đèn đá lung linh khi đội Mochi đặt chân lên Cầu Anh Đào yên tĩnh...',
+  },
+  {
+    speaker: 'Ronin Raccoon',
+    speakerVi: 'Gấu Mèo Lãng Khách',
+    color: '#ffb8d0',
+    artKey: 'story_ch4_sakura',
+    portraitFrame: 2,
+    portraitSheet: 'boss_portraits',
+    text: '*draws grilled sardine skewer* The petals whisper your name, knight. Did you come to duel... or buy yakitori?',
+    textVi: '*rút xiên cá mòi nướng* Hoa rơi gọi tên ngươi, hiệp sĩ. Ngươi tới quyết đấu... hay mua xiên nướng?',
+  },
+  {
+    speaker: 'Mochi',
+    speakerVi: 'Mochi',
+    color: '#f8a64d',
+    artKey: 'story_ch4_sakura',
+    portraitFrame: 0,
+    portraitSheet: 'portraits',
+    text: 'Ooh, extra crispy—WAIT, focus! One braincell! No buying skewers until Emperor Seagull returns the Crown!',
+    textVi: 'Ôi giòn rụm quá—KHOAN, tập trung! Một tế bào não! Không mua xiên nướng tới khi đòi được Vương Miện!',
+  },
+];
+
 export const ENDING_FEAST_BEATS: readonly StoryBeat[] = [
   {
     speaker: 'Narrator',
@@ -159,3 +282,51 @@ export const ENDING_FEAST_BEATS: readonly StoryBeat[] = [
     textVi: 'H-Hừm! *quạ* ...Một xiên thôi đấy. Thuần túy để kiểm định ngoại giao. (...thôi được, cho hai xiên.)',
   },
 ];
+
+export const BOSS_BANTER_BY_CHAPTER: Record<number, BossBanterEntry> = {
+  1: {
+    speakerEn: 'Baron Crow',
+    speakerVi: 'Nam Tước Quạ',
+    portraitFrame: 3,
+    portraitSheet: 'portraits',
+    color: '#b8a8d8',
+    lineEn: 'CAW! You waddled up Belltower Perch in a tin bucket?! My feathers are shaking... from laughing!',
+    lineVi: 'QUẠ! Lạch bạch leo tận Tháp Chuông mà đội xô sắt hả?! Lông ta run hết cả lên... vì mắc cười!',
+  },
+  2: {
+    speakerEn: 'King Mudslime',
+    speakerVi: 'Vua Slime Bùn',
+    portraitFrame: 0,
+    portraitSheet: 'boss_portraits',
+    color: '#7be895',
+    lineEn: 'BLORP! Bonk me and I become TWO slimes! My totally legitimate moss crown stays right here!',
+    lineVi: 'BỌP! Đập ta là ta tách thành HAI đấy! Chiếc vương miện rêu “chính chủ” này ở yên đây nhé!',
+  },
+  3: {
+    speakerEn: 'Admiral Pinch',
+    speakerVi: 'Đô Đốc Càng Sắt',
+    portraitFrame: 1,
+    portraitSheet: 'boss_portraits',
+    color: '#ff9370',
+    lineEn: 'SNIP-SNAP! All harbor sardines are under crab tariff! Surrender your lunchbox, tin tabby!',
+    lineVi: 'CẠP-CẠP! Cá mòi cảng này đều phải đóng thuế cua! Nộp hộp cơm trưa mau, mèo sắt ú nu!',
+  },
+  4: {
+    speakerEn: 'Ronin Raccoon',
+    speakerVi: 'Gấu Mèo Lãng Khách',
+    portraitFrame: 2,
+    portraitSheet: 'boss_portraits',
+    color: '#ffb8d0',
+    lineEn: 'Heh... my charcoal-grilled skewer blade never misses! Two coins per stick—or duel for free!',
+    lineVi: 'Hừ... kiếm xiên cá nướng than của ta chưa từng trượt! Hai xu một xiên—hay đấu tay đôi?',
+  },
+  5: {
+    speakerEn: 'Emperor Seagull',
+    speakerVi: 'Hoàng Đế Hải Âu',
+    portraitFrame: 3,
+    portraitSheet: 'boss_portraits',
+    color: '#ffe07d',
+    lineEn: 'SQUAWK!! The Golden Sardine Crown matches my royal fluff! Every snack on earth belongs to ME!',
+    lineVi: 'QUÁC!! Vương Miện Cá Mòi sinh ra cho bộ lông hoàng gia này! Mọi đồ ăn vặt đều là CỦA TA!',
+  },
+};

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +10,17 @@ import { DECOR_CATALOG } from '../src/data/decor.ts';
 import { BAITS, FISH_CATALOG, FISH_MAP, FISHING_SPOTS, RODS } from '../src/data/fish.ts';
 import { t, type I18nKey } from '../src/data/i18n.ts';
 import { CHAPTERS, ENEMIES, STAGES } from '../src/data/stages.ts';
-import { BOSS_BANTER_CH1, ENDING_FEAST_BEATS, PROLOGUE_BEATS, VICTORY_STORY_CH1 } from '../src/data/story.ts';
+import {
+  BOSS_BANTER_BY_CHAPTER,
+  BOSS_BANTER_CH1,
+  CH2_AQUEDUCT_BEATS,
+  CH3_HARBOR_BEATS,
+  CH4_SAKURA_BEATS,
+  ENDING_FEAST_BEATS,
+  PROLOGUE_BEATS,
+  VICTORY_STORY_CH1,
+  type StoryArtKey,
+} from '../src/data/story.ts';
 import { evaluateAchievements } from '../src/systems/achievements.ts';
 import { stepBoids, type Boid } from '../src/systems/boids.ts';
 import {
@@ -1383,7 +1393,11 @@ describe('BMFont Glyph Coverage & Vietnamese Typography Integrity', () => {
         PROLOGUE_BEATS,
         BOSS_BANTER_CH1,
         VICTORY_STORY_CH1,
+        CH2_AQUEDUCT_BEATS,
+        CH3_HARBOR_BEATS,
+        CH4_SAKURA_BEATS,
         ENDING_FEAST_BEATS,
+        BOSS_BANTER_BY_CHAPTER,
         CAT_BREEDS,
         BENTO_CATALOG,
         DECOR_CATALOG,
@@ -1538,5 +1552,84 @@ describe('Mobile Touch Input, Pinch Zoom, Pan Focus & Settings Migration', () =>
 
     const offState = deserializeState(JSON.stringify({ coins: 90, settings: { touchControls: 'off' } }));
     expect(offState.settings.touchControls).toBe('off');
+  });
+});
+
+describe('Sprint 12 Bespoke Biomes, Chapter Story Arcs & Boss Banter', () => {
+  const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const validArtKeys = new Set<StoryArtKey>([
+    'art_story_crow',
+    'art_title_hero',
+    'art_ending_feast',
+    'story_ch2_aqueduct',
+    'story_ch3_harbor',
+    'story_ch4_sakura',
+  ]);
+
+  it('validates CH2_AQUEDUCT_BEATS, CH3_HARBOR_BEATS & CH4_SAKURA_BEATS structure, text, portraits & artKey', () => {
+    const arcs = [
+      { name: 'CH2_AQUEDUCT_BEATS', beats: CH2_AQUEDUCT_BEATS, expectedArt: 'story_ch2_aqueduct' },
+      { name: 'CH3_HARBOR_BEATS', beats: CH3_HARBOR_BEATS, expectedArt: 'story_ch3_harbor' },
+      { name: 'CH4_SAKURA_BEATS', beats: CH4_SAKURA_BEATS, expectedArt: 'story_ch4_sakura' },
+    ] as const;
+
+    for (const arc of arcs) {
+      expect(arc.beats.length, `${arc.name} length >= 3`).toBeGreaterThanOrEqual(3);
+      for (const beat of arc.beats) {
+        expect(beat.speaker.trim().length, `${arc.name} speaker`).toBeGreaterThan(0);
+        expect(beat.speakerVi.trim().length, `${arc.name} speakerVi`).toBeGreaterThan(0);
+        expect(beat.text.trim().length, `${arc.name} text`).toBeGreaterThan(0);
+        expect(beat.textVi.trim().length, `${arc.name} textVi`).toBeGreaterThan(0);
+        expect(validArtKeys.has(beat.artKey), `${arc.name} valid artKey`).toBe(true);
+        expect(beat.artKey, `${arc.name} expected artKey`).toBe(arc.expectedArt);
+        expect(Number.isInteger(beat.portraitFrame)).toBe(true);
+        expect(beat.portraitFrame).toBeGreaterThanOrEqual(0);
+        const sheet = beat.portraitSheet ?? 'portraits';
+        expect(sheet === 'portraits' || sheet === 'boss_portraits', `${arc.name} valid portraitSheet`).toBe(true);
+        const maxFrame = sheet === 'boss_portraits' ? 3 : 7;
+        expect(beat.portraitFrame, `${arc.name} ${beat.speaker} frame <= ${maxFrame}`).toBeLessThanOrEqual(maxFrame);
+      }
+    }
+  });
+
+  it('validates BOSS_BANTER_BY_CHAPTER covers chapters 1..5 with valid boss portraits & EN/VI lines', () => {
+    const keys = Object.keys(BOSS_BANTER_BY_CHAPTER).map(Number).sort((a, b) => a - b);
+    expect(keys).toEqual([1, 2, 3, 4, 5]);
+
+    for (const ch of [1, 2, 3, 4, 5]) {
+      const entry = BOSS_BANTER_BY_CHAPTER[ch];
+      expect(entry.speakerEn.trim().length, `ch${ch} speakerEn`).toBeGreaterThan(0);
+      expect(entry.speakerVi.trim().length, `ch${ch} speakerVi`).toBeGreaterThan(0);
+      expect(entry.lineEn.trim().length, `ch${ch} lineEn`).toBeGreaterThan(0);
+      expect(entry.lineVi.trim().length, `ch${ch} lineVi`).toBeGreaterThan(0);
+      expect(Number.isInteger(entry.portraitFrame)).toBe(true);
+      expect(entry.portraitFrame).toBeGreaterThanOrEqual(0);
+      const maxFrame = entry.portraitSheet === 'boss_portraits' ? 3 : 7;
+      expect(entry.portraitFrame, `ch${ch} frame`).toBeLessThanOrEqual(maxFrame);
+      if (ch >= 2) {
+        expect(entry.portraitSheet, `ch${ch} uses boss_portraits`).toBe('boss_portraits');
+        expect(entry.portraitFrame, `ch${ch} boss bust index`).toBe(ch - 2);
+      }
+    }
+  });
+
+  it('verifies all 12 Ch.2-5 parallax layers, boss_portraits_sheet & 3 chapter story cards exist on disk', () => {
+    const requiredAssets: string[] = [];
+    for (const ch of [2, 3, 4, 5]) {
+      for (const layer of ['far', 'mid', 'road']) {
+        requiredAssets.push(join('public', 'assets', 'bg', `bg_ch${ch}_${layer}.png`));
+      }
+    }
+    requiredAssets.push(join('public', 'assets', 'sprites', 'boss_portraits_sheet.png'));
+    requiredAssets.push(join('public', 'assets', 'art', 'story_ch2_aqueduct.png'));
+    requiredAssets.push(join('public', 'assets', 'art', 'story_ch3_harbor.png'));
+    requiredAssets.push(join('public', 'assets', 'art', 'story_ch4_sakura.png'));
+
+    expect(requiredAssets).toHaveLength(16);
+    for (const rel of requiredAssets) {
+      const full = join(rootDir, rel);
+      expect(existsSync(full), `missing asset: ${rel}`).toBe(true);
+      expect(statSync(full).size, `empty asset: ${rel}`).toBeGreaterThan(0);
+    }
   });
 });

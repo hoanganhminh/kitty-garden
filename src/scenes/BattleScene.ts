@@ -3,7 +3,7 @@ import { CAT_BREED_MAP, type CatBreedId } from '../data/cats.ts';
 import { TRAIL_MAP } from '../data/cosmetics.ts';
 import { t } from '../data/i18n.ts';
 import { CHAPTERS, ENEMIES, STAGES, type EnemyDef, type EnemyId, type StageDef } from '../data/stages.ts';
-import { BOSS_BANTER_CH1 } from '../data/story.ts';
+import { BOSS_BANTER_BY_CHAPTER } from '../data/story.ts';
 import { sound } from '../audio/SoundEngine.ts';
 import { ensureBayerSkyTexture } from '../fx/BayerSky.ts';
 import { spawnFloatingText, spawnParticleBurst } from '../fx/FloatingText.ts';
@@ -23,7 +23,7 @@ import {
 import { getCatCombatStats } from '../systems/gameState.ts';
 import { store } from '../systems/store.ts';
 import { detectCoarsePointer, shouldShowTouchControls, type TouchMode } from '../systems/touchInput.ts';
-import { bindAchievementToast, createCatRig, cssColorToHex, drawWoodPanel, makeNineSlicePanel, makePixelText, makeWoodButton, sanitizePixelText, type CatAvatarRig } from '../ui/PixelUi.ts';
+import { bindAchievementToast, createCatRig, drawWoodPanel, makeNineSlicePanel, makePixelText, makeWoodButton, sanitizePixelText, type CatAvatarRig } from '../ui/PixelUi.ts';
 
 const WORLD_W = 700;
 const GROUND_Y = 200;
@@ -104,7 +104,13 @@ export class BattleScene extends Phaser.Scene {
   private allies: AllyUnit[] = [];
   private enemies: EnemyUnit[] = [];
   private spawns: PendingSpawn[] = [];
+  private skyImg!: Phaser.GameObjects.Image;
   private cloudsLayer!: Phaser.GameObjects.TileSprite;
+  private farLayer!: Phaser.GameObjects.TileSprite;
+  private midLayer!: Phaser.GameObjects.TileSprite;
+  private roadLayer!: Phaser.GameObjects.TileSprite;
+  private activeBiomeChapter = 1;
+  private activeBanterPopup?: Phaser.GameObjects.Container;
   private birds: { x: number; y: number; speed: number; phase: number }[] = [];
   private birdGfx!: Phaser.GameObjects.Graphics;
   private embers: { img: Phaser.GameObjects.Image; vx: number; vy: number }[] = [];
@@ -166,6 +172,8 @@ export class BattleScene extends Phaser.Scene {
     this.touchHoldBtns = [];
     this.isTouchDevice = detectCoarsePointer();
     this.lastInputWasKeyboard = false;
+    this.activeBiomeChapter = this.stage.chapter;
+    this.activeBanterPopup = undefined;
     this.embers = [];
 
     this.allyBaseMaxHp = 320 + store.state.ownedCats.length * 45;
@@ -274,7 +282,7 @@ export class BattleScene extends Phaser.Scene {
   private buildParallaxCastleWorld(): void {
     // Layer 0: 4x4 Ordered Bayer-dithered sky fixed to camera (crisp 1x1 native pixel dither!)
     const skyKey = ensureBayerSkyTexture(this, this.stage.skyPreset, 480, 210, 1);
-    this.add.image(240, 105, skyKey).setScrollFactor(0).setDepth(0);
+    this.skyImg = this.add.image(240, 105, skyKey).setScrollFactor(0).setDepth(0);
 
     const bt = this.stage.biomeTint;
     // Layer 1: Slowly drifting dark-outlined rim-lit sunset clouds
@@ -293,36 +301,114 @@ export class BattleScene extends Phaser.Scene {
       phase: i * 1.2,
     }));
 
-    // Layer 2: Distant glowing fairytale castle silhouette (0.28x parallax)
-    const farLayer = this.add
+    // Layer 2: Distant biome horizon silhouette (0.28x parallax)
+    this.farLayer = this.add
       .tileSprite(WORLD_W / 2, GROUND_Y - 68, WORLD_W, 150, 'bg_castle_far')
       .setScrollFactor(0.28, 0)
       .setDepth(4);
-    if (bt) farLayer.setTint(bt.far);
 
-    // Layer 3: Medieval timber town roofs, conical slate turrets & red banners (0.58x parallax)
-    const midLayer = this.add
+    // Layer 3: Midground biome architecture (0.58x parallax)
+    this.midLayer = this.add
       .tileSprite(WORLD_W / 2, GROUND_Y - 56, WORLD_W, 130, 'bg_castle_mid')
       .setScrollFactor(0.58, 0)
       .setDepth(6);
-    if (bt) midLayer.setTint(bt.mid);
 
-    // Layer 4: Foreground cracked terracotta brick rampart w/ grassy top trim (1.0x)
-    const roadLayer = this.add
+    // Layer 4: Foreground lane roadway (1.0x)
+    this.roadLayer = this.add
       .tileSprite(WORLD_W / 2, GROUND_Y + 34, WORLD_W, 72, 'bg_brick_road')
       .setDepth(10);
-    if (bt) roadLayer.setTint(bt.road);
 
-    // Subtle drifting sunset petals/embers
-    const isSakura = this.stage.skyPreset === 'sakura';
+    // Lightweight drifting chapter ambient particles (petals, mist, sea glint, sun-motes, embers)
     for (let i = 0; i < 10; i++) {
       const img = this.add
-        .image(Math.random() * 480, 20 + Math.random() * 180, 'particles', isSakura ? 4 : 7)
+        .image(Math.random() * 480, 20 + Math.random() * 180, 'particles', 7)
         .setScrollFactor(0)
-        .setDepth(40)
-        .setTint(isSakura ? 0xffb8d4 : 0xffdf8e)
-        .setAlpha(isSakura ? 0.85 : 0.45);
-      this.embers.push({ img, vx: -12 - Math.random() * 14, vy: isSakura ? 10 + Math.random() * 8 : -4 - Math.random() * 5 });
+        .setDepth(40);
+      this.embers.push({ img, vx: -14, vy: -5 });
+    }
+
+    this.applyBiomeParallax(this.stage.chapter, false);
+    this.styleAmbientParticles(this.stage.chapter);
+  }
+
+  private applyBiomeParallax(chapter: number, updateSkyAndClouds: boolean): void {
+    const ch = Phaser.Math.Clamp(chapter, 1, 5);
+    this.activeBiomeChapter = ch;
+
+    const useBespoke =
+      ch >= 2 &&
+      this.textures.exists(`bg_ch${ch}_far`) &&
+      this.textures.exists(`bg_ch${ch}_mid`) &&
+      this.textures.exists(`bg_ch${ch}_road`);
+
+    const farKey = useBespoke ? `bg_ch${ch}_far` : 'bg_castle_far';
+    const midKey = useBespoke ? `bg_ch${ch}_mid` : 'bg_castle_mid';
+    const roadKey = useBespoke ? `bg_ch${ch}_road` : 'bg_brick_road';
+
+    if (this.farLayer.texture.key !== farKey) this.farLayer.setTexture(farKey);
+    if (this.midLayer.texture.key !== midKey) this.midLayer.setTexture(midKey);
+    if (this.roadLayer.texture.key !== roadKey) this.roadLayer.setTexture(roadKey);
+
+    if (useBespoke) {
+      // Keep bespoke Ch.2-5 pixel palettes crisp and un-muddied (neutral 0xffffff)
+      this.farLayer.clearTint();
+      this.midLayer.clearTint();
+      this.roadLayer.clearTint();
+    } else if (this.stage.biomeTint && !this.endlessMode) {
+      this.farLayer.setTint(this.stage.biomeTint.far);
+      this.midLayer.setTint(this.stage.biomeTint.mid);
+      this.roadLayer.setTint(this.stage.biomeTint.road);
+    } else {
+      this.farLayer.clearTint();
+      this.midLayer.clearTint();
+      this.roadLayer.clearTint();
+    }
+
+    if (updateSkyAndClouds) {
+      const skyByChapter: Record<number, { preset: StageDef['skyPreset']; clouds?: number }> = {
+        1: { preset: 'sunset' },
+        2: { preset: 'day', clouds: 0xe8f5e6 },
+        3: { preset: 'sunset', clouds: 0xffe4d1 },
+        4: { preset: 'sakura', clouds: 0xffe3ee },
+        5: { preset: 'dusk', clouds: 0xffebb8 },
+      };
+      const theme = skyByChapter[ch] ?? skyByChapter[1];
+      const nextSkyKey = ensureBayerSkyTexture(this, theme.preset, 480, 210, 1);
+      if (this.skyImg.texture.key !== nextSkyKey) this.skyImg.setTexture(nextSkyKey);
+      if (theme.clouds !== undefined) this.cloudsLayer.setTint(theme.clouds);
+      else this.cloudsLayer.clearTint();
+      this.styleAmbientParticles(ch);
+    }
+  }
+
+  private styleAmbientParticles(chapter: number): void {
+    const isSakura = chapter === 4 || (!this.endlessMode && this.stage.skyPreset === 'sakura');
+    for (const em of this.embers) {
+      if (isSakura) {
+        em.img.setFrame(4).setTint(0xffbfd6).setAlpha(0.84);
+        em.vx = -12 - Math.random() * 14;
+        em.vy = 10 + Math.random() * 8;
+      } else if (chapter === 5) {
+        // Golden Belfry warm drifting sun-motes
+        em.img.setFrame(7).setTint(0xffe98a).setAlpha(0.62);
+        em.vx = -8 - Math.random() * 10;
+        em.vy = -5 - Math.random() * 6;
+      } else if (chapter === 2) {
+        // Mossy Aqueduct soft waterfall mist specks
+        em.img.setFrame(7).setTint(0xb8edd8).setAlpha(0.42);
+        em.vx = -10 - Math.random() * 10;
+        em.vy = -2 + Math.random() * 5;
+      } else if (chapter === 3) {
+        // Sunset Harbor breezy sea-spray glints
+        em.img.setFrame(7).setTint(0xffe0b8).setAlpha(0.48);
+        em.vx = -16 - Math.random() * 12;
+        em.vy = -3 - Math.random() * 4;
+      } else {
+        // Chapter 1 Sunset Gate cozy warm embers
+        em.img.setFrame(7).setTint(0xffdf8e).setAlpha(0.45);
+        em.vx = -12 - Math.random() * 14;
+        em.vy = -4 - Math.random() * 5;
+      }
     }
   }
 
@@ -900,49 +986,79 @@ export class BattleScene extends Phaser.Scene {
       sound.setBossPhase(true);
       sound.crowCaw();
       this.shake(3.2, 220);
-      if (def.id === 'baron_crow' && !this.endlessMode) {
-        this.showBossBanterPopup();
+      const banterChapter = this.resolveBossBanterChapter(def.id);
+      if (!this.endlessMode && BOSS_BANTER_BY_CHAPTER[banterChapter]) {
+        this.showBossBanterPopup(banterChapter);
       } else {
         spawnFloatingText(this, sx - 24, GROUND_Y - 52, `★ ${bossName}!`, '#ffd54a', 10, 18, 1300);
       }
     }
   }
 
-  private showBossBanterPopup(): void {
+  private resolveBossBanterChapter(bossId: EnemyId): number {
+    switch (bossId) {
+      case 'baron_crow':
+        return 1;
+      case 'king_slime':
+        return 2;
+      case 'admiral_crab':
+        return 3;
+      case 'ronin_raccoon':
+        return 4;
+      case 'emperor_seagull':
+        return 5;
+      default:
+        return this.stage.chapter;
+    }
+  }
+
+  private showBossBanterPopup(chapter: number): void {
     const lang = store.state.settings.lang;
-    const beat = BOSS_BANTER_CH1[0];
-    const reply = BOSS_BANTER_CH1[1];
-    if (!beat) return;
+    const entry = BOSS_BANTER_BY_CHAPTER[chapter];
+    if (!entry) return;
+
+    if (this.activeBanterPopup?.active) {
+      this.activeBanterPopup.destroy(true);
+    }
+
+    const sheetKey =
+      entry.portraitSheet === 'boss_portraits' && this.textures.exists('boss_portraits')
+        ? 'boss_portraits'
+        : 'portraits_sheet';
 
     const popup = this.add.container(240, 84).setScrollFactor(0).setDepth(140);
+    this.activeBanterPopup = popup;
     const frame = makeNineSlicePanel(this, -166, -31, 332, 68, 0);
     const portMat = makeNineSlicePanel(this, -158, -23, 48, 48, 1);
-    const port = this.add.image(-134, 1, 'portraits_sheet', beat.portraitFrame).setScale(1);
-    const spk = makePixelText(this, -104, -22, lang === 'vi' ? beat.speakerVi : beat.speaker, {
+    const port = this.add.image(-134, 1, sheetKey, entry.portraitFrame).setScale(0.86);
+    this.tweens.add({ targets: port, scale: 1, duration: 180, ease: 'Back.Out' });
+    const spk = makePixelText(this, -104, -22, lang === 'vi' ? entry.speakerVi : entry.speakerEn, {
       font: 'pixel_sm_outline',
       size: 13,
-      color: beat.color,
+      color: entry.color,
+      letterSpacing: 0,
     });
-    const txt = makePixelText(this, -104, -9, lang === 'vi' ? beat.textVi : beat.text, {
+    const txt = makePixelText(this, -104, -8, lang === 'vi' ? entry.lineVi : entry.lineEn, {
       font: 'pixel_sm_outline',
       size: 13,
       color: '#fff4dc',
-      maxWidth: 262,
+      maxWidth: 256,
       lineSpacing: 0,
+      letterSpacing: 0,
     });
     popup.add([frame, portMat, port, spk, txt]);
 
-    this.time.delayedCall(2200, () => {
-      if (!popup.active || !reply) return;
-      port.setFrame(reply.portraitFrame);
-      spk
-        .setText(sanitizePixelText(lang === 'vi' ? reply.speakerVi : reply.speaker))
-        .setTint(cssColorToHex(reply.color));
-      txt.setText(sanitizePixelText(lang === 'vi' ? reply.textVi : reply.text));
-      sound.meow();
-      this.time.delayedCall(2200, () => {
-        if (!popup.active) return;
-        this.tweens.add({ targets: popup, alpha: 0, y: 66, duration: 240, onComplete: () => popup.destroy(true) });
+    this.time.delayedCall(3400, () => {
+      if (!popup.active) return;
+      this.tweens.add({
+        targets: popup,
+        alpha: 0,
+        y: 66,
+        duration: 240,
+        onComplete: () => {
+          if (this.activeBanterPopup === popup) this.activeBanterPopup = undefined;
+          popup.destroy(true);
+        },
       });
     });
   }
@@ -1295,6 +1411,11 @@ export class BattleScene extends Phaser.Scene {
       const allSpawned = this.spawns.every((s) => s.spawned);
       if (this.endlessNextWaveT <= 0 || (allSpawned && this.enemies.length === 0)) {
         this.endlessWave++;
+        const nextBiome = (Math.floor((this.endlessWave - 1) / 3) % 5) + 1;
+        if (nextBiome !== this.activeBiomeChapter) {
+          this.applyBiomeParallax(nextBiome, true);
+          this.cameras.main.flash(180, 255, 240, 210, false);
+        }
         this.queueEndlessWave(this.endlessWave, 0.8);
         this.waveBannerTxt.setText(
           sanitizePixelText(

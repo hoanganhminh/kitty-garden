@@ -1,14 +1,15 @@
-# Current Sprint — Sprint 12 (In Progress • `GOAL-12`)
+# Current Sprint — Sprint 13 (In Progress • `GOAL-13`)
 
-> **Completed Prior Sprint**: **Sprint 11 (`v0.11.0`, `GOAL-11`) COMPLETE** — `48/48` Vitest tests, `21/21` Playwright screenshots (incl. mobile `844×390` & `390×844` exact 50/50 centering!), **`9.8 / 10` visual audit**, pushed to `origin main`.
+> **Completed Prior Sprint**: **Sprint 12 (`v0.12.0`, `GOAL-12`) COMPLETE** — 12 bespoke `mod 480` parallax layers (Ch.2–5), `boss_portraits_sheet.png`, 3 custom AI 16-bit story cards, `51/51` Vitest tests, `25/25` Playwright screenshots, **`9.6/10` visual consensus** (`19_story_ch4_sakura`: `9.5–10.0/10`!), pushed to `origin main`.
 
-- **Sprint Goal**: Replace tint-only reused backgrounds across Chapters 2–5 with **100% bespoke, hand-pixelled 4-layer seamless `mod 480` parallax worlds** (*Mossy Aqueduct*, *Sunset Harbor*, *Sakura Bridge*, *Golden Belfry*), process & wire **3 brand-new custom 16-bit AI Story Cards** (Ch.2, Ch.3, Ch.4) into `StoryScene` & Settings Story Journal, and add witty bilingual `EN`/`VI` pre-boss portrait banter for every single chapter boss!
-- **Version Target**: `v0.12.0` (Visual Taste Bar: **`>= 9.7 / 10`**)
-- **Goal Reference**: `GOAL-12` in [GOALS.json](./GOALS.json)
+- **Sprint Goal**: Multiply asset richness & exploration joy by expanding `GardenScene` into a **2× Scrollable Woodland Sanctuary (`960×540` world across 4 themed zones!)** with **5 multi-species trees**, a **smoking-chimney Cozy Cat Cottage & arched timber pond bridge**, **16 NEW placeable interactive decorations (`decor_sheet_2.png` — 24 total!)**, **new wildlife critters (squirrels & shoreline crabs!)**, and a **3-page Categorized Decor Shop** — plus quick bonus slimming of `tools/package_itch.py` (skip unused `*_hd.png` masters)!
+- **Version Target**: `v0.13.0` (Visual Taste Bar: **`>= 9.6 / 10`**)
+- **Goal Reference**: `GOAL-13` in [GOALS.json](./GOALS.json)
 
 ## Target Stories & Owners
-- `KG-120` (P0) Ch.2 *Mossy Aqueduct* bespoke 4-layer seamless `mod 480` pixel parallax (`art-agent`)
-- `KG-121` (P0) Ch.3 *Sunset Harbor* bespoke 4-layer seamless `mod 480` pixel parallax (`art-agent`)
-- `KG-122` (P0) Ch.4 *Sakura Bridge* bespoke 4-layer seamless `mod 480` pixel parallax (`art-agent`)
-- `KG-123` (P0) Ch.5 *Golden Belfry* bespoke 4-layer seamless `mod 480` pixel parallax (`art-agent`)
-- `KG-124` (P1) Ch.2, Ch.3 & Ch.4 custom 16-bit AI key art story cards (`story_ch2_aqueduct.png`, `story_ch3_harbor.png`, `story_ch4_sakura.png` + `_hd.png`) + bilingual `EN`/`VI` Ch.2–5 pre-boss banter (`po-agent` + `dev-agent`)
+- `KG-130` (P0) 2× Larger Scrollable Woodland Sanctuary (`960×540` world — 4 seamless themed zones, deadzone follow camera, signpost quick-jump, full `1×/1.5×/2×` zoom + 1-finger pan)
+- `KG-131` (P1) Multi-Species Tree Pack (`trees_sheet.png`: Birch, Willow, Sakura, Autumn Maple, Tall Pine w/ species-specific shake loot)
+- `KG-132` (P1) Cozy Cat Cottage, Arched Pond Bridge & Flower Archway (`buildings_sheet.png` — tap cottage door for warm window glow & chimney puff!)
+- `KG-133` (P1) 16 New Placeable Interactive Decorations (`decor_sheet_2.png` — **24 total decor items** w/ cat AI!)
+- `KG-134` (P1) Expanded Animated Wildlife (`critters_sheet_2.png`: Squirrel, Shoreline Crab, Duckling pair)
+- `KG-135` (P2) 3-Page Categorized Decor Shop (`All / Cozy / Nature / Fun`) + Flip-X mirror button + slim `package_itch.py` (skip `*_hd.png`)

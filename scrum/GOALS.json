@@ -2,8 +2,8 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.11.0",
-  "currentSprint": 12,
+  "version": "0.12.0",
+  "currentSprint": 13,
   "totalSprintsPlanned": 18,
   "autoEvolveThreshold": 25,
   "goals": [
@@ -161,7 +161,7 @@
       "id": "GOAL-12",
       "sprint": 12,
       "name": "Bespoke Parallax Art Engine — Unique Hand-Pixelled Parallax Layers for Ch.2–Ch.5 (No Tints!) & Ch.2–4 AI Story Cards",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "Unique seamless mod-480 4-layer hand-pixelled parallax backgrounds for Ch.2 Mossy Aqueduct, Ch.3 Sunset Harbor, Ch.4 Sakura Bridge & Ch.5 Golden Belfry (zero recycled tint shortcuts)",
         "Custom 16-bit AI key art comic story cards for Chapters 2, 3 & 4 cleanly downscaled to 480x270 with _hd originals archived",

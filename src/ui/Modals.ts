@@ -1319,7 +1319,7 @@ export class ModalController {
     const lang = cfg.lang;
 
     const addRow = (rowIdx: number, label: string, valueText: string, onMinus?: () => void, onPlus?: () => void, onToggle?: () => void) => {
-      const ry = y + 10 + rowIdx * 18;
+      const ry = y + 6 + rowIdx * 16;
       root.add(
         fitPixelText(
           makePixelText(s, x + 22, ry, label, {
@@ -1336,7 +1336,7 @@ export class ModalController {
             x: x + 280,
             y: ry,
             w: 122,
-            h: 15,
+            h: 14,
             label: valueText,
             fontSize: 6,
             fillHex: 0x456b58,
@@ -1353,7 +1353,7 @@ export class ModalController {
             x: x + 234,
             y: ry,
             w: 24,
-            h: 15,
+            h: 14,
             label: '-',
             fontSize: 8,
             onClick: () => {
@@ -1377,7 +1377,7 @@ export class ModalController {
             x: x + 326,
             y: ry,
             w: 24,
-            h: 15,
+            h: 14,
             label: '+',
             fontSize: 8,
             onClick: () => {
@@ -1439,7 +1439,7 @@ export class ModalController {
     });
 
     // Row 7: split side-by-side Language (EN/VI) and GLSL Shader toggle
-    const row7Y = y + 10 + 7 * 18;
+    const row7Y = y + 6 + 7 * 16;
     root.add(
       fitPixelText(
         makePixelText(s, x + 22, row7Y, `${t(lang, 'lang')} / FX`, {
@@ -1455,7 +1455,7 @@ export class ModalController {
         x: x + 247,
         y: row7Y,
         w: 58,
-        h: 15,
+        h: 14,
         label: lang === 'vi' ? 'VI' : 'EN',
         fontSize: 6,
         fillHex: 0x456b58,
@@ -1471,7 +1471,7 @@ export class ModalController {
         x: x + 311,
         y: row7Y,
         w: 62,
-        h: 15,
+        h: 14,
         label: `GLSL: ${cfg.shadersEnabled ? 'ON' : 'OFF'}`,
         fontSize: 5.5,
         fillHex: cfg.shadersEnabled ? 0x524b82 : 0x423a42,
@@ -1483,65 +1483,76 @@ export class ModalController {
       }),
     );
 
-    // Bottom action strip (6 evenly fitted buttons across 404px usable width: Prologue, Ending, Save, Export, Import, Reset)
-    const by = y + 161;
+    // Subtle divider between settings toggles and Story Replay / Save tools
+    const divG = s.add.graphics();
+    divG.fillStyle(0x6e4a35, 0.7);
+    divG.fillRect(x + 6, y + 129, 392, 1);
+    root.add(divG);
+
+    // Story Replay row: PROLOGUE | CH.2 | CH.3 | CH.4 | ENDING (generous widths => native 13px, letterSpacing: 0!)
+    const sy = y + 140;
     root.add(
-      makeWoodButton(s, {
-        x: x + 30,
-        y: by,
-        w: 60,
-        h: 20,
-        label: lang === 'vi' ? 'MỞ ĐẦU' : 'PROLOGUE',
-        fontSize: 5.5,
-        fillHex: 0x5c4230,
-        onClick: () => {
-          this.close();
-          transitionToScene(s, 'StoryScene', { nextScene: 'GardenScene', mode: 'prologue' }, 'bayer');
-        },
+      makePixelText(s, x + 8, sy, `${t(lang, 'story')}:`, {
+        font: 'pixel_sm_outline',
+        size: 13,
+        color: '#ffd57a',
+        originX: 0,
+        originY: 0.5,
+        letterSpacing: 0,
       }),
     );
+    const storyBtns: { mode: 'prologue' | 'ch2' | 'ch3' | 'ch4' | 'ending'; label: string; cx: number; w: number; fill: number; border?: number }[] = [
+      { mode: 'prologue', label: lang === 'vi' ? 'MỞ ĐẦU' : 'PROLOGUE', cx: x + 98, w: 76, fill: 0x5c4230 },
+      { mode: 'ch2', label: t(lang, 'storyCh2'), cx: x + 169, w: 54, fill: 0x3b6352 },
+      { mode: 'ch3', label: t(lang, 'storyCh3'), cx: x + 229, w: 54, fill: 0x3a5a75 },
+      { mode: 'ch4', label: t(lang, 'storyCh4'), cx: x + 289, w: 54, fill: 0x70435b },
+      { mode: 'ending', label: lang === 'vi' ? 'ĐẠI TIỆC' : 'ENDING', cx: x + 360, w: 76, fill: 0x6b4730, border: 0xf5c242 },
+    ];
+    for (const sb of storyBtns) {
+      root.add(
+        makeWoodButton(s, {
+          x: sb.cx,
+          y: sy,
+          w: sb.w,
+          h: 16,
+          label: sb.label,
+          fontSize: 6,
+          fillHex: sb.fill,
+          borderHex: sb.border ?? 0xa87549,
+          onClick: () => {
+            this.close();
+            transitionToScene(s, 'StoryScene', { nextScene: 'GardenScene', mode: sb.mode }, 'bayer');
+          },
+        }),
+      );
+    }
 
+    // Bottom Save / Data action strip (4 spacious buttons across x+6..x+398, native 13px, letterSpacing: 0)
+    const by = y + 162;
     root.add(
       makeWoodButton(s, {
-        x: x + 93,
+        x: x + 48,
         y: by,
-        w: 58,
-        h: 20,
-        label: lang === 'vi' ? 'ĐẠI TIỆC' : 'ENDING',
-        fontSize: 5.5,
-        fillHex: 0x6b4730,
-        borderHex: 0xf5c242,
-        onClick: () => {
-          this.close();
-          transitionToScene(s, 'StoryScene', { nextScene: 'GardenScene', mode: 'ending' }, 'bayer');
-        },
-      }),
-    );
-
-    root.add(
-      makeWoodButton(s, {
-        x: x + 152,
-        y: by,
-        w: 52,
-        h: 20,
+        w: 84,
+        h: 18,
         label: lang === 'vi' ? 'LƯU' : 'SAVE',
-        fontSize: 5.5,
+        fontSize: 6,
         fillHex: 0x3d734b,
         onClick: () => {
           store.saveNow();
-          spawnFloatingText(s, x + 152, by - 14, t(lang, 'saved'), '#9ef0a6', 8);
+          spawnFloatingText(s, x + 48, by - 14, t(lang, 'saved'), '#9ef0a6', 8);
         },
       }),
     );
 
     root.add(
       makeWoodButton(s, {
-        x: x + 211,
+        x: x + 140,
         y: by,
-        w: 58,
-        h: 20,
+        w: 88,
+        h: 18,
         label: lang === 'vi' ? 'XUẤT' : 'EXPORT',
-        fontSize: 5.5,
+        fontSize: 6,
         fillHex: 0x2f6278,
         hoverHex: 0x3e7d99,
         borderHex: 0x8adce3,
@@ -1566,7 +1577,7 @@ export class ModalController {
             }
             spawnFloatingText(
               s,
-              x + 211,
+              x + 140,
               by - 14,
               lang === 'vi' ? 'ĐÃ XUẤT!' : 'EXPORTED!',
               '#9ce8f0',
@@ -1581,12 +1592,12 @@ export class ModalController {
 
     root.add(
       makeWoodButton(s, {
-        x: x + 273,
+        x: x + 234,
         y: by,
-        w: 58,
-        h: 20,
+        w: 88,
+        h: 18,
         label: lang === 'vi' ? 'NHẬP' : 'IMPORT',
-        fontSize: 5.5,
+        fontSize: 6,
         fillHex: 0x3a5478,
         hoverHex: 0x4c6e9c,
         borderHex: 0xa6c8f5,
@@ -1609,7 +1620,7 @@ export class ModalController {
                     sound.levelUp();
                     spawnFloatingText(
                       s,
-                      x + 273,
+                      x + 234,
                       by - 14,
                       lang === 'vi' ? 'ĐÃ NHẬP SAVE!' : 'IMPORTED!',
                       '#9ef0a6',
@@ -1621,7 +1632,7 @@ export class ModalController {
                     sound.mothBonk();
                     spawnFloatingText(
                       s,
-                      x + 273,
+                      x + 234,
                       by - 14,
                       lang === 'vi' ? 'FILE LỖI!' : 'INVALID JSON!',
                       '#ff8882',
@@ -1644,12 +1655,12 @@ export class ModalController {
 
     root.add(
       makeWoodButton(s, {
-        x: x + 355,
+        x: x + 341,
         y: by,
-        w: 98,
-        h: 20,
+        w: 114,
+        h: 18,
         label: this.resetConfirm ? t(lang, 'confirmReset') : t(lang, 'resetSave'),
-        fontSize: 5.5,
+        fontSize: 6,
         fillHex: this.resetConfirm ? 0xb82e35 : 0x733238,
         hoverHex: 0xc93b42,
         onClick: () => {

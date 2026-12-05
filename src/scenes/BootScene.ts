@@ -30,6 +30,9 @@ export class BootScene extends Phaser.Scene {
     this.load.image('art_title_hero', './assets/art/title_hero.png');
     this.load.image('art_story_crow', './assets/art/story_crow_crown.png');
     this.load.image('art_ending_feast', './assets/art/story_ending_feast.png');
+    this.load.image('story_ch2_aqueduct', './assets/art/story_ch2_aqueduct.png');
+    this.load.image('story_ch3_harbor', './assets/art/story_ch3_harbor.png');
+    this.load.image('story_ch4_sakura', './assets/art/story_ch4_sakura.png');
 
     this.load.spritesheet('meadow_tiles_hd', './assets/sprites/meadow_tiles_hd.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('pond_rim_details', './assets/sprites/pond_rim_details.png', { frameWidth: 16, frameHeight: 16 });
@@ -56,6 +59,7 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('particles', './assets/sprites/particles.png', { frameWidth: 8, frameHeight: 8 });
     this.load.spritesheet('icons', './assets/sprites/icons.png', { frameWidth: 16, frameHeight: 16 });
     this.load.spritesheet('portraits_sheet', './assets/sprites/portraits_sheet.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('boss_portraits', './assets/sprites/boss_portraits_sheet.png', { frameWidth: 32, frameHeight: 32 });
     this.load.image('portrait_mochi_crown', './assets/sprites/portrait_mochi_crown.png');
     this.load.spritesheet('decor_sheet', './assets/sprites/decor_sheet.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('emotes_sheet', './assets/sprites/emotes_sheet.png', { frameWidth: 16, frameHeight: 16 });
@@ -72,6 +76,11 @@ export class BootScene extends Phaser.Scene {
     this.load.image('bg_castle_far', './assets/bg/castle_far.png');
     this.load.image('bg_castle_mid', './assets/bg/castle_mid.png');
     this.load.image('bg_brick_road', './assets/bg/brick_road.png');
+    for (const ch of [2, 3, 4, 5] as const) {
+      this.load.image(`bg_ch${ch}_far`, `./assets/bg/bg_ch${ch}_far.png`);
+      this.load.image(`bg_ch${ch}_mid`, `./assets/bg/bg_ch${ch}_mid.png`);
+      this.load.image(`bg_ch${ch}_road`, `./assets/bg/bg_ch${ch}_road.png`);
+    }
   }
 
   create(): void {

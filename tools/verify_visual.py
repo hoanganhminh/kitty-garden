@@ -187,6 +187,33 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "06b_battle_finale.png"))
             print("Saved 06b_battle_finale.png")
 
+            # Bespoke Ch.2 Mossy Aqueduct (ch2_3, stageIdx 5) + King Mudslime boss banter
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('BattleScene', { stageIdx: 5 })")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.spawnBoss)", timeout=10000)
+            page.wait_for_timeout(850)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.spawnBoss('king_slime')")
+            page.wait_for_timeout(420)
+            page.screenshot(path=str(OUT_DIR / "16_battle_ch2_aqueduct.png"))
+            print("Saved 16_battle_ch2_aqueduct.png")
+
+            # Bespoke Ch.3 Sunset Harbor (ch3_3, stageIdx 8) + Admiral Pinch boss banter
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('BattleScene', { stageIdx: 8 })")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.spawnBoss)", timeout=10000)
+            page.wait_for_timeout(850)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.spawnBoss('admiral_crab')")
+            page.wait_for_timeout(420)
+            page.screenshot(path=str(OUT_DIR / "17_battle_ch3_harbor.png"))
+            print("Saved 17_battle_ch3_harbor.png")
+
+            # Bespoke Ch.4 Sakura Bridge (ch4_3, stageIdx 11) + Ronin Raccoon boss banter
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('BattleScene', { stageIdx: 11 })")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.spawnBoss)", timeout=10000)
+            page.wait_for_timeout(850)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.spawnBoss('ronin_raccoon')")
+            page.wait_for_timeout(420)
+            page.screenshot(path=str(OUT_DIR / "18_battle_ch4_sakura.png"))
+            print("Saved 18_battle_ch4_sakura.png")
+
             # Switch to FireflyScene (Dusk Firefly Catcher twilight clearing mini-game!)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.go('FireflyScene')")
             page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.finishDemo)", timeout=10000)
@@ -219,6 +246,20 @@ def main() -> int:
             # Restore English before capturing ending story scene
             page.evaluate("window.__kittyDebug && window.__kittyDebug.setLang('en')")
             page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.go)", timeout=10000)
+            page.wait_for_timeout(450)
+
+            # Capture Ch.4 Sakura Bridge story card (beat index 1 = Ronin Raccoon boss portrait!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('StoryScene', { mode: 'ch4', nextScene: 'GardenScene' })")
+            page.wait_for_timeout(1600)
+            page.keyboard.press("Space")
+            page.wait_for_timeout(140)
+            page.keyboard.press("Space")
+            page.wait_for_timeout(260)
+            page.screenshot(path=str(OUT_DIR / "19_story_ch4_sakura.png"))
+            print("Saved 19_story_ch4_sakura.png")
+            # Exit Ch.4 story back to GardenScene via SKIP button (852, 494) before launching ending
+            page.mouse.click(852, 494)
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.setTouchMode)", timeout=10000)
             page.wait_for_timeout(450)
 
             # Switch to Sunset Sardine Feast Ending StoryScene (advance to beat 2 Mochi & reveal full text!)
@@ -263,7 +304,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 21 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 25 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 
