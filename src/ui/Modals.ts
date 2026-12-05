@@ -1816,7 +1816,7 @@ export class ModalController {
     divG.fillRect(x + 6, y + 129, 392, 1);
     root.add(divG);
 
-    // Story Replay row: PROLOGUE | CH.2 | CH.3 | CH.4 | ENDING (STORY:=33px, TRUYỆN:=38px -> 21px/16px gap before x+60!)
+    // Story Replay row: PROLOGUE | CH.2 | CH.3 | CH.4 | ENDING | CH.6 | CH.7 (TRUYỆN:=37px -> 9px gap before x+52!)
     const sy = y + 140;
     root.add(
       makePixelText(s, x + 6, sy, `${t(lang, 'story')}:`, {
@@ -1828,12 +1828,14 @@ export class ModalController {
         letterSpacing: 0,
       }),
     );
-    const storyBtns: { mode: 'prologue' | 'ch2' | 'ch3' | 'ch4' | 'ending'; label: string; cx: number; w: number; fill: number; border?: number }[] = [
-      { mode: 'prologue', label: lang === 'vi' ? 'MỞ ĐẦU' : 'PROLOGUE', cx: x + 98, w: 76, fill: 0x5c4230 },
-      { mode: 'ch2', label: t(lang, 'storyCh2'), cx: x + 169, w: 54, fill: 0x3b6352 },
-      { mode: 'ch3', label: t(lang, 'storyCh3'), cx: x + 229, w: 54, fill: 0x3a5a75 },
-      { mode: 'ch4', label: t(lang, 'storyCh4'), cx: x + 289, w: 54, fill: 0x70435b },
-      { mode: 'ending', label: lang === 'vi' ? 'ĐẠI TIỆC' : 'ENDING', cx: x + 360, w: 76, fill: 0x6b4730, border: 0xf5c242 },
+    const storyBtns: { mode: 'prologue' | 'ch2' | 'ch3' | 'ch4' | 'ending' | 'ch6' | 'ch7'; label: string; cx: number; w: number; fill: number; border?: number }[] = [
+      { mode: 'prologue', label: lang === 'vi' ? 'MỞ ĐẦU' : 'PROLOGUE', cx: x + 83, w: 62, fill: 0x5c4230 },
+      { mode: 'ch2', label: t(lang, 'storyCh2'), cx: x + 138, w: 40, fill: 0x3b6352 },
+      { mode: 'ch3', label: t(lang, 'storyCh3'), cx: x + 182, w: 40, fill: 0x3a5a75 },
+      { mode: 'ch4', label: t(lang, 'storyCh4'), cx: x + 226, w: 40, fill: 0x70435b },
+      { mode: 'ending', label: lang === 'vi' ? 'ĐẠI TIỆC' : 'ENDING', cx: x + 279, w: 58, fill: 0x6b4730, border: 0xf5c242 },
+      { mode: 'ch6', label: t(lang, 'storyCh6'), cx: x + 332, w: 40, fill: 0x7a3428, border: 0xff9c54 },
+      { mode: 'ch7', label: t(lang, 'storyCh7'), cx: x + 377, w: 42, fill: 0x2a5670, border: 0x8ce8ff },
     ];
     for (const sb of storyBtns) {
       root.add(

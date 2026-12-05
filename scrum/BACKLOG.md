@@ -114,12 +114,12 @@ Priority: `P0` Critical | `P1` High | `P2` Medium | `P3` Delight / Polish
 - [x] `KG-143` (P2) **Cozy Cat Sleep, Stretch & Biscuit-Knead Garden States** — Autonomous cat FSM expansion: curling up to nap on cushions/blankets (`zZ` emotes), big-stretch bows, happy paw-kneading after feeding & playful butterfly chasing
 - [x] `KG-144` (P2) **Bilingual Cat Personality Bios & Reactive Idle Barks** — Short witty `EN`/`VI` speech barks reacting to weather, time of day, nearby props & pair buddies with anti-repeat cooldown pool
 
-## Planned — Sprint 15 (`GOAL-15`: Campaign Expansion Pt.1 — Chapters 6–7, 21 Total Stages)
-- [ ] `KG-150` (P0) **Chapter 6 *Volcano Forge* (Stages `6-1..6-3`) + Bespoke Parallax** — Seamless `mod 480` 4-layer volcanic caldera background (ember-lit sunset dome, magma viaducts, smithy anvil silhouettes, basalt bridge w/ rising sparks & soft `fillCircle` heat glows)
-- [ ] `KG-151` (P0) **Chapter 7 *Frost Glacier* (Stages `7-1..7-3` — 21 Total!) + Bespoke Parallax** — Seamless `mod 480` 4-layer aurora twilight background (mint-violet northern lights Bayer sky, jagged crystal peaks, icebound ship mast, snow-dusted timber causeway w/ falling pixel flakes)
-- [ ] `KG-152` (P1) **4 New Regular Enemies (`enemies_sheet_2.png`)** — *Ember Beetle* (armored shell), *Cinder Imp* (fast leaping spark), *Frost Puffin* (ranged chilling snowball slow) & *Glacier Walrus* (heavy knockback-resistant tank) w/ walk/attack/hit frames
-- [ ] `KG-153` (P1) **2 New Unique Chapter Bosses (`bosses_sheet_2.png`)** — **Magma Tortoise *Pyroclast*** (Ch.6-3: fiery shell-slam AoE wave + armor state) & **Yeti Penguin *Lord Shiver*** (Ch.7-3: freezing gale pushback + sliding belly charge)
-- [ ] `KG-154` (P2) **Ch.6–7 AI Story Comic Cards, Banter & Balance Tests** — Custom 16-bit key art cards via `image-generator` (*Volcano Forge* & *Frost Glacier*), bilingual pre-boss banter, Vitest economy/HP curve tests (Stages 1–21) & 2 boss achievements
+## Completed — Sprint 15 (`GOAL-15`: Campaign Expansion Pt.1 — Chapters 6–7, 21 Total Stages)
+- [x] `KG-150` (P0) **Chapter 6 *Volcano Forge* (Stages `6-1..6-3`) + Bespoke Parallax** — Seamless `mod 480` 4-layer volcanic caldera background (ember-lit sunset dome, magma viaducts, smithy anvil silhouettes, basalt bridge w/ rising sparks & soft `fillCircle` heat glows)
+- [x] `KG-151` (P0) **Chapter 7 *Frost Glacier* (Stages `7-1..7-3` — 21 Total!) + Bespoke Parallax** — Seamless `mod 480` 4-layer aurora twilight background (mint-violet northern lights Bayer sky, jagged crystal peaks, icebound ship mast, snow-dusted timber causeway w/ falling pixel flakes)
+- [x] `KG-152` (P1) **4 New Regular Enemies (`enemies_sheet_2.png`)** — *Ember Beetle* (armored shell), *Cinder Imp* (fast leaping spark), *Frost Puffin* (ranged chilling snowball slow) & *Glacier Walrus* (heavy knockback-resistant tank) w/ walk/attack/hit frames
+- [x] `KG-153` (P1) **2 New Unique Chapter Bosses (`bosses_sheet_2.png`)** — **Magma Tortoise *Pyroclast*** (Ch.6-3: fiery shell-slam AoE wave + armor state) & **Yeti Penguin *Lord Shiver*** (Ch.7-3: freezing gale pushback + sliding belly charge)
+- [x] `KG-154` (P2) **Ch.6–7 AI Story Comic Cards, Banter & Balance Tests** — Custom 16-bit key art cards via `image-generator` (*Volcano Forge* & *Frost Glacier*), bilingual pre-boss banter, Vitest economy/HP curve tests (Stages 1–21) & 2 boss achievements
 
 ## Planned — Sprint 16 (`GOAL-16`: Campaign Expansion Pt.2 — Chapters 8–10, 30 Total Stages + Boss Rush!)
 - [ ] `KG-160` (P0) **Chapter 8 *Starlight Ruin* (Stages `8-1..8-3`) + Bespoke Parallax** — Seamless `mod 480` 4-layer astral observatory background (nebula Bayer sky, shattered marble columns, rotating brass astrolabe rings & glowing runestone bridge)

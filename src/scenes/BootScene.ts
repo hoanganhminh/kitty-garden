@@ -33,6 +33,8 @@ export class BootScene extends Phaser.Scene {
     this.load.image('story_ch2_aqueduct', './assets/art/story_ch2_aqueduct.png');
     this.load.image('story_ch3_harbor', './assets/art/story_ch3_harbor.png');
     this.load.image('story_ch4_sakura', './assets/art/story_ch4_sakura.png');
+    this.load.image('story_ch6_volcano', './assets/art/story_ch6_volcano.png');
+    this.load.image('story_ch7_glacier', './assets/art/story_ch7_glacier.png');
 
     this.load.spritesheet('meadow_tiles_hd', './assets/sprites/meadow_tiles_hd.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('pond_rim_details', './assets/sprites/pond_rim_details.png', { frameWidth: 16, frameHeight: 16 });
@@ -45,7 +47,9 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('weapons_sheet_2', './assets/sprites/weapons_sheet_2.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('bento_icons', './assets/sprites/bento_icons.png', { frameWidth: 16, frameHeight: 16 });
     this.load.spritesheet('enemies_sheet', './assets/sprites/enemies_sheet.png', { frameWidth: 36, frameHeight: 36 });
+    this.load.spritesheet('enemies_2', './assets/sprites/enemies_sheet_2.png', { frameWidth: 36, frameHeight: 36 });
     this.load.spritesheet('bosses_sheet', './assets/sprites/bosses_sheet.png', { frameWidth: 36, frameHeight: 36 });
+    this.load.spritesheet('bosses_2', './assets/sprites/bosses_sheet_2.png', { frameWidth: 36, frameHeight: 36 });
     this.load.image('sardine_cannon', './assets/sprites/sardine_cannon.png');
     this.load.spritesheet('fish_sheet', './assets/sprites/fish_sheet.png', { frameWidth: 24, frameHeight: 16 });
     this.load.spritesheet('fish_sheet_2', './assets/sprites/fish_sheet_2.png', { frameWidth: 24, frameHeight: 16 });
@@ -60,6 +64,7 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('icons', './assets/sprites/icons.png', { frameWidth: 16, frameHeight: 16 });
     this.load.spritesheet('portraits_sheet', './assets/sprites/portraits_sheet.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('boss_portraits', './assets/sprites/boss_portraits_sheet.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('boss_portraits_2', './assets/sprites/boss_portraits_2.png', { frameWidth: 32, frameHeight: 32 });
     this.load.image('portrait_mochi_crown', './assets/sprites/portrait_mochi_crown.png');
     this.load.spritesheet('decor_sheet', './assets/sprites/decor_sheet.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('decor_2', './assets/sprites/decor_sheet_2.png', { frameWidth: 32, frameHeight: 32 });
@@ -80,7 +85,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image('bg_castle_far', './assets/bg/castle_far.png');
     this.load.image('bg_castle_mid', './assets/bg/castle_mid.png');
     this.load.image('bg_brick_road', './assets/bg/brick_road.png');
-    for (const ch of [2, 3, 4, 5] as const) {
+    for (const ch of [2, 3, 4, 5, 6, 7] as const) {
       this.load.image(`bg_ch${ch}_far`, `./assets/bg/bg_ch${ch}_far.png`);
       this.load.image(`bg_ch${ch}_mid`, `./assets/bg/bg_ch${ch}_mid.png`);
       this.load.image(`bg_ch${ch}_road`, `./assets/bg/bg_ch${ch}_road.png`);

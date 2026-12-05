@@ -16,6 +16,8 @@ import {
   CH2_AQUEDUCT_BEATS,
   CH3_HARBOR_BEATS,
   CH4_SAKURA_BEATS,
+  CH6_VOLCANO_BEATS,
+  CH7_GLACIER_BEATS,
   ENDING_FEAST_BEATS,
   PROLOGUE_BEATS,
   VICTORY_STORY_CH1,
@@ -39,6 +41,9 @@ import {
   stepZoomByWheel,
 } from '../src/systems/cameraZoom.ts';
 import {
+  applyChillSpeed,
+  applyEnemyArmor,
+  applyKnockbackResist,
   buildEndlessWave,
   calculateAttackDamage,
   calculateCannonDamage,
@@ -850,9 +855,9 @@ describe('Fishing Expansion (Biomes, Gear, Variants, Treasure & Achievements)', 
 });
 
 describe('Campaign Expansion, Endless Mode, Cat Cannon & Ending Story', () => {
-  it('defines 5 chapters, 15 stages (3 per chapter), X-3 chapter bosses, and King Mudslime splitting', () => {
-    expect(CHAPTERS).toHaveLength(5);
-    expect(STAGES).toHaveLength(15);
+  it('defines 7 chapters, 21 stages (3 per chapter), X-3 chapter bosses, and King Mudslime splitting', () => {
+    expect(CHAPTERS).toHaveLength(7);
+    expect(STAGES).toHaveLength(21);
 
     const expectedBosses = [
       'baron_crow',
@@ -860,9 +865,11 @@ describe('Campaign Expansion, Endless Mode, Cat Cannon & Ending Story', () => {
       'admiral_crab',
       'ronin_raccoon',
       'emperor_seagull',
+      'magma_tortoise',
+      'yeti_penguin',
     ] as const;
 
-    for (let ch = 1; ch <= 5; ch++) {
+    for (let ch = 1; ch <= 7; ch++) {
       const chMeta = CHAPTERS[ch - 1];
       expect(chMeta.id).toBe(ch);
       expect(chMeta.name.trim().length).toBeGreaterThan(0);
@@ -893,7 +900,15 @@ describe('Campaign Expansion, Endless Mode, Cat Cannon & Ending Story', () => {
     expect(w5[0].hpScale).toBeGreaterThan(w2[0].hpScale);
     expect(w5[0].atkScale).toBeGreaterThan(w2[0].atkScale);
 
-    const bosses = ['baron_crow', 'king_slime', 'admiral_crab', 'ronin_raccoon', 'emperor_seagull'] as const;
+    const bosses = [
+      'baron_crow',
+      'king_slime',
+      'admiral_crab',
+      'ronin_raccoon',
+      'emperor_seagull',
+      'magma_tortoise',
+      'yeti_penguin',
+    ] as const;
     for (const nonBossWave of [1, 2, 4, 5]) {
       const entries = buildEndlessWave(nonBossWave);
       expect(entries.some((e) => (bosses as readonly string[]).includes(e.enemyId))).toBe(false);
@@ -905,7 +920,9 @@ describe('Campaign Expansion, Endless Mode, Cat Cannon & Ending Story', () => {
       [9, 'admiral_crab'],
       [12, 'ronin_raccoon'],
       [15, 'emperor_seagull'],
-      [18, 'baron_crow'],
+      [18, 'magma_tortoise'],
+      [21, 'yeti_penguin'],
+      [24, 'baron_crow'],
     ];
     for (const [waveNum, bossId] of rotationChecks) {
       const entries = buildEndlessWave(waveNum);
@@ -1100,8 +1117,8 @@ describe('Wardrobe Expansion, Cat Roster, Bentos & Hibachi Fish Grill', () => {
     expect(practiceFeast.bonusCoins).toBeLessThan(legendFeast.bonusCoins);
   });
 
-  it('has 27 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
-    expect(ACHIEVEMENTS).toHaveLength(27);
+  it('has 29 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
+    expect(ACHIEVEMENTS).toHaveLength(29);
 
     const s = createInitialGameState();
     // Initial non-'none' cosmetics = 2 (knight_helm, knight_sword). Add 5 more -> 7 (still locked)
@@ -1431,6 +1448,8 @@ describe('BMFont Glyph Coverage & Vietnamese Typography Integrity', () => {
         CH2_AQUEDUCT_BEATS,
         CH3_HARBOR_BEATS,
         CH4_SAKURA_BEATS,
+        CH6_VOLCANO_BEATS,
+        CH7_GLACIER_BEATS,
         ENDING_FEAST_BEATS,
         BOSS_BANTER_BY_CHAPTER,
         CAT_BREEDS,
@@ -1636,11 +1655,11 @@ describe('Sprint 12 Bespoke Biomes, Chapter Story Arcs & Boss Banter', () => {
     }
   });
 
-  it('validates BOSS_BANTER_BY_CHAPTER covers chapters 1..5 with valid boss portraits & EN/VI lines', () => {
+  it('validates BOSS_BANTER_BY_CHAPTER covers chapters 1..7 with valid boss portraits & EN/VI lines', () => {
     const keys = Object.keys(BOSS_BANTER_BY_CHAPTER).map(Number).sort((a, b) => a - b);
-    expect(keys).toEqual([1, 2, 3, 4, 5]);
+    expect(keys).toEqual([1, 2, 3, 4, 5, 6, 7]);
 
-    for (const ch of [1, 2, 3, 4, 5]) {
+    for (const ch of [1, 2, 3, 4, 5, 6, 7]) {
       const entry = BOSS_BANTER_BY_CHAPTER[ch];
       expect(entry.speakerEn.trim().length, `ch${ch} speakerEn`).toBeGreaterThan(0);
       expect(entry.speakerVi.trim().length, `ch${ch} speakerVi`).toBeGreaterThan(0);
@@ -1648,11 +1667,19 @@ describe('Sprint 12 Bespoke Biomes, Chapter Story Arcs & Boss Banter', () => {
       expect(entry.lineVi.trim().length, `ch${ch} lineVi`).toBeGreaterThan(0);
       expect(Number.isInteger(entry.portraitFrame)).toBe(true);
       expect(entry.portraitFrame).toBeGreaterThanOrEqual(0);
-      const maxFrame = entry.portraitSheet === 'boss_portraits' ? 3 : 7;
+      const maxFrame =
+        entry.portraitSheet === 'boss_portraits_2'
+          ? 1
+          : entry.portraitSheet === 'boss_portraits'
+            ? 3
+            : 7;
       expect(entry.portraitFrame, `ch${ch} frame`).toBeLessThanOrEqual(maxFrame);
-      if (ch >= 2) {
+      if (ch >= 2 && ch <= 5) {
         expect(entry.portraitSheet, `ch${ch} uses boss_portraits`).toBe('boss_portraits');
         expect(entry.portraitFrame, `ch${ch} boss bust index`).toBe(ch - 2);
+      } else if (ch >= 6) {
+        expect(entry.portraitSheet, `ch${ch} uses boss_portraits_2`).toBe('boss_portraits_2');
+        expect(entry.portraitFrame, `ch${ch} boss_2 bust index`).toBe(ch - 6);
       }
     }
   });
@@ -2185,5 +2212,179 @@ describe('Sprint 14 Lily Pad Hop, Pair Bonds, Cat Barks & Achievements', () => {
     expect(validFloats.stats.bestLilyHopScore).toBe(412);
     expect(validFloats.stats.lilyHopGames).toBe(5);
     expect(validFloats.stats.lilyHopCrossings).toBe(9);
+  });
+});
+
+describe('Sprint 15 Campaign Expansion Pt.1 — Ch.6 Volcano Forge & Ch.7 Frost Glacier', () => {
+  const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+  it('defines 4 new enemies on enemies_2 (rows 0..3) and 2 bosses on bosses_2 (rows 0..1) with traits', () => {
+    const regulars = [
+      ['ember_beetle', 0],
+      ['cinder_imp', 1],
+      ['frost_puffin', 2],
+      ['glacier_walrus', 3],
+    ] as const;
+    for (const [id, row] of regulars) {
+      const def = ENEMIES[id];
+      expect(def.sheet, `${id} sheet`).toBe('enemies_2');
+      expect(def.rowIndex, `${id} rowIndex`).toBe(row);
+      expect(def.name.trim().length).toBeGreaterThan(0);
+      expect(def.nameVi.trim().length).toBeGreaterThan(0);
+      expect(def.isBoss).toBeFalsy();
+      expect(def.hp).toBeGreaterThan(100);
+      expect(def.atk).toBeGreaterThan(20);
+    }
+    expect(ENEMIES.ember_beetle.armor).toBeGreaterThan(0);
+    expect(ENEMIES.cinder_imp.moveSpeed).toBeGreaterThan(ENEMIES.ember_beetle.moveSpeed);
+    expect(ENEMIES.frost_puffin.attackRange).toBeGreaterThanOrEqual(50);
+    expect(ENEMIES.frost_puffin.chillSlow).toBeGreaterThan(0);
+    expect(ENEMIES.glacier_walrus.knockbackResist).toBeGreaterThanOrEqual(0.6);
+
+    expect(ENEMIES.magma_tortoise.sheet).toBe('bosses_2');
+    expect(ENEMIES.magma_tortoise.rowIndex).toBe(0);
+    expect(ENEMIES.magma_tortoise.isBoss).toBe(true);
+    expect(ENEMIES.magma_tortoise.armor).toBeGreaterThan(0);
+    expect(ENEMIES.magma_tortoise.knockbackResist).toBeGreaterThanOrEqual(0.75);
+
+    expect(ENEMIES.yeti_penguin.sheet).toBe('bosses_2');
+    expect(ENEMIES.yeti_penguin.rowIndex).toBe(1);
+    expect(ENEMIES.yeti_penguin.isBoss).toBe(true);
+    expect(ENEMIES.yeti_penguin.chillSlow).toBeGreaterThan(0);
+    expect(ENEMIES.yeti_penguin.hp).toBeGreaterThan(ENEMIES.magma_tortoise.hp);
+  });
+
+  it('maintains smooth monotonic base HP, recommended level & economy progression across all 21 stages', () => {
+    expect(STAGES).toHaveLength(21);
+    for (let i = 0; i < STAGES.length; i++) {
+      const st = STAGES[i];
+      expect(st.name.trim().length).toBeGreaterThan(0);
+      expect(st.nameVi.trim().length).toBeGreaterThan(0);
+      expect(st.waves.length).toBeGreaterThanOrEqual(4);
+      expect(st.rewardCoins).toBeGreaterThan(0);
+      expect(st.firstClearBonus).toBeGreaterThan(0);
+      for (const w of st.waves) {
+        expect(ENEMIES[w.enemyId], `${st.id} enemy ${w.enemyId}`).toBeDefined();
+        expect(w.count).toBeGreaterThan(0);
+        expect(w.spacingSec).toBeGreaterThan(0);
+      }
+      if (i > 0) {
+        const prev = STAGES[i - 1];
+        expect(st.enemyBaseHp, `${st.id} base HP > ${prev.id}`).toBeGreaterThan(prev.enemyBaseHp);
+        expect(st.recommendedLv, `${st.id} recLv > ${prev.id}`).toBeGreaterThan(prev.recommendedLv);
+      }
+    }
+
+    // Within each chapter, X-3 boss stage offers strictly higher reward & firstClearBonus than X-1 and X-2
+    for (let ch = 1; ch <= 7; ch++) {
+      const [s1, s2, s3] = STAGES.filter((s) => s.chapter === ch);
+      expect(s2.rewardCoins, `ch${ch} s2 > s1 coins`).toBeGreaterThan(s1.rewardCoins);
+      expect(s3.rewardCoins, `ch${ch} s3 > s2 coins`).toBeGreaterThan(s2.rewardCoins);
+      expect(s3.firstClearBonus, `ch${ch} s3 > s2 bonus`).toBeGreaterThan(s2.firstClearBonus);
+    }
+
+    // Chapter boss coin rewards climb cleanly from Ch.1 through Ch.7
+    for (let ch = 2; ch <= 7; ch++) {
+      const prevBoss = STAGES.find((s) => s.id === `ch${ch - 1}_3`)!;
+      const curBoss = STAGES.find((s) => s.id === `ch${ch}_3`)!;
+      expect(curBoss.rewardCoins, `ch${ch}_3 reward > ch${ch - 1}_3`).toBeGreaterThan(prevBoss.rewardCoins);
+    }
+  });
+
+  it('computes pure enemy armor, knockback resistance, chill slow, and Endless wave regular gating', () => {
+    expect(applyEnemyArmor(100, 0)).toBe(100);
+    expect(applyEnemyArmor(100, 0.25)).toBe(75);
+    expect(applyEnemyArmor(100, 0.28)).toBe(72);
+    expect(applyEnemyArmor(1, 0.75)).toBe(1);
+    expect(applyEnemyArmor(100, 99)).toBe(25); // clamped to 0.75
+    expect(applyEnemyArmor(Number.NaN, -5)).toBe(1);
+
+    expect(applyKnockbackResist(20, 0, false)).toBe(20);
+    expect(applyKnockbackResist(20, 0.35, false)).toBe(13);
+    expect(applyKnockbackResist(20, 0.7, false)).toBe(6);
+    expect(applyKnockbackResist(20, 0, true)).toBe(7); // baseline boss stability (0.65 resist)
+    expect(applyKnockbackResist(20, 0.8, true)).toBe(4); // Pyroclast 0.8 resist
+    expect(applyKnockbackResist(20, 0.75, true)).toBe(5); // Lord Shiver 0.75 resist
+
+    expect(applyChillSpeed(80, 0, 0.35)).toBe(80);
+    expect(applyChillSpeed(80, -1, 0.35)).toBe(80);
+    expect(applyChillSpeed(80, 2.0, 0.25)).toBe(60);
+    expect(applyChillSpeed(80, 2.6, 0.35)).toBe(52);
+    expect(applyChillSpeed(100, 1.5, 0.99)).toBe(35); // clamped to 0.65
+
+    // Early Endless waves stay classic (Ch.1-5 regulars); Wave 6+ rotates in Ch.6-7 enemies!
+    const earlySet = new Set(['crow', 'slime', 'crab', 'raccoon']);
+    for (const wn of [1, 2, 4, 5]) {
+      for (const ent of buildEndlessWave(wn)) {
+        expect(earlySet.has(ent.enemyId), `wave ${wn} early pool ${ent.enemyId}`).toBe(true);
+      }
+    }
+    const lateSeen = new Set<string>();
+    for (const wn of [6, 7, 8, 9, 10]) {
+      for (const ent of buildEndlessWave(wn)) lateSeen.add(ent.enemyId);
+    }
+    expect(lateSeen.has('ember_beetle') || lateSeen.has('cinder_imp')).toBe(true);
+    expect(lateSeen.has('frost_puffin') || lateSeen.has('glacier_walrus')).toBe(true);
+  });
+
+  it('unlocks magma_cracker & frost_thawer achievements via defeatedBosses or clearedStages', () => {
+    const s1 = createInitialGameState();
+    s1.stats.defeatedBosses = ['magma_tortoise'];
+    let unlocked = evaluateAchievements(s1).map((a) => a.id);
+    expect(unlocked).toContain('magma_cracker');
+    expect(unlocked).not.toContain('frost_thawer');
+
+    const s2 = createInitialGameState();
+    s2.clearedStages.push('ch7_3');
+    unlocked = evaluateAchievements(s2).map((a) => a.id);
+    expect(unlocked).toContain('frost_thawer');
+    expect(unlocked).not.toContain('magma_cracker');
+  });
+
+  it('validates CH6_VOLCANO_BEATS, CH7_GLACIER_BEATS, i18n keys, and all 11 Sprint 15 assets on disk', () => {
+    for (const k of ['storyCh6', 'storyCh7', 'storyCh6Title', 'storyCh7Title'] as const) {
+      expect(t('en', k).trim().length).toBeGreaterThan(0);
+      expect(t('vi', k).trim().length).toBeGreaterThan(0);
+    }
+
+    const arcs = [
+      { name: 'CH6_VOLCANO_BEATS', beats: CH6_VOLCANO_BEATS, art: 'story_ch6_volcano', bossFrame: 0 },
+      { name: 'CH7_GLACIER_BEATS', beats: CH7_GLACIER_BEATS, art: 'story_ch7_glacier', bossFrame: 1 },
+    ] as const;
+    for (const arc of arcs) {
+      expect(arc.beats.length).toBeGreaterThanOrEqual(3);
+      let sawBossBust = false;
+      for (const beat of arc.beats) {
+        expect(beat.artKey).toBe(arc.art);
+        expect(beat.speaker.trim().length).toBeGreaterThan(0);
+        expect(beat.speakerVi.trim().length).toBeGreaterThan(0);
+        expect(beat.text.trim().length).toBeGreaterThan(0);
+        expect(beat.textVi.trim().length).toBeGreaterThan(0);
+        if (beat.portraitSheet === 'boss_portraits_2') {
+          expect(beat.portraitFrame).toBe(arc.bossFrame);
+          sawBossBust = true;
+        }
+      }
+      expect(sawBossBust, `${arc.name} includes boss_portraits_2 beat`).toBe(true);
+    }
+
+    const requiredAssets = [
+      join('public', 'assets', 'bg', 'bg_ch6_far.png'),
+      join('public', 'assets', 'bg', 'bg_ch6_mid.png'),
+      join('public', 'assets', 'bg', 'bg_ch6_road.png'),
+      join('public', 'assets', 'bg', 'bg_ch7_far.png'),
+      join('public', 'assets', 'bg', 'bg_ch7_mid.png'),
+      join('public', 'assets', 'bg', 'bg_ch7_road.png'),
+      join('public', 'assets', 'sprites', 'enemies_sheet_2.png'),
+      join('public', 'assets', 'sprites', 'bosses_sheet_2.png'),
+      join('public', 'assets', 'sprites', 'boss_portraits_2.png'),
+      join('public', 'assets', 'art', 'story_ch6_volcano.png'),
+      join('public', 'assets', 'art', 'story_ch7_glacier.png'),
+    ];
+    for (const rel of requiredAssets) {
+      const full = join(rootDir, rel);
+      expect(existsSync(full), `missing Sprint 15 asset: ${rel}`).toBe(true);
+      expect(statSync(full).size, `empty Sprint 15 asset: ${rel}`).toBeGreaterThan(0);
+    }
   });
 });

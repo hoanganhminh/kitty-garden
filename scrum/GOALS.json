@@ -2,8 +2,8 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.14.0",
-  "currentSprint": 15,
+  "version": "0.15.0",
+  "currentSprint": 16,
   "totalSprintsPlanned": 24,
   "autoEvolveThreshold": 25,
   "goals": [
@@ -197,7 +197,7 @@
       "id": "GOAL-15",
       "sprint": 15,
       "name": "Campaign Expansion Part 1 — Chapters 6–7 (Volcano Forge & Frost Glacier, 21 Total Stages, 4 New Enemies, 2 New Bosses)",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "Stages 6-1..7-3 playable (+6 stages = 21 total) across Volcano Forge & Frost Glacier",
         "Unique seamless mod-480 4-layer bespoke parallax backgrounds & ambient particles for Ch.6 & Ch.7",

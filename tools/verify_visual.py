@@ -248,6 +248,24 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "18_battle_ch4_sakura.png"))
             print("Saved 18_battle_ch4_sakura.png")
 
+            # Bespoke Ch.6 Volcano Forge (ch6_3, stageIdx 17) + Ember Beetle + Cinder Imp + Pyroclast boss banter!
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('BattleScene', { stageIdx: 17 })")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.spawnBoss && window.__kittyDebug.spawnEnemy)", timeout=10000)
+            page.wait_for_timeout(750)
+            page.evaluate("window.__kittyDebug && (window.__kittyDebug.spawnEnemy('cinder_imp', 255), window.__kittyDebug.spawnBoss('magma_tortoise'))")
+            page.wait_for_timeout(420)
+            page.screenshot(path=str(OUT_DIR / "25_battle_ch6_volcano.png"))
+            print("Saved 25_battle_ch6_volcano.png")
+
+            # Bespoke Ch.7 Frost Glacier (ch7_3, stageIdx 20) + Frost Puffin + Glacier Walrus + Lord Shiver boss banter!
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('BattleScene', { stageIdx: 20 })")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.spawnBoss && window.__kittyDebug.spawnEnemy)", timeout=10000)
+            page.wait_for_timeout(750)
+            page.evaluate("window.__kittyDebug && (window.__kittyDebug.spawnEnemy('glacier_walrus', 258), window.__kittyDebug.spawnBoss('yeti_penguin'))")
+            page.wait_for_timeout(420)
+            page.screenshot(path=str(OUT_DIR / "26_battle_ch7_glacier.png"))
+            print("Saved 26_battle_ch7_glacier.png")
+
             # Switch to FireflyScene (Dusk Firefly Catcher twilight clearing mini-game!)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.go('FireflyScene')")
             page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.finishDemo)", timeout=10000)
@@ -306,10 +324,36 @@ def main() -> int:
             page.wait_for_timeout(260)
             page.screenshot(path=str(OUT_DIR / "19_story_ch4_sakura.png"))
             print("Saved 19_story_ch4_sakura.png")
-            # Exit Ch.4 story back to GardenScene via SKIP button (852, 494) before launching ending
+            # Exit Ch.4 story back to GardenScene via SKIP button (852, 494)
             page.mouse.click(852, 494)
             page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.setTouchMode)", timeout=10000)
             page.wait_for_timeout(450)
+
+            # Capture Ch.6 Volcano Forge AI story card (beat index 1 = Pyroclast boss portrait!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('StoryScene', { mode: 'ch6', nextScene: 'GardenScene' })")
+            page.wait_for_timeout(1500)
+            page.keyboard.press("Space")
+            page.wait_for_timeout(140)
+            page.keyboard.press("Space")
+            page.wait_for_timeout(260)
+            page.screenshot(path=str(OUT_DIR / "27_story_ch6_volcano.png"))
+            print("Saved 27_story_ch6_volcano.png")
+            page.mouse.click(852, 494)
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.setTouchMode)", timeout=10000)
+            page.wait_for_timeout(420)
+
+            # Capture Ch.7 Frost Glacier AI story card (beat index 1 = Lord Shiver boss portrait!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('StoryScene', { mode: 'ch7', nextScene: 'GardenScene' })")
+            page.wait_for_timeout(1500)
+            page.keyboard.press("Space")
+            page.wait_for_timeout(140)
+            page.keyboard.press("Space")
+            page.wait_for_timeout(260)
+            page.screenshot(path=str(OUT_DIR / "28_story_ch7_glacier.png"))
+            print("Saved 28_story_ch7_glacier.png")
+            page.mouse.click(852, 494)
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.setTouchMode)", timeout=10000)
+            page.wait_for_timeout(420)
 
             # Switch to Sunset Sardine Feast Ending StoryScene (advance to beat 2 Mochi & reveal full text!)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.go('StoryScene', { mode: 'ending', nextScene: 'GardenScene' })")
@@ -353,7 +397,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 32 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 36 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

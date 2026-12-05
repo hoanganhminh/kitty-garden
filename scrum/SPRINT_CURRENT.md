@@ -1,10 +1,13 @@
-# Current Sprint — Sprint 15 (In Progress • `GOAL-15`)
+# Current Sprint — Sprint 16 (In Progress • `GOAL-16`)
 
-> **Completed Prior Sprint**: **Sprint 14 (`v0.14.0`, `GOAL-14`) COMPLETE** — `64/64` Vitest tests, `32/32` Playwright screenshots, Mini-Game #4 *Lily Pad Hop*, 6 Cat Pair-Bond Synergies, organic cat blinks/stretches/barks, `27` achievements, evolved **`GOAL-19..24` (+30 tasks → 53 open!)**, slim **`1.87 MB`** web zip, **`9.8 / 10` visual audit**, pushed to `origin main`.
+> **Completed Prior Sprint**: **Sprint 15 (`v0.15.0`, `GOAL-15`) COMPLETE** — `69/69` Vitest tests, `36/36` Playwright screenshots, Ch.6 *Volcano Forge* & Ch.7 *Frost Glacier* (`21` total stages!), 4 new enemies + 2 bosses (*Pyroclast* & *Lord Shiver*) + `armor`/`knockbackResist`/`chillSlow` combat mechanics, 2 custom AI 16-bit story cards, `29` achievements, slim **`2.37 MB`** web zip (`6.44 MB` raw saved!), **`9.7 / 10` visual audit**, pushed to `origin main`.
 
-- **Sprint Goal**: Launch **Campaign Expansion Pt.1 — Chapters 6 & 7 (`15 → 21 Total Stages!`)**:
-  - **Ch.6 *Volcano Forge*** (`6-1..6-3`): bespoke seamless `mod 480` volcanic caldera parallax (molten magma viaducts, smithy anvils, basalt bridge w/ rising ember sparks), **Boss *Magma Tortoise Pyroclast*** (`fire slam` armored tank) + already-approved custom 16-bit AI story card (`volcano_forge_chapter_1796458689688.jpg`)!
-  - **Ch.7 *Frost Glacier*** (`7-1..7-3`): bespoke seamless `mod 480` aurora twilight glacier parallax (mint-violet northern lights, crystal ice peaks, Viking-cat ship mast, snow-dusted causeway w/ falling pixel snowflakes), **Boss *Yeti Penguin Lord Shiver*** (frozen fish-popsicle slam + freezing gale pushback!) + already-approved custom 16-bit AI story card (`frost_glacier_story_1796458689540.jpg`)!
-  - **4 brand-new regular enemies** (`enemies_sheet_2.png`: *Ember Beetle*, *Cinder Imp*, *Frost Puffin*, *Glacier Walrus*), **2 animated bosses** (`bosses_sheet_2.png`), **2 boss `32×32` dialogue portraits** (`boss_portraits_2.png`), bilingual EN/VI story arcs, pre-boss banter, economy/HP curve tests (Stages 1–21), & 2 boss achievements (`29` total!).
-- **Version Target**: `v0.15.0` (Visual Taste Bar: **`>= 9.6 / 10`**)
-- **Goal Reference**: `GOAL-15` in [GOALS.json](./GOALS.json)
+- **Sprint Goal**: Complete the **FULL 10-CHAPTER / 30-STAGE CAMPAIGN & 10 UNIQUE BOSSES** + **Boss Rush Gauntlet** + **6-Slot Squad Deck Editor**!
+  - **Ch.8 *Starlight Ruin*** (`8-1..8-3`, bespoke cosmic observatory parallax w/ brass astrolabe rings + **Boss *Grand Orbis*** Astral Owl + approved AI story card)
+  - **Ch.9 *Coral Citadel*** (`9-1..9-3`, bespoke sunken pearl reef fortress w/ sunbeam shafts + **Boss *Kraken Chef*** juggling frying pan/whisk/spatula + approved AI story card)
+  - **Ch.10 *Sky Palace*** (`10-1..10-3` — **30 TOTAL STAGES!**, bespoke golden cloud-kingdom w/ windmill airships & gilded arches + **Boss *Aurelion Whisker*** Fluffy Celestial Cat-Dragon + approved AI story card)
+  - **4 new regular enemies** (`enemies_sheet_3.png`: *Astral Moth*, *Starlight Golem*, *Reef Lancer*, *Cloud Griffin* — **19 total enemies!**), **3 bosses** (`bosses_sheet_3.png` — **10 total bosses!**), **3 boss `32×32` portraits** (`boss_portraits_3.png` — **18 total portraits!**)
+  - **Boss Rush Gauntlet (`src/systems/bossRushSim.ts`)** — back-to-back **all-10-bosses** marathon w/ grilled sardine snack heals between bosses, split timer & persisted `bestBossRushTimeSec` / `bestBossRushCleared`!
+  - **6-Slot Squad Deck Editor** — toggle/order up to 6 active battle cats in `Modals.ts` (`Cats` tab) w/ live energy curve & 2 presets, plus **3 new achievements** (`32` total!).
+- **Version Target**: `v0.16.0` (Visual Taste Bar: **`>= 9.6 / 10`**)
+- **Goal Reference**: `GOAL-16` in [GOALS.json](./GOALS.json)

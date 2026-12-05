@@ -240,7 +240,7 @@ export class SoundEngine {
     osc.stop(now + duration + 0.02);
   }
 
-  private noise(duration: number, filterHz: number, volume: number, q = 1.2): void {
+  private noise(duration: number, filterHz: number, volume: number, q = 1.2, delaySec = 0): void {
     if (!this.ctx || volume <= 0.001) return;
     const sampleRate = this.ctx.sampleRate;
     const length = Math.max(1, Math.floor(sampleRate * duration));
@@ -256,7 +256,7 @@ export class SoundEngine {
     filter.Q.value = q;
 
     const gain = this.ctx.createGain();
-    const now = this.ctx.currentTime;
+    const now = this.ctx.currentTime + delaySec;
     gain.gain.setValueAtTime(volume, now);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
@@ -379,6 +379,30 @@ export class SoundEngine {
   mothBonk(): void {
     const g = this.sfxGain();
     this.tone(210, 0.14, 'sawtooth', g * 0.1, 0.005, 120);
+  }
+
+  fireSlam(): void {
+    const g = this.sfxGain();
+    // Deep volcanic stomp + warm ember crackle
+    this.tone(135, 0.26, 'sawtooth', g * 0.22, 0.005, 48);
+    this.tone(92, 0.3, 'triangle', g * 0.24, 0.004, 42);
+    this.noise(0.22, 680, g * 0.22, 0.8);
+    this.noise(0.14, 2100, g * 0.1, 1.8, 0.05);
+  }
+
+  frostGale(): void {
+    const g = this.sfxGain();
+    // Crisp popsicle smash + sparkling icy wind shimmer
+    this.noise(0.26, 2600, g * 0.18, 1.2);
+    this.tone(1174, 0.14, 'triangle', g * 0.14, 0.004, 880);
+    this.tone(1568, 0.16, 'sine', g * 0.12, 0.005, 1046, 0.045);
+    this.tone(180, 0.18, 'triangle', g * 0.18, 0.004, 72);
+  }
+
+  snowballHit(): void {
+    const g = this.sfxGain();
+    this.noise(0.08, 3000, g * 0.1, 1.6);
+    this.tone(988, 0.07, 'sine', g * 0.09, 0.003, 660);
   }
 }
 

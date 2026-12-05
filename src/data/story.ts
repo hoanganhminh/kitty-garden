@@ -5,8 +5,11 @@
  *
  * Portrait indices in `boss_portraits_sheet.png` (`portraitSheet: 'boss_portraits'`):
  * 0 = king_slime, 1 = admiral_crab, 2 = ronin_raccoon, 3 = emperor_seagull
+ *
+ * Portrait indices in `boss_portraits_sheet_2.png` (`portraitSheet: 'boss_portraits_2'`):
+ * 0 = magma_tortoise (Pyroclast), 1 = yeti_penguin (Lord Shiver)
  */
-export type PortraitSheetKey = 'portraits' | 'boss_portraits';
+export type PortraitSheetKey = 'portraits' | 'boss_portraits' | 'boss_portraits_2';
 
 export type StoryArtKey =
   | 'art_story_crow'
@@ -14,7 +17,9 @@ export type StoryArtKey =
   | 'art_ending_feast'
   | 'story_ch2_aqueduct'
   | 'story_ch3_harbor'
-  | 'story_ch4_sakura';
+  | 'story_ch4_sakura'
+  | 'story_ch6_volcano'
+  | 'story_ch7_glacier';
 
 export interface StoryBeat {
   speaker: string;
@@ -283,6 +288,72 @@ export const ENDING_FEAST_BEATS: readonly StoryBeat[] = [
   },
 ];
 
+export const CH6_VOLCANO_BEATS: readonly StoryBeat[] = [
+  {
+    speaker: 'Narrator',
+    speakerVi: 'Người Kể Chuyện',
+    color: '#ffd57a',
+    artKey: 'story_ch6_volcano',
+    portraitFrame: 4,
+    portraitSheet: 'portraits',
+    text: 'Beyond the belfry clouds, a cozy smoky aroma drifts down the glowing basalt steps of Volcano Forge...',
+    textVi: 'Qua tầng mây tháp chuông, mùi cá nướng thơm lừng bay xuống bậc thang đá đỏ ở Lò Rèn Núi Lửa...',
+  },
+  {
+    speaker: 'Pyroclast',
+    speakerVi: 'Rùa Dung Nham',
+    color: '#ff9c54',
+    artKey: 'story_ch6_volcano',
+    portraitFrame: 0,
+    portraitSheet: 'boss_portraits_2',
+    text: 'GRUMBLE! Step back, soft paws! My shell kiln is baking extra-crispy volcanic sardines—no peeking!',
+    textVi: 'GẦM! Lùi lại, mèo chân mềm! Lò mai của ta đang nướng cá mòi núi lửa giòn rụm—cấm nhìn trộm!',
+  },
+  {
+    speaker: 'Mochi',
+    speakerVi: 'Mochi',
+    color: '#f8a64d',
+    artKey: 'story_ch6_volcano',
+    portraitFrame: 1,
+    portraitSheet: 'portraits',
+    text: 'Whoa, crispier than Grandpa’s grill?! Wait—you used OUR recipe! Prepare for a polite taste-test!',
+    textVi: 'Ủa, giòn hơn bếp Ông Nội luôn hả?! Khoan—công thức CỦA TỤI TA mà! Chuẩn bị cho cuộc thử vị đi!',
+  },
+];
+
+export const CH7_GLACIER_BEATS: readonly StoryBeat[] = [
+  {
+    speaker: 'Matcha',
+    speakerVi: 'Matcha',
+    color: '#a8d47b',
+    artKey: 'story_ch7_glacier',
+    portraitFrame: 6,
+    portraitSheet: 'portraits',
+    text: 'Brrr... the northern lights are lovely above Frost Glacier, though my whiskers just turned crunchy.',
+    textVi: 'Ứ ừ... cực quang trên Sông Băng đẹp thật đấy, mỗi tội ria mèo của mình sắp đông đá rồi.',
+  },
+  {
+    speaker: 'Lord Shiver',
+    speakerVi: 'Lãnh Chúa Cánh Cụt',
+    color: '#9ceeff',
+    artKey: 'story_ch7_glacier',
+    portraitFrame: 1,
+    portraitSheet: 'boss_portraits_2',
+    text: '*hefts fish-popsicle* NOOT! Grilled fish is barbaric! Properly chilled glacial sushi reigns supreme!',
+    textVi: '*vác kem cá khổng lồ* QUÁC! Cá nướng thô kệch lắm! Sushi ướp lạnh băng hà mới là chân ái!',
+  },
+  {
+    speaker: 'Mochi',
+    speakerVi: 'Mochi',
+    color: '#f8a64d',
+    artKey: 'story_ch7_glacier',
+    portraitFrame: 0,
+    portraitSheet: 'portraits',
+    text: 'Can’t we eat grilled fish AND sushi?! ...Fine, one braincell says bonk first, share dessert after!',
+    textVi: 'Ăn cả cá nướng LẪN sushi không được hả?! ...Thôi kệ, đánh xong rồi cả hội cùng ăn tráng miệng!',
+  },
+];
+
 export const BOSS_BANTER_BY_CHAPTER: Record<number, BossBanterEntry> = {
   1: {
     speakerEn: 'Baron Crow',
@@ -328,5 +399,23 @@ export const BOSS_BANTER_BY_CHAPTER: Record<number, BossBanterEntry> = {
     color: '#ffe07d',
     lineEn: 'SQUAWK!! The Golden Sardine Crown matches my royal fluff! Every snack on earth belongs to ME!',
     lineVi: 'QUÁC!! Vương Miện Cá Mòi sinh ra cho bộ lông hoàng gia này! Mọi đồ ăn vặt đều là CỦA TA!',
+  },
+  6: {
+    speakerEn: 'Pyroclast',
+    speakerVi: 'Rùa Dung Nham',
+    portraitFrame: 0,
+    portraitSheet: 'boss_portraits_2',
+    color: '#ff9c54',
+    lineEn: 'GRUMBLE! My iron-hot shell never cracks! Wait till you taste extra-charred sardine slam!',
+    lineVi: 'GẦM! Mai dung nham của ta cứng vô đối! Nếm thử cú dậm cá mòi nướng giòn khét lẹt đây!',
+  },
+  7: {
+    speakerEn: 'Lord Shiver',
+    speakerVi: 'Lãnh Chúa Cánh Cụt',
+    portraitFrame: 1,
+    portraitSheet: 'boss_portraits_2',
+    color: '#9ceeff',
+    lineEn: 'NOOT-NOOT! Behold my giant fish-popsicle! Chilled sushi crushes warm grilled fish!',
+    lineVi: 'QUÁC-QUÁC! Xem cây kem cá khổng lồ này! Sushi đông lạnh chấp hết cá nướng nóng hổi!',
   },
 };

@@ -5,13 +5,16 @@ import { t } from '../data/i18n.ts';
 import { CHAPTERS, ENEMIES, STAGES, type EnemyDef, type EnemyId, type StageDef } from '../data/stages.ts';
 import { BOSS_BANTER_BY_CHAPTER } from '../data/story.ts';
 import { sound } from '../audio/SoundEngine.ts';
-import { ensureBayerSkyTexture } from '../fx/BayerSky.ts';
+import { ensureBayerSkyTexture, type SkyPreset } from '../fx/BayerSky.ts';
 import { spawnFloatingText, spawnParticleBurst } from '../fx/FloatingText.ts';
 import { attachAtmospherePostFX, updateAtmosphereUniforms } from '../fx/PixelShaders.ts';
 import { playSceneEnterTransition, transitionToScene, type TransitionStyle } from '../fx/PixelTransition.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
 import {
   CANNON_COOLDOWN_SEC,
+  applyChillSpeed,
+  applyEnemyArmor,
+  applyKnockbackResist,
   buildEndlessWave,
   calculateAttackDamage,
   calculateCannonDamage,
@@ -54,6 +57,9 @@ interface AllyUnit {
   trailT: number;
   attackPoseT: number;
   facingRight: boolean;
+  chillT: number;
+  chillSlow: number;
+  wasChilled: boolean;
 }
 
 interface EnemyUnit {
@@ -69,6 +75,7 @@ interface EnemyUnit {
   hurtT: number;
   attackPoseT: number;
   animT: number;
+  attackCount: number;
 }
 
 interface PendingSpawn {
@@ -121,7 +128,7 @@ export class BattleScene extends Phaser.Scene {
   private bondBonuses: CombinedBondBonuses = { hpMult: 1, atkMult: 1, critBonus: 0, coinMult: 1 };
   private birds: { x: number; y: number; speed: number; phase: number }[] = [];
   private birdGfx!: Phaser.GameObjects.Graphics;
-  private embers: { img: Phaser.GameObjects.Image; vx: number; vy: number }[] = [];
+  private embers: { img: Phaser.GameObjects.Image; vx: number; vy: number; phase: number; sway: number }[] = [];
 
   private energyTxt!: Phaser.GameObjects.BitmapText;
   private energyBarGfx!: Phaser.GameObjects.Graphics;
@@ -211,13 +218,26 @@ export class BattleScene extends Phaser.Scene {
     this.buildHud();
     this.spawnHeroUnit();
 
-    // Pre-spawn a welcoming scout crow on the lane so the battlefield is immediately lively!
-    this.spawnEnemy('crow', 340);
+    // Pre-spawn a welcoming biome-authentic scout on the lane so the battlefield is immediately lively!
+    const scoutId: EnemyId =
+      this.stage.chapter === 6
+        ? 'ember_beetle'
+        : this.stage.chapter === 7
+          ? 'frost_puffin'
+          : 'crow';
+    this.spawnEnemy(scoutId, 340);
 
-    // Subtle warm sunset PostFX grading in WebGL (safe Canvas fallback)
+    // Subtle biome-tuned PostFX grading in WebGL (safe Canvas fallback)
     if (store.state.settings.shadersEnabled) {
       const fx = attachAtmospherePostFX(this);
-      updateAtmosphereUniforms(fx, this.stage.skyPreset === 'dusk' ? 'night' : 'sunset', 0);
+      const skyPreset: SkyPreset = this.stage.skyPreset;
+      const mood =
+        skyPreset === 'dusk' || skyPreset === 'night' || skyPreset === 'aurora'
+          ? 'night'
+          : skyPreset === 'day'
+            ? 'day'
+            : 'sunset';
+      updateAtmosphereUniforms(fx, mood, 0);
     }
 
     bindAchievementToast(this, (fn) => store.onAchievement(fn), () => store.state.settings.lang);
@@ -244,6 +264,7 @@ export class BattleScene extends Phaser.Scene {
     (window as unknown as { __kittyDebug?: unknown }).__kittyDebug = {
       go: (sceneKey: string, payload?: object) => this.scene.start(sceneKey, payload),
       spawnBoss: (id?: EnemyId) => this.spawnEnemy(id ?? this.stage.bossId ?? 'baron_crow', 320),
+      spawnEnemy: (id: EnemyId, x = 280) => this.spawnEnemy(id, x),
       fireCannon: () => {
         this.cannonCd = 0;
         this.tryFireCannon();
@@ -330,13 +351,13 @@ export class BattleScene extends Phaser.Scene {
       .tileSprite(WORLD_W / 2, GROUND_Y + 34, WORLD_W, 72, 'bg_brick_road')
       .setDepth(10);
 
-    // Lightweight drifting chapter ambient particles (petals, mist, sea glint, sun-motes, embers)
-    for (let i = 0; i < 10; i++) {
+    // Lightweight drifting chapter ambient particles (petals, mist, sea glint, sun-motes, volcanic embers, snowflakes)
+    for (let i = 0; i < 16; i++) {
       const img = this.add
-        .image(Math.random() * 480, 20 + Math.random() * 180, 'particles', 7)
+        .image(Math.random() * 480, 18 + Math.random() * 178, 'particles', 7)
         .setScrollFactor(0)
         .setDepth(40);
-      this.embers.push({ img, vx: -14, vy: -5 });
+      this.embers.push({ img, vx: -14, vy: -5, phase: i * 0.9, sway: 0 });
     }
 
     this.applyBiomeParallax(this.stage.chapter, false);
@@ -344,7 +365,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private applyBiomeParallax(chapter: number, updateSkyAndClouds: boolean): void {
-    const ch = Phaser.Math.Clamp(chapter, 1, 5);
+    const ch = Phaser.Math.Clamp(chapter, 1, 7);
     this.activeBiomeChapter = ch;
 
     const useBespoke =
@@ -362,7 +383,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.roadLayer.texture.key !== roadKey) this.roadLayer.setTexture(roadKey);
 
     if (useBespoke) {
-      // Keep bespoke Ch.2-5 pixel palettes crisp and un-muddied (neutral 0xffffff)
+      // Keep bespoke Ch.2-7 pixel palettes crisp and un-muddied (neutral 0xffffff)
       this.farLayer.clearTint();
       this.midLayer.clearTint();
       this.roadLayer.clearTint();
@@ -377,54 +398,83 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (updateSkyAndClouds) {
-      const skyByChapter: Record<number, { preset: StageDef['skyPreset']; clouds?: number }> = {
+      const skyByChapter: Record<number, { preset: SkyPreset; clouds?: number; cloudAlpha?: number }> = {
         1: { preset: 'sunset' },
-        2: { preset: 'day', clouds: 0xedf6ff },
+        2: { preset: 'day', clouds: 0xb8ddff },
         3: { preset: 'sunset', clouds: 0xffe4d1 },
         4: { preset: 'sakura', clouds: 0xffe3ee },
         5: { preset: 'dusk', clouds: 0xffebb8 },
+        6: { preset: 'volcano', clouds: 0x8c3a32, cloudAlpha: 0.72 },
+        7: { preset: 'aurora', clouds: 0x4d6b94, cloudAlpha: 0.38 },
       };
       const theme = skyByChapter[ch] ?? skyByChapter[1];
       const nextSkyKey = ensureBayerSkyTexture(this, theme.preset, 480, 210, 1);
       if (this.skyImg.texture.key !== nextSkyKey) this.skyImg.setTexture(nextSkyKey);
       if (theme.clouds !== undefined) this.cloudsLayer.setTint(theme.clouds);
       else this.cloudsLayer.clearTint();
+      this.cloudsLayer.setAlpha(theme.cloudAlpha ?? 1);
       this.styleAmbientParticles(ch);
     } else if (ch === 2 && this.stage.skyPreset === 'day') {
-      // Soft cool-white clouds on Ch.2 Mossy Aqueduct daytime blue sky
-      this.cloudsLayer.setTint(0xedf6ff);
+      // Soft cool daylight-blue cloud tint harmonizing with Ch.2 Mossy Aqueduct daytime sky
+      this.cloudsLayer.setTint(0xb8ddff).setAlpha(1);
+    } else if (ch === 6) {
+      // Deep ember-crimson volcanic ash clouds on Ch.6 Volcano Forge
+      this.cloudsLayer.setTint(0x8c3a32).setAlpha(0.72);
+    } else if (ch === 7) {
+      // Subtle dark arctic clouds so crisp Bayer aurora borealis sky & stars shine brightly
+      this.cloudsLayer
+        .setTint(this.stage.skyPreset === 'day' ? 0xccecff : 0x4d6b94)
+        .setAlpha(this.stage.skyPreset === 'day' ? 0.76 : 0.36);
+    } else {
+      this.cloudsLayer.setAlpha(1);
     }
   }
 
   private styleAmbientParticles(chapter: number): void {
     const isSakura = chapter === 4 || (!this.endlessMode && this.stage.skyPreset === 'sakura');
-    for (const em of this.embers) {
+    this.embers.forEach((em, idx) => {
+      em.sway = 0;
       if (isSakura) {
-        em.img.setFrame(4).setTint(0xffbfd6).setAlpha(0.84);
+        em.img.setFrame(4).setTint(0xffbfd6).setAlpha(idx < 12 ? 0.84 : 0);
         em.vx = -12 - Math.random() * 14;
         em.vy = 10 + Math.random() * 8;
+        em.sway = 6;
+      } else if (chapter === 6) {
+        // Volcano Forge rising incandescent ember sparks!
+        const col = idx % 3 === 0 ? 0xfff08a : idx % 3 === 1 ? 0xffa63b : 0xff6e2e;
+        em.img.setFrame(7).setTint(col).setAlpha(0.9).setScale(idx % 4 === 0 ? 1.0 : 0.75);
+        em.vx = -6 - Math.random() * 12;
+        em.vy = -14 - Math.random() * 18;
+        em.sway = 8;
+      } else if (chapter === 7) {
+        // Frost Glacier crisp falling pixel snowflakes!
+        const col = idx % 2 === 0 ? 0xffffff : 0xc2f2ff;
+        em.img.setFrame(idx % 5 === 0 ? 3 : 7).setTint(col).setAlpha(0.88).setScale(idx % 3 === 0 ? 0.9 : 0.7);
+        em.vx = -8 - Math.random() * 10;
+        em.vy = 14 + Math.random() * 14;
+        em.sway = 11;
       } else if (chapter === 5) {
         // Golden Belfry warm drifting sun-motes
-        em.img.setFrame(7).setTint(0xffe98a).setAlpha(0.62);
+        em.img.setFrame(7).setTint(0xffe98a).setAlpha(idx < 10 ? 0.62 : 0).setScale(1);
         em.vx = -8 - Math.random() * 10;
         em.vy = -5 - Math.random() * 6;
       } else if (chapter === 2) {
         // Mossy Aqueduct soft waterfall mist specks
-        em.img.setFrame(7).setTint(0xb8edd8).setAlpha(0.42);
+        em.img.setFrame(7).setTint(0xb8edd8).setAlpha(idx < 10 ? 0.42 : 0).setScale(1);
         em.vx = -10 - Math.random() * 10;
         em.vy = -2 + Math.random() * 5;
       } else if (chapter === 3) {
         // Sunset Harbor breezy sea-spray glints
-        em.img.setFrame(7).setTint(0xffe0b8).setAlpha(0.48);
+        em.img.setFrame(7).setTint(0xffe0b8).setAlpha(idx < 10 ? 0.48 : 0).setScale(1);
         em.vx = -16 - Math.random() * 12;
         em.vy = -3 - Math.random() * 4;
       } else {
         // Chapter 1 Sunset Gate cozy warm embers
-        em.img.setFrame(7).setTint(0xffdf8e).setAlpha(0.45);
+        em.img.setFrame(7).setTint(0xffdf8e).setAlpha(idx < 10 ? 0.45 : 0).setScale(1);
         em.vx = -12 - Math.random() * 14;
         em.vy = -4 - Math.random() * 5;
       }
-    }
+    });
   }
 
   private buildBases(): void {
@@ -885,6 +935,9 @@ export class BattleScene extends Phaser.Scene {
       trailT: 0,
       attackPoseT: 0,
       facingRight: true,
+      chillT: 0,
+      chillSlow: 0,
+      wasChilled: false,
     });
   }
 
@@ -926,6 +979,9 @@ export class BattleScene extends Phaser.Scene {
       trailT: 0,
       attackPoseT: 0,
       facingRight: true,
+      chillT: 0,
+      chillSlow: 0,
+      wasChilled: false,
     });
   }
 
@@ -961,12 +1017,14 @@ export class BattleScene extends Phaser.Scene {
           if (hitSet.has(en)) continue;
           if (Math.abs(en.x - wave.x) <= 28) {
             hitSet.add(en);
-            en.hp -= dmg;
+            const effDmg = applyEnemyArmor(dmg, (en.def.armor ?? 0) * 0.5);
+            const effKb = applyKnockbackResist(38, en.def.knockbackResist, Boolean(en.def.isBoss));
+            en.hp -= effDmg;
             en.hurtT = 0.25;
-            en.x = Math.min(ENEMY_BASE_X - 18, en.x + (en.def.isBoss ? 14 : 38));
+            en.x = Math.min(ENEMY_BASE_X - 18, en.x + effKb);
             en.sprite.setTintFill(0xe8fbff);
             this.time.delayedCall(90, () => en.sprite.active && en.sprite.clearTint());
-            spawnFloatingText(this, en.x, GROUND_Y - 34, `SPLASH -${dmg}!`, '#8ef2ff', 8);
+            spawnFloatingText(this, en.x, GROUND_Y - 34, `SPLASH -${effDmg}!`, '#8ef2ff', 8);
             if (en.hp <= 0) this.killEnemy(i);
           }
         }
@@ -982,7 +1040,8 @@ export class BattleScene extends Phaser.Scene {
     const def = ENEMIES[id];
     const sx = customX ?? ENEMY_BASE_X - 24;
     const sc = def.scale ?? 1.02;
-    const sheetKey = def.sheet ?? 'enemies_sheet';
+    const wantSheet = def.sheet ?? 'enemies_sheet';
+    const sheetKey = this.textures.exists(wantSheet) ? wantSheet : 'enemies_sheet';
     const maxHp = Math.round(def.hp * hpScale);
     const atk = Math.round(def.atk * atkScale);
     const shadow = this.add.ellipse(sx, GROUND_Y + 3, 22 * sc, 6 * sc, 0x160f1c, 0.42).setDepth(15);
@@ -1006,6 +1065,7 @@ export class BattleScene extends Phaser.Scene {
       hurtT: 0,
       attackPoseT: 0,
       animT: Math.random() * 2,
+      attackCount: 0,
     });
 
     if (def.isBoss) {
@@ -1014,7 +1074,9 @@ export class BattleScene extends Phaser.Scene {
       this.bossBarLabel.setText(sanitizePixelText(`★ BOSS: ${bossName}`));
       this.bossBarBox.setVisible(true);
       sound.setBossPhase(true);
-      sound.crowCaw();
+      if (def.id === 'magma_tortoise') sound.fireSlam();
+      else if (def.id === 'yeti_penguin') sound.frostGale();
+      else sound.crowCaw();
       this.shake(3.2, 220);
       const banterChapter = this.resolveBossBanterChapter(def.id);
       if (!this.endlessMode && BOSS_BANTER_BY_CHAPTER[banterChapter]) {
@@ -1037,6 +1099,10 @@ export class BattleScene extends Phaser.Scene {
         return 4;
       case 'emperor_seagull':
         return 5;
+      case 'magma_tortoise':
+        return 6;
+      case 'yeti_penguin':
+        return 7;
       default:
         return this.stage.chapter;
     }
@@ -1052,9 +1118,11 @@ export class BattleScene extends Phaser.Scene {
     }
 
     const sheetKey =
-      entry.portraitSheet === 'boss_portraits' && this.textures.exists('boss_portraits')
-        ? 'boss_portraits'
-        : 'portraits_sheet';
+      entry.portraitSheet === 'boss_portraits_2' && this.textures.exists('boss_portraits_2')
+        ? 'boss_portraits_2'
+        : entry.portraitSheet === 'boss_portraits' && this.textures.exists('boss_portraits')
+          ? 'boss_portraits'
+          : 'portraits_sheet';
 
     const popup = this.add.container(240, 84).setScrollFactor(0).setDepth(140);
     this.activeBanterPopup = popup;
@@ -1137,18 +1205,23 @@ export class BattleScene extends Phaser.Scene {
       const dx = en.x - unit.x;
       if (Math.abs(dx) <= reach && (isSpecial || dx * dir >= -12)) {
         const roll = calculateAttackDamage(unit.atk, unit.crit, isSpecial);
-        en.hp -= roll.amount;
+        const effDmg = applyEnemyArmor(roll.amount, en.def.armor);
+        const effKb = applyKnockbackResist(roll.knockbackPx, en.def.knockbackResist, Boolean(en.def.isBoss));
+        en.hp -= effDmg;
         en.hurtT = 0.16;
-        en.x = Math.min(ENEMY_BASE_X - 18, en.x + (en.def.isBoss ? roll.knockbackPx * 0.35 : roll.knockbackPx));
+        en.x = Math.min(ENEMY_BASE_X - 18, en.x + effKb);
         en.sprite.setTintFill(0xfff7e6);
         this.time.delayedCall(75, () => en.sprite.active && en.sprite.clearTint());
+        if ((en.def.armor ?? 0) > 0 && effDmg < roll.amount) {
+          spawnParticleBurst(this, en.x - 6, GROUND_Y - 14, 7, 2, 0xffc86b, 14, 24);
+        }
 
         spawnFloatingText(
           this,
           en.x,
           GROUND_Y - (en.def.isBoss ? 36 : 24),
-          roll.isCrit ? `CRIT -${roll.amount}!` : `-${roll.amount}`,
-          roll.isCrit ? '#ffd54a' : '#fff5e6',
+          roll.isCrit ? `CRIT -${effDmg}!` : `-${effDmg}`,
+          roll.isCrit ? '#ffd54a' : (en.def.armor ?? 0) > 0 ? '#ffd8a8' : '#fff5e6',
           roll.isCrit ? 9 : 7,
         );
         sound.swordSlash(roll.isCrit || isSpecial);
@@ -1303,9 +1376,10 @@ export class BattleScene extends Phaser.Scene {
     const hasNext = !this.endlessMode && won && this.stageIdx < STAGES.length - 1;
     const isBaronClear = !this.endlessMode && won && this.stage.id === 'ch1_3';
     const isFinalClear = !this.endlessMode && won && this.stage.id === 'ch5_3';
+    const isCh7Clear = !this.endlessMode && won && this.stage.id === 'ch7_3';
     box.add(
       makeWoodButton(this, {
-        x: hasNext || isFinalClear ? -64 : -50,
+        x: hasNext || isFinalClear || isCh7Clear ? -64 : -50,
         y: 36,
         w: 84,
         h: 20,
@@ -1328,6 +1402,20 @@ export class BattleScene extends Phaser.Scene {
           fillHex: 0x8f6624,
           borderHex: 0xf5c242,
           onClick: () => transitionToScene(this, 'StoryScene', { mode: 'ending', nextScene: 'GardenScene' }, 'iris'),
+        }),
+      );
+    } else if (isCh7Clear) {
+      box.add(
+        makeWoodButton(this, {
+          x: 42,
+          y: 36,
+          w: 118,
+          h: 20,
+          label: lang === 'vi' ? 'TRUYỆN CH.7 ▶' : 'CH.7 STORY ▶',
+          fontSize: 6,
+          fillHex: 0x2a5670,
+          borderHex: 0x8ce8ff,
+          onClick: () => transitionToScene(this, 'StoryScene', { mode: 'ch7', nextScene: 'GardenScene' }, 'iris'),
         }),
       );
     } else if (isBaronClear) {
@@ -1385,7 +1473,7 @@ export class BattleScene extends Phaser.Scene {
     // Gentle cloud & sky bird ambiance always animates
     this.cloudsLayer.tilePositionX += dt * 7;
     this.birdGfx.clear();
-    this.birdGfx.fillStyle(0x3a2034, 0.85);
+    this.birdGfx.fillStyle(this.activeBiomeChapter === 7 ? 0xb4e0f5 : 0x3a2034, this.activeBiomeChapter === 7 ? 0.65 : 0.85);
     for (const b of this.birds) {
       b.x += b.speed * dt;
       if (b.x > 520) b.x = -16;
@@ -1397,9 +1485,11 @@ export class BattleScene extends Phaser.Scene {
       this.birdGfx.fillRect(bx + 2, by + fl, 2, 1);
     }
     for (const em of this.embers) {
-      em.img.x += em.vx * dt;
+      const swayVx = em.sway > 0 ? Math.sin(tSec * 2.4 + em.phase) * em.sway : 0;
+      em.img.x += (em.vx + swayVx) * dt;
       em.img.y += em.vy * dt;
       if (em.img.x < -8) em.img.x = 488;
+      if (em.img.x > 492) em.img.x = -4;
       if (em.img.y < 14) em.img.y = 196;
       if (em.img.y > 202) em.img.y = 18;
     }
@@ -1442,7 +1532,7 @@ export class BattleScene extends Phaser.Scene {
       const allSpawned = this.spawns.every((s) => s.spawned);
       if (this.endlessNextWaveT <= 0 || (allSpawned && this.enemies.length === 0)) {
         this.endlessWave++;
-        const nextBiome = (Math.floor((this.endlessWave - 1) / 3) % 5) + 1;
+        const nextBiome = (Math.floor((this.endlessWave - 1) / 3) % CHAPTERS.length) + 1;
         if (nextBiome !== this.activeBiomeChapter) {
           this.applyBiomeParallax(nextBiome, true);
           this.cameras.main.flash(180, 255, 240, 210, false);
@@ -1491,9 +1581,24 @@ export class BattleScene extends Phaser.Scene {
 
     // Update allies
     for (const a of this.allies) {
-      a.atkCd = Math.max(0, a.atkCd - dt);
+      a.chillT = Math.max(0, a.chillT - dt);
+      const isChilled = a.chillT > 0;
+      const atkRateMult = isChilled ? 1 - Math.min(0.4, a.chillSlow * 0.5) : 1;
+      a.atkCd = Math.max(0, a.atkCd - dt * atkRateMult);
       a.attackPoseT = Math.max(0, a.attackPoseT - dt);
       a.animT += dt;
+
+      if (!a.rig.container.getData('__flashing')) {
+        if (isChilled) {
+          a.rig.body.setTint(0x9ceeff);
+        } else if (a.wasChilled) {
+          const baseTint = CAT_BREED_MAP[a.breedId]?.tint;
+          if (baseTint !== undefined) a.rig.body.setTint(baseTint);
+          else a.rig.body.clearTint();
+        }
+      }
+      a.wasChilled = isChilled;
+      const moveSpd = applyChillSpeed(a.speed, a.chillT, a.chillSlow);
 
       let moving = false;
       const nearestEnemy = this.findNearestEnemy(a.x);
@@ -1510,11 +1615,11 @@ export class BattleScene extends Phaser.Scene {
         const left = kbLeft || this.touchMoveLeft;
         const right = kbRight || this.touchMoveRight;
         if (left) {
-          a.x -= a.speed * dt;
+          a.x -= moveSpd * dt;
           a.facingRight = false;
           moving = true;
         } else if (right) {
-          a.x += a.speed * dt;
+          a.x += moveSpd * dt;
           a.facingRight = true;
           moving = true;
         }
@@ -1522,7 +1627,7 @@ export class BattleScene extends Phaser.Scene {
         a.facingRight = true;
         const targetDist = Math.min(distToEnemy, distToTower - 18);
         if (targetDist > a.range) {
-          a.x += a.speed * dt;
+          a.x += moveSpd * dt;
           moving = true;
         } else if (a.atkCd <= 0) {
           a.atkCd = a.interval;
@@ -1581,16 +1686,9 @@ export class BattleScene extends Phaser.Scene {
         if (targetAlly && distAlly >= -10 && distAlly <= en.def.attackRange) {
           if (en.atkCd <= 0) {
             en.atkCd = en.def.attackInterval;
-            en.attackPoseT = 0.22;
-            const roll = calculateAttackDamage(en.atk, 0.05);
-            targetAlly.hp -= roll.amount;
-            targetAlly.x = Math.max(ALLY_BASE_X + 18, targetAlly.x - 6);
-            targetAlly.rig.flashWhite(80);
-            spawnFloatingText(this, targetAlly.x, GROUND_Y - 26, `-${roll.amount}`, '#ff8a8a', 6);
-            if (en.def.id === 'crow' || en.def.id === 'baron_crow') sound.crowCaw();
-            if (targetAlly.hp <= 0) {
-              this.removeAlly(targetAlly);
-            }
+            en.attackPoseT = 0.24;
+            en.attackCount += 1;
+            this.executeEnemyAttack(en, targetAlly);
           }
         } else if (distBase <= en.def.attackRange + 24) {
           if (en.atkCd <= 0) {
@@ -1687,6 +1785,115 @@ export class BattleScene extends Phaser.Scene {
       }
     }
     return best;
+  }
+
+  private executeEnemyAttack(en: EnemyUnit, targetAlly: AllyUnit): void {
+    // Boss signature #1: Pyroclast (Ch.6-3) Fire Slam fiery AoE wave every 3rd attack!
+    if (en.def.id === 'magma_tortoise' && en.attackCount % 3 === 0) {
+      sound.fireSlam();
+      this.shake(3.4, 210);
+      spawnParticleBurst(this, en.x - 14, GROUND_Y - 6, 7, 12, 0xff9d3b, 48, 38);
+      spawnFloatingText(this, en.x - 8, GROUND_Y - 48, 'FIRE SLAM!', '#ffae42', 8);
+      const ring = this.add.circle(Math.round(en.x - 14), GROUND_Y - 2, 10, 0xff8c2e, 0.35).setDepth(36);
+      ring.setStrokeStyle(2, 0xffe46b, 0.9);
+      this.tweens.add({
+        targets: ring,
+        scaleX: 4.2,
+        scaleY: 1.5,
+        alpha: 0,
+        duration: 320,
+        ease: 'Quad.Out',
+        onComplete: () => ring.destroy(),
+      });
+      const victims = this.allies.filter((a) => en.x - a.x >= -14 && en.x - a.x <= 76);
+      for (const v of victims) {
+        const roll = calculateAttackDamage(Math.round(en.atk * 1.22), 0.08);
+        v.hp -= roll.amount;
+        v.x = Math.max(ALLY_BASE_X + 18, v.x - 13);
+        v.rig.flashWhite(90);
+        spawnFloatingText(this, v.x, GROUND_Y - 28, `-${roll.amount}`, '#ff9f66', 7);
+        if (v.hp <= 0) this.removeAlly(v);
+      }
+      return;
+    }
+
+    // Boss signature #2: Lord Shiver (Ch.7-3) Fish-Popsicle Frost Gale pushback + chill every 3rd attack!
+    if (en.def.id === 'yeti_penguin' && en.attackCount % 3 === 0) {
+      sound.frostGale();
+      this.shake(3.0, 190);
+      spawnParticleBurst(this, en.x - 18, GROUND_Y - 12, 3, 12, 0xb8f4ff, 56, 36);
+      spawnFloatingText(this, en.x - 10, GROUND_Y - 50, 'FROST GALE!', '#9ceeff', 8);
+      const gale = this.add.circle(Math.round(en.x - 18), GROUND_Y - 12, 9, 0x8ce8ff, 0.32).setDepth(36);
+      gale.setStrokeStyle(2, 0xe8fbff, 0.9);
+      this.tweens.add({
+        targets: gale,
+        x: en.x - 74,
+        scaleX: 2.8,
+        scaleY: 2.2,
+        alpha: 0,
+        duration: 340,
+        ease: 'Quad.Out',
+        onComplete: () => gale.destroy(),
+      });
+      const slow = en.def.chillSlow ?? 0.35;
+      const victims = this.allies.filter((a) => en.x - a.x >= -14 && en.x - a.x <= 86);
+      for (const v of victims) {
+        const roll = calculateAttackDamage(Math.round(en.atk * 1.16), 0.08);
+        v.hp -= roll.amount;
+        v.x = Math.max(ALLY_BASE_X + 18, v.x - 22);
+        v.chillT = Math.max(v.chillT, 2.6);
+        v.chillSlow = Math.max(v.chillSlow, slow);
+        v.rig.flashWhite(85);
+        spawnFloatingText(this, v.x, GROUND_Y - 28, `-${roll.amount}`, '#9ceeff', 7);
+        if (v.hp <= 0) this.removeAlly(v);
+      }
+      return;
+    }
+
+    // Ranged chilling snowball projectile for Frost Puffin!
+    if (en.def.id === 'frost_puffin') {
+      const startX = Math.round(en.x - 10);
+      const startY = GROUND_Y - 14;
+      const ball = this.add.circle(startX, startY, 3, 0xe8fbff, 1).setStrokeStyle(1, 0x1c1420, 1).setDepth(37);
+      const roll = calculateAttackDamage(en.atk, 0.05);
+      const slow = en.def.chillSlow ?? 0.25;
+      this.tweens.add({
+        targets: ball,
+        x: targetAlly.x,
+        y: GROUND_Y - 12,
+        duration: 180,
+        ease: 'Sine.Out',
+        onComplete: () => {
+          ball.destroy();
+          if (!this.running || !this.allies.includes(targetAlly)) return;
+          targetAlly.hp -= roll.amount;
+          targetAlly.x = Math.max(ALLY_BASE_X + 18, targetAlly.x - 4);
+          targetAlly.chillT = Math.max(targetAlly.chillT, 2.0);
+          targetAlly.chillSlow = Math.max(targetAlly.chillSlow, slow);
+          targetAlly.rig.flashWhite(70);
+          sound.snowballHit();
+          spawnParticleBurst(this, targetAlly.x, GROUND_Y - 14, 7, 4, 0xbef5ff, 18, 22);
+          spawnFloatingText(this, targetAlly.x, GROUND_Y - 26, `-${roll.amount}`, '#9ceeff', 6);
+          if (targetAlly.hp <= 0) this.removeAlly(targetAlly);
+        },
+      });
+      return;
+    }
+
+    // Standard melee hit (applying mild chill if enemy carries chillSlow)
+    const roll = calculateAttackDamage(en.atk, 0.05);
+    targetAlly.hp -= roll.amount;
+    targetAlly.x = Math.max(ALLY_BASE_X + 18, targetAlly.x - (en.def.id === 'glacier_walrus' ? 10 : 6));
+    if ((en.def.chillSlow ?? 0) > 0) {
+      targetAlly.chillT = Math.max(targetAlly.chillT, 1.6);
+      targetAlly.chillSlow = Math.max(targetAlly.chillSlow, en.def.chillSlow!);
+    }
+    targetAlly.rig.flashWhite(80);
+    spawnFloatingText(this, targetAlly.x, GROUND_Y - 26, `-${roll.amount}`, '#ff8a8a', 6);
+    if (en.def.id === 'crow' || en.def.id === 'baron_crow') sound.crowCaw();
+    if (targetAlly.hp <= 0) {
+      this.removeAlly(targetAlly);
+    }
   }
 
   private removeAlly(target: AllyUnit): void {

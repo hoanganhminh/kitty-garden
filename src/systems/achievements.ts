@@ -65,6 +65,10 @@ function isConditionMet(state: GameStateData, id: string): boolean {
       return (state.stats.lilyHopCrossings ?? 0) >= 1;
     case 'golden_frog_ace':
       return (state.stats.bestLilyHopScore ?? 0) >= 350;
+    case 'magma_cracker':
+      return (state.stats.defeatedBosses ?? []).includes('magma_tortoise') || state.clearedStages.includes('ch6_3');
+    case 'frost_thawer':
+      return (state.stats.defeatedBosses ?? []).includes('yeti_penguin') || state.clearedStages.includes('ch7_3');
     default:
       return false;
   }

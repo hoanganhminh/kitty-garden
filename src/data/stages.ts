@@ -7,13 +7,21 @@ export type EnemyId =
   | 'king_slime'
   | 'admiral_crab'
   | 'ronin_raccoon'
-  | 'emperor_seagull';
+  | 'emperor_seagull'
+  | 'ember_beetle'
+  | 'cinder_imp'
+  | 'frost_puffin'
+  | 'glacier_walrus'
+  | 'magma_tortoise'
+  | 'yeti_penguin';
+
+export type EnemySheetKey = 'enemies_sheet' | 'enemies_2' | 'bosses_sheet' | 'bosses_2';
 
 export interface EnemyDef {
   id: EnemyId;
   name: string;
   nameVi: string;
-  sheet?: 'enemies_sheet' | 'bosses_sheet'; // defaults to 'enemies_sheet'
+  sheet?: EnemySheetKey; // defaults to 'enemies_sheet'
   rowIndex: number;
   hp: number;
   atk: number;
@@ -26,6 +34,9 @@ export interface EnemyDef {
   scale?: number;
   splitsInto?: EnemyId;
   splitCount?: number;
+  armor?: number; // 0..0.5 fractional damage reduction
+  chillSlow?: number; // 0..0.5 fractional slow on hit
+  knockbackResist?: number; // 0..1 knockback resistance
 }
 
 export interface WaveSpawn {
@@ -49,7 +60,7 @@ export interface StageDef {
   name: string;
   nameVi: string;
   subtitle: string;
-  skyPreset: 'sunset' | 'dusk' | 'sakura' | 'day' | 'night';
+  skyPreset: 'sunset' | 'dusk' | 'sakura' | 'day' | 'night' | 'volcano' | 'aurora';
   biomeTint?: BiomeTint;
   enemyBaseHp: number;
   rewardCoins: number;
@@ -65,6 +76,8 @@ export const CHAPTERS: readonly { id: number; name: string; nameVi: string }[] =
   { id: 3, name: 'Sunset Harbor', nameVi: 'Cảng Hoàng Hôn' },
   { id: 4, name: 'Sakura Bridge', nameVi: 'Cầu Hoa Đào' },
   { id: 5, name: 'Golden Belfry', nameVi: 'Tháp Hoàng Kim' },
+  { id: 6, name: 'Volcano Forge', nameVi: 'Lò Rèn Núi Lửa' },
+  { id: 7, name: 'Frost Glacier', nameVi: 'Sông Băng Cực Quang' },
 ];
 
 export const ENEMIES: Record<EnemyId, EnemyDef> = {
@@ -201,6 +214,105 @@ export const ENEMIES: Record<EnemyId, EnemyDef> = {
     isBoss: true,
     scale: 1.52,
   },
+  // Ch.6 Volcano Forge & Ch.7 Frost Glacier regular enemies (`enemies_sheet_2.png`)
+  ember_beetle: {
+    id: 'ember_beetle',
+    name: 'Ember Beetle',
+    nameVi: 'Bọ Cánh Than',
+    sheet: 'enemies_2',
+    rowIndex: 0,
+    hp: 255,
+    atk: 26,
+    moveSpeed: 28,
+    attackRange: 24,
+    attackInterval: 1.05,
+    rewardCoins: 22,
+    rewardEnergy: 28,
+    armor: 0.25,
+    knockbackResist: 0.35,
+  },
+  cinder_imp: {
+    id: 'cinder_imp',
+    name: 'Cinder Imp',
+    nameVi: 'Tiểu Quỷ Lửa',
+    sheet: 'enemies_2',
+    rowIndex: 1,
+    hp: 175,
+    atk: 32,
+    moveSpeed: 60,
+    attackRange: 24,
+    attackInterval: 0.66,
+    rewardCoins: 24,
+    rewardEnergy: 28,
+  },
+  frost_puffin: {
+    id: 'frost_puffin',
+    name: 'Frost Puffin',
+    nameVi: 'Hải Âu Băng',
+    sheet: 'enemies_2',
+    rowIndex: 2,
+    hp: 210,
+    atk: 34,
+    moveSpeed: 34,
+    attackRange: 56,
+    attackInterval: 1.15,
+    rewardCoins: 28,
+    rewardEnergy: 32,
+    chillSlow: 0.25,
+  },
+  glacier_walrus: {
+    id: 'glacier_walrus',
+    name: 'Glacier Walrus',
+    nameVi: 'Hải Mã Sông Băng',
+    sheet: 'enemies_2',
+    rowIndex: 3,
+    hp: 420,
+    atk: 38,
+    moveSpeed: 21,
+    attackRange: 28,
+    attackInterval: 1.3,
+    rewardCoins: 36,
+    rewardEnergy: 38,
+    scale: 1.12,
+    knockbackResist: 0.7,
+  },
+  // Ch.6 & Ch.7 Chapter Bosses (`bosses_sheet_2.png`)
+  magma_tortoise: {
+    id: 'magma_tortoise',
+    name: 'Pyroclast',
+    nameVi: 'Rùa Dung Nham',
+    sheet: 'bosses_2',
+    rowIndex: 0,
+    hp: 1680,
+    atk: 64,
+    moveSpeed: 20,
+    attackRange: 42,
+    attackInterval: 1.22,
+    rewardCoins: 420,
+    rewardEnergy: 110,
+    isBoss: true,
+    scale: 1.54,
+    armor: 0.28,
+    knockbackResist: 0.8,
+  },
+  yeti_penguin: {
+    id: 'yeti_penguin',
+    name: 'Lord Shiver',
+    nameVi: 'Lãnh Chúa Cánh Cụt',
+    sheet: 'bosses_2',
+    rowIndex: 1,
+    hp: 2080,
+    atk: 76,
+    moveSpeed: 27,
+    attackRange: 46,
+    attackInterval: 1.05,
+    rewardCoins: 520,
+    rewardEnergy: 125,
+    isBoss: true,
+    scale: 1.58,
+    chillSlow: 0.35,
+    knockbackResist: 0.75,
+  },
 };
 
 const TINT_AQUEDUCT: BiomeTint = {
@@ -236,6 +348,34 @@ const TINT_BELFRY_NIGHT: BiomeTint = {
   mid: 0xbfb8d9,
   road: 0xd0c9db,
   clouds: 0xe0d6ff,
+};
+
+const TINT_VOLCANO: BiomeTint = {
+  far: 0xf2b59b,
+  mid: 0xe3a894,
+  road: 0xc9a399,
+  clouds: 0xffcfb0,
+};
+
+const TINT_VOLCANO_DUSK: BiomeTint = {
+  far: 0xd99aa0,
+  mid: 0xc99194,
+  road: 0xb8938f,
+  clouds: 0xf5b8a8,
+};
+
+const TINT_GLACIER: BiomeTint = {
+  far: 0xc4e8f7,
+  mid: 0xb8dff2,
+  road: 0xd9eef7,
+  clouds: 0xe6f8ff,
+};
+
+const TINT_GLACIER_AURORA: BiomeTint = {
+  far: 0xaedec8,
+  mid: 0xaad4e6,
+  road: 0xcce8f2,
+  clouds: 0xc8fae6,
 };
 
 export const STAGES: readonly StageDef[] = [
@@ -571,6 +711,147 @@ export const STAGES: readonly StageDef[] = [
       { timeSec: 32.5, enemyId: 'slime', count: 5, spacingSec: 1.9 },
       { timeSec: 43.0, enemyId: 'crow', count: 7, spacingSec: 1.1 },
       { timeSec: 52.0, enemyId: 'crab', count: 4, spacingSec: 2.2 },
+    ],
+  },
+
+  // Chapter 6: Volcano Forge
+  {
+    id: 'ch6_1',
+    chapter: 6,
+    number: 1,
+    name: '6-1 Cinder Steps',
+    nameVi: '6-1 Bậc Thang Tro Tàn',
+    subtitle: 'Armored ember beetles & nimble imps guard the warm steps!',
+    skyPreset: 'volcano',
+    biomeTint: TINT_VOLCANO,
+    enemyBaseHp: 1360,
+    rewardCoins: 420,
+    firstClearBonus: 310,
+    recommendedLv: 16,
+    waves: [
+      { timeSec: 0.9, enemyId: 'ember_beetle', count: 3, spacingSec: 3.1 },
+      { timeSec: 9.0, enemyId: 'cinder_imp', count: 4, spacingSec: 1.9 },
+      { timeSec: 19.0, enemyId: 'crab', count: 3, spacingSec: 2.6 },
+      { timeSec: 29.0, enemyId: 'ember_beetle', count: 4, spacingSec: 2.6 },
+      { timeSec: 39.5, enemyId: 'cinder_imp', count: 5, spacingSec: 1.6 },
+      { timeSec: 49.0, enemyId: 'raccoon', count: 4, spacingSec: 1.9 },
+    ],
+  },
+  {
+    id: 'ch6_2',
+    chapter: 6,
+    number: 2,
+    name: '6-2 Anvil Viaduct',
+    nameVi: '6-2 Cầu Đe Rực Lửa',
+    subtitle: 'Sparks rain across basalt arches! Brace for imp rushes!',
+    skyPreset: 'dusk',
+    biomeTint: TINT_VOLCANO_DUSK,
+    enemyBaseHp: 1620,
+    rewardCoins: 480,
+    firstClearBonus: 360,
+    recommendedLv: 17,
+    waves: [
+      { timeSec: 0.8, enemyId: 'cinder_imp', count: 4, spacingSec: 1.7 },
+      { timeSec: 8.5, enemyId: 'ember_beetle', count: 4, spacingSec: 2.6 },
+      { timeSec: 18.5, enemyId: 'cinder_imp', count: 5, spacingSec: 1.5 },
+      { timeSec: 28.0, enemyId: 'crab', count: 4, spacingSec: 2.3 },
+      { timeSec: 38.0, enemyId: 'ember_beetle', count: 4, spacingSec: 2.4 },
+      { timeSec: 47.5, enemyId: 'cinder_imp', count: 6, spacingSec: 1.3 },
+    ],
+  },
+  {
+    id: 'ch6_3',
+    chapter: 6,
+    number: 3,
+    name: '6-3 Pyroclast’s Kiln',
+    nameVi: '6-3 Lò Nung Dung Nham',
+    subtitle: 'BOSS: Pyroclast & his extra-crispy shell forge!',
+    skyPreset: 'volcano',
+    biomeTint: TINT_VOLCANO,
+    enemyBaseHp: 1940,
+    rewardCoins: 600,
+    firstClearBonus: 520,
+    recommendedLv: 18,
+    bossId: 'magma_tortoise',
+    waves: [
+      { timeSec: 0.8, enemyId: 'ember_beetle', count: 3, spacingSec: 2.5 },
+      { timeSec: 7.5, enemyId: 'magma_tortoise', count: 1, spacingSec: 1.0 },
+      { timeSec: 11.5, enemyId: 'cinder_imp', count: 5, spacingSec: 1.5 },
+      { timeSec: 22.0, enemyId: 'ember_beetle', count: 4, spacingSec: 2.5 },
+      { timeSec: 33.0, enemyId: 'raccoon', count: 5, spacingSec: 1.6 },
+      { timeSec: 43.0, enemyId: 'cinder_imp', count: 6, spacingSec: 1.3 },
+      { timeSec: 52.5, enemyId: 'ember_beetle', count: 4, spacingSec: 2.2 },
+    ],
+  },
+
+  // Chapter 7: Frost Glacier
+  {
+    id: 'ch7_1',
+    chapter: 7,
+    number: 1,
+    name: '7-1 Drifting Floes',
+    nameVi: '7-1 Băng Trôi Cực Bắc',
+    subtitle: 'Frost puffins lob chilly snowballs behind walruses!',
+    skyPreset: 'day',
+    biomeTint: TINT_GLACIER,
+    enemyBaseHp: 2300,
+    rewardCoins: 560,
+    firstClearBonus: 420,
+    recommendedLv: 19,
+    waves: [
+      { timeSec: 0.9, enemyId: 'glacier_walrus', count: 2, spacingSec: 4.2 },
+      { timeSec: 6.0, enemyId: 'frost_puffin', count: 4, spacingSec: 2.0 },
+      { timeSec: 17.5, enemyId: 'ember_beetle', count: 3, spacingSec: 2.8 },
+      { timeSec: 27.5, enemyId: 'glacier_walrus', count: 3, spacingSec: 3.8 },
+      { timeSec: 37.0, enemyId: 'frost_puffin', count: 5, spacingSec: 1.7 },
+      { timeSec: 48.0, enemyId: 'cinder_imp', count: 5, spacingSec: 1.5 },
+    ],
+  },
+  {
+    id: 'ch7_2',
+    chapter: 7,
+    number: 2,
+    name: '7-2 Viking Fjord',
+    nameVi: '7-2 Vịnh Hẹp Băng Giá',
+    subtitle: 'Aurora lights gleam over heavy tusks & icy flurries!',
+    skyPreset: 'aurora',
+    biomeTint: TINT_GLACIER_AURORA,
+    enemyBaseHp: 2740,
+    rewardCoins: 640,
+    firstClearBonus: 480,
+    recommendedLv: 20,
+    waves: [
+      { timeSec: 0.8, enemyId: 'glacier_walrus', count: 3, spacingSec: 3.6 },
+      { timeSec: 5.5, enemyId: 'frost_puffin', count: 4, spacingSec: 1.8 },
+      { timeSec: 16.5, enemyId: 'cinder_imp', count: 5, spacingSec: 1.4 },
+      { timeSec: 26.0, enemyId: 'glacier_walrus', count: 3, spacingSec: 3.4 },
+      { timeSec: 35.5, enemyId: 'frost_puffin', count: 6, spacingSec: 1.5 },
+      { timeSec: 46.5, enemyId: 'ember_beetle', count: 4, spacingSec: 2.3 },
+    ],
+  },
+  {
+    id: 'ch7_3',
+    chapter: 7,
+    number: 3,
+    name: '7-3 Shiver’s Spire',
+    nameVi: '7-3 Đỉnh Tháp Lãnh Chúa',
+    subtitle: 'BOSS: Lord Shiver swings the Giant Fish-Popsicle!',
+    skyPreset: 'aurora',
+    biomeTint: TINT_GLACIER_AURORA,
+    enemyBaseHp: 3280,
+    rewardCoins: 820,
+    firstClearBonus: 700,
+    recommendedLv: 22,
+    bossId: 'yeti_penguin',
+    waves: [
+      { timeSec: 0.8, enemyId: 'glacier_walrus', count: 2, spacingSec: 3.2 },
+      { timeSec: 4.5, enemyId: 'frost_puffin', count: 4, spacingSec: 1.8 },
+      { timeSec: 7.8, enemyId: 'yeti_penguin', count: 1, spacingSec: 1.0 },
+      { timeSec: 14.0, enemyId: 'cinder_imp', count: 5, spacingSec: 1.4 },
+      { timeSec: 24.5, enemyId: 'glacier_walrus', count: 3, spacingSec: 3.4 },
+      { timeSec: 34.5, enemyId: 'frost_puffin', count: 6, spacingSec: 1.5 },
+      { timeSec: 45.5, enemyId: 'ember_beetle', count: 4, spacingSec: 2.2 },
+      { timeSec: 54.0, enemyId: 'glacier_walrus', count: 3, spacingSec: 3.0 },
     ],
   },
 ];

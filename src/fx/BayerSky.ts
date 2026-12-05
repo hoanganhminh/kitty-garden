@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 
-export type SkyPreset = 'sunset' | 'day' | 'night' | 'dusk' | 'sakura';
+export type SkyPreset = 'sunset' | 'day' | 'night' | 'dusk' | 'sakura' | 'volcano' | 'aurora';
 
 const BAYER_4X4 = [
   0, 8, 2, 10,
@@ -44,6 +44,20 @@ const SKY_STOPS: Record<SkyPreset, [number, number, number][]> = {
     [242, 168, 190],
     [252, 208, 208],
     [255, 240, 224],
+  ],
+  volcano: [
+    [108, 36, 56],   // Caldera deep crimson-plum
+    [176, 62, 62],   // Glowing ash scarlet
+    [228, 102, 64],  // Molten coral-orange
+    [248, 162, 78],  // Forge amber
+    [255, 224, 138], // Incandescent horizon glow
+  ],
+  aurora: [
+    [16, 22, 54],    // Polar midnight indigo
+    [28, 38, 86],    // Arctic twilight violet-blue
+    [46, 66, 118],   // Glacial dusk slate
+    [72, 112, 150],  // Frosted fjord teal
+    [118, 174, 196], // Pale ice-mist glow
   ],
 };
 
@@ -91,8 +105,13 @@ export function ensureBayerSkyTexture(
   ctx.putImageData(img, 0, 0);
 
   // Subtle horizontal pixel cirrus streaks (Ref #3 look)
-  if (preset === 'sunset' || preset === 'sakura' || preset === 'dusk') {
-    ctx.fillStyle = preset === 'sakura' ? 'rgba(255,244,248,0.45)' : 'rgba(255,235,190,0.42)';
+  if (preset === 'sunset' || preset === 'sakura' || preset === 'dusk' || preset === 'volcano') {
+    ctx.fillStyle =
+      preset === 'sakura'
+        ? 'rgba(255,244,248,0.45)'
+        : preset === 'volcano'
+          ? 'rgba(255,198,124,0.34)'
+          : 'rgba(255,235,190,0.42)';
     const streaks: [number, number, number, number][] = [
       [32, 26, 96, 4], [58, 30, 62, 2], [290, 20, 128, 4], [320, 24, 80, 2],
       [140, 52, 86, 2], [380, 62, 74, 2], [18, 76, 68, 2],
@@ -105,16 +124,28 @@ export function ensureBayerSkyTexture(
   // Pixel Sun / Moon orb
   const sunX = Math.round(width * 0.62);
   const sunY = Math.round(height * 0.74);
-  if (preset === 'night') {
+  if (preset === 'night' || preset === 'aurora') {
     // Twinkling stars
-    ctx.fillStyle = '#fff5d6';
-    for (let i = 0; i < 48; i++) {
+    ctx.fillStyle = preset === 'aurora' ? '#e8fbff' : '#fff5d6';
+    for (let i = 0; i < (preset === 'aurora' ? 56 : 48); i++) {
       const sx = (i * 97 + 19) % width;
       const sy = (i * 53 + 7) % Math.max(20, height - 30);
       ctx.fillRect(sx, sy, i % 5 === 0 ? 2 : 1, i % 5 === 0 ? 2 : 1);
     }
-    drawPixelDisc(ctx, sunX, Math.round(height * 0.34), 16, '#fff5cc');
-    drawPixelDisc(ctx, sunX + 5, Math.round(height * 0.34) - 3, 14, '#1e2346');
+    if (preset === 'night') {
+      drawPixelDisc(ctx, sunX, Math.round(height * 0.34), 16, '#fff5cc');
+      drawPixelDisc(ctx, sunX + 5, Math.round(height * 0.34) - 3, 14, '#1e2346');
+    } else {
+      // Crisp pale arctic crescent moon keeping upper aurora center clear
+      const mx = Math.round(width * 0.16);
+      const my = Math.round(height * 0.24);
+      drawPixelDisc(ctx, mx, my, 12, '#eefcff');
+      drawPixelDisc(ctx, mx + 4, my - 2, 10, '#1c2656');
+    }
+  } else if (preset === 'volcano') {
+    drawPixelDisc(ctx, sunX, sunY + 4, 34, 'rgba(255, 180, 86, 0.24)');
+    drawPixelDisc(ctx, sunX, sunY + 4, 22, 'rgba(255, 214, 126, 0.48)');
+    drawPixelDisc(ctx, sunX, sunY + 4, 14, '#fff1b8');
   } else {
     drawPixelDisc(ctx, sunX, sunY, 30, 'rgba(255, 244, 204, 0.25)');
     drawPixelDisc(ctx, sunX, sunY, 20, 'rgba(255, 247, 214, 0.55)');
