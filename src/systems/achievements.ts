@@ -33,10 +33,14 @@ function isConditionMet(state: GameStateData, id: string): boolean {
       return state.stats.totalGrassRustles >= 40;
     case 'cozy_decorator':
       return state.ownedDecor.length >= 3;
+    case 'decor_cozy':
+      return state.ownedDecor.length >= 2 && state.placedDecor.length >= 1;
+    case 'grass_explorer':
+      return state.stats.totalGrassSecrets >= 3;
     case 'grass_hunter':
       return state.stats.totalGrassSecrets >= 5;
     case 'firefly_ace':
-      return state.stats.bestFireflyScore >= 120;
+      return state.stats.bestFireflyScore >= 18;
     default:
       return false;
   }

@@ -49,3 +49,13 @@
   - Fixed P1 visual audit catches (enlarged Boss Banter popup to `h=46` w/ `1:1` integer portrait, separated `FishingScene` UI camera, live-synced top-right Weather/Mood labels, toast layered cleanly under modals).
 - **Quality Gate**: `typecheck` PASS | `vitest` 16/16 PASS | `build` PASS (3.35s) | `verify:visual` PASS (7/7 scenes, 0 errors).
 - **Visual Score**: **9.1 / 10** (up from 8.3/10 in Sprint 1!).
+
+## Sprint 3 — Interactive Garden Decor, Grass Secrets & Firefly Mini-Game (2026-12-05)
+- **Shipped**:
+  - `decor_sheet.png` (8 `32×32` dark-outlined binary-alpha props grounded at `y=29`) & `emotes_sheet.png` (6 `16×16` speech-bubble icons).
+  - Drag-and-drop placeable Garden Decorations w/ warm flickering glows, rising campfire embers, drifting sakura petals, bounce clicks, Decor Shop tab in `Modals.ts`, and autonomous Cat-Decor interaction AI.
+  - `src/systems/grassSecrets.ts`: twinkling hidden Coins, Shiny Beetles, and Catnip sprouts inside tall grass patches.
+  - `src/systems/fireflySim.ts` + `src/scenes/FireflyScene.ts` (**Mini-Game #2: Dusk Firefly & Leaf Catcher** — 30s twilight arcade, cyan Moon-Moths, golden Maple Leaves, spiky Burrs, combos, rank S/A/B/C summary, best score persistence).
+  - Polished circular glow halos (`fillCircle`/`fillEllipse`) & rounded stepping stones in `FireflyScene`, distinct dock icons, and nudged `sakura_tree` / `CASTLE ROAD ▶` sign spacing.
+- **Quality Gate**: `typecheck` PASS | `vitest` 23/23 PASS | `build` PASS | `verify:visual` PASS (9/9 scenes, 0 errors).
+- **Visual Score**: **9.2 / 10** (up from 9.0/10 pre-halo fix).

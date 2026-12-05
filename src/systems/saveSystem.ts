@@ -28,8 +28,12 @@ export function deserializeState(raw: string | null): GameStateData {
       ownedHats: Array.isArray(parsed.ownedHats) ? Array.from(new Set(['none', 'knight_helm', ...parsed.ownedHats])) : fallback.ownedHats,
       ownedWeapons: Array.isArray(parsed.ownedWeapons) ? Array.from(new Set(['none', 'knight_sword', ...parsed.ownedWeapons])) : fallback.ownedWeapons,
       ownedTrails: Array.isArray(parsed.ownedTrails) ? Array.from(new Set(['none', ...parsed.ownedTrails])) : fallback.ownedTrails,
-      ownedDecor: Array.isArray(parsed.ownedDecor) ? Array.from(new Set(['paper_lantern', ...parsed.ownedDecor])) : fallback.ownedDecor,
-      placedDecor: Array.isArray(parsed.placedDecor) ? parsed.placedDecor : fallback.placedDecor,
+      ownedDecor: Array.isArray(parsed.ownedDecor)
+        ? Array.from(new Set(['lantern', ...parsed.ownedDecor.map((d) => (d === 'paper_lantern' ? 'lantern' : d))]))
+        : fallback.ownedDecor,
+      placedDecor: Array.isArray(parsed.placedDecor)
+        ? parsed.placedDecor.map((p) => (p.id === 'paper_lantern' ? { ...p, id: 'lantern' } : p))
+        : fallback.placedDecor,
       unlockedSpots: Array.isArray(parsed.unlockedSpots) ? Array.from(new Set(['harbor', 'pond', ...parsed.unlockedSpots])) : fallback.unlockedSpots,
       fishBag: parsed.fishBag && typeof parsed.fishBag === 'object' ? parsed.fishBag : fallback.fishBag,
       fishDex: parsed.fishDex && typeof parsed.fishDex === 'object' ? parsed.fishDex : fallback.fishDex,

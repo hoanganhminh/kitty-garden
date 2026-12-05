@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { CAT_BREED_MAP, type CatBreedId } from '../data/cats.ts';
 import { TRAIL_MAP } from '../data/cosmetics.ts';
+import { DECOR_MAP, type DecorId } from '../data/decor.ts';
 import { t } from '../data/i18n.ts';
 import { sound } from '../audio/SoundEngine.ts';
 import { spawnFloatingText, spawnParticleBurst } from '../fx/FloatingText.ts';
@@ -10,6 +11,7 @@ import { WeatherLayer } from '../fx/WeatherLayer.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
 import { totalBagFishCount } from '../systems/gameState.ts';
 import { createGrassTuft, stepGrassTufts, type GrassPusher, type GrassTuftState } from '../systems/grassPhysics.ts';
+import { spawnGrassSecret, stepGrassSecrets, tryCollectGrassSecret, type GrassSecret } from '../systems/grassSecrets.ts';
 import { store } from '../systems/store.ts';
 import { getWeatherLabel, getWeatherMist, getWeatherWindMultiplier, nextWeather, type WeatherKind } from '../systems/weather.ts';
 import { ModalController, type ModalKind } from '../ui/Modals.ts';
@@ -30,7 +32,21 @@ interface GardenCatActor {
   trailTimer: number;
   facingRight: boolean;
   isHero: boolean;
+  emoteImg: Phaser.GameObjects.Image;
+  emoteTimer: number;
+  idleEmoteCd: number;
+  hopPhase: number;
   zzzTxt: Phaser.GameObjects.Text;
+}
+
+interface PlacedDecorNode {
+  id: DecorId;
+  container: Phaser.GameObjects.Container;
+  sprite: Phaser.GameObjects.Image;
+  glow?: Phaser.GameObjects.Arc;
+  fxTimer: number;
+  x: number;
+  y: number;
 }
 
 interface Ripple {
@@ -61,6 +77,11 @@ export class GardenScene extends Phaser.Scene {
   private atmoFx: CozyAtmospherePostFX | null = null;
   private weatherLayer!: WeatherLayer;
   private koiLeapTimer = 3.2;
+  private decorNodes: PlacedDecorNode[] = [];
+  private grassSecrets: GrassSecret[] = [];
+  private secretGfx!: Phaser.GameObjects.Graphics;
+  private secretSpawnTimer = 2.5;
+  private nextSecretId = 1;
   private modals!: ModalController;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -94,17 +115,26 @@ export class GardenScene extends Phaser.Scene {
     this.cattails = [];
     this.leaves = [];
     this.fireflies = [];
+    this.decorNodes = [];
+    this.grassSecrets = [];
+    this.secretSpawnTimer = 1.8;
 
     this.buildMeadowBackground();
     this.pondWaterGfx = this.add.graphics().setDepth(4);
     this.buildPondDecals();
     this.buildTallGrassPatches();
+    this.secretGfx = this.add.graphics().setDepth(240);
+    // Seed 1 inviting golden glint right inside the left tall grass patch!
+    const firstSecret = spawnGrassSecret(this.nextSecretId++, this.grassTufts, this.grassSecrets);
+    if (firstSecret) this.grassSecrets.push(firstSecret);
     this.buildEnvironmentProps();
+    this.syncDecorNodes();
     this.syncCatActors();
     this.buildAtmosphere();
     this.buildHud();
 
     this.modals = new ModalController(this, () => {
+      this.syncDecorNodes();
       this.syncCatActors();
       this.refreshHud();
       this.updateSkyTint(this.time.now / 1000);
@@ -164,6 +194,22 @@ export class GardenScene extends Phaser.Scene {
         this.scene.restart();
       },
       leapKoi: () => this.triggerLeapingKoi(),
+      demoDecor: () => {
+        const preview: { id: DecorId; x: number; y: number }[] = [
+          { id: 'lantern', x: 246, y: 118 },
+          { id: 'campfire', x: 222, y: 152 },
+          { id: 'cushion', x: 186, y: 174 },
+          { id: 'sakura_tree', x: 404, y: 196 },
+          { id: 'cardboard_fort', x: 84, y: 88 },
+        ];
+        for (const p of preview) {
+          if (!store.state.ownedDecor.includes(p.id)) store.state.ownedDecor.push(p.id);
+          if (!store.state.placedDecor.some((d) => d.id === p.id)) store.state.placedDecor.push({ ...p });
+        }
+        this.syncDecorNodes();
+        const h = this.actors.find((a) => a.isHero);
+        if (h) this.showEmote(h, 0, 3.5);
+      },
       petHero: () => {
         const h = this.actors.find((a) => a.isHero);
         if (h) this.handlePetCat(h);
@@ -292,7 +338,7 @@ export class GardenScene extends Phaser.Scene {
     this.add.image(240, 135, key).setDepth(0);
 
     // Subtle interactive Castle Road signpost at right exit
-    const gateSign = this.add.container(440, 108).setDepth(108);
+    const gateSign = this.add.container(434, 108).setDepth(108);
     const sg = this.add.graphics();
     sg.fillStyle(0x1c1420, 1);
     sg.fillRect(-2, -16, 4, 18);
@@ -442,6 +488,95 @@ export class GardenScene extends Phaser.Scene {
     }
   }
 
+  private syncDecorNodes(): void {
+    for (const node of this.decorNodes) {
+      node.container.destroy(true);
+    }
+    this.decorNodes = [];
+
+    for (const entry of store.state.placedDecor) {
+      const def = DECOR_MAP[entry.id as DecorId];
+      if (!def) continue;
+      const dx = Phaser.Math.Clamp(entry.x, 26, 454);
+      const dy = Phaser.Math.Clamp(entry.y, 58, 222);
+
+      const container = this.add.container(Math.round(dx), Math.round(dy)).setDepth(Math.round(dy));
+      const shadow = this.add.ellipse(0, 1, 24, 8, 0x160f1c, 0.36);
+      container.add(shadow);
+
+      let glow: Phaser.GameObjects.Arc | undefined;
+      if (def.hasGlow) {
+        const glowCol = def.id === 'campfire' ? 0xff9b42 : def.id === 'fish_shrine' ? 0xffe478 : 0xffcc66;
+        glow = this.add.circle(0, -11, def.id === 'campfire' ? 24 : 18, glowCol, 0.22);
+        container.add(glow);
+      }
+
+      const sprite = this.add.image(0, 0, 'decor_sheet', def.frame).setOrigin(0.5, 0.91);
+      container.add(sprite);
+
+      const hit = this.add
+        .rectangle(0, -14, 28, 28, 0, 0)
+        .setInteractive({ useHandCursor: true, draggable: true });
+      container.add(hit);
+
+      const node: PlacedDecorNode = {
+        id: def.id,
+        container,
+        sprite,
+        glow,
+        fxTimer: Math.random() * 0.8,
+        x: dx,
+        y: dy,
+      };
+
+      let moved = false;
+      hit.on('dragstart', () => {
+        if (this.modals.isOpen()) return;
+        moved = false;
+        container.setScale(1.08);
+      });
+      hit.on('drag', (_ptr: Phaser.Input.Pointer, dragX: number, dragY: number) => {
+        if (this.modals.isOpen()) return;
+        const nx = Phaser.Math.Clamp(container.x + dragX, 26, 454);
+        const ny = Phaser.Math.Clamp(container.y + dragY + 14, 58, 222);
+        if (!this.isInsidePond(nx, ny, 8)) {
+          node.x = nx;
+          node.y = ny;
+          container.setPosition(Math.round(nx), Math.round(ny));
+          container.setDepth(Math.round(ny));
+          moved = true;
+        }
+      });
+      hit.on('dragend', () => {
+        container.setScale(1);
+        if (moved) {
+          store.moveDecor(def.id, Math.round(node.x), Math.round(node.y));
+          sound.uiClick();
+          spawnParticleBurst(this, node.x, node.y - 6, 6, 3, 0xf2e4c9, 12, Math.round(node.y) + 2);
+        }
+      });
+      hit.on('pointerup', () => {
+        if (this.modals.isOpen() || moved) return;
+        sound.uiClick();
+        this.tweens.killTweensOf(sprite);
+        sprite.setScale(1.16, 0.86);
+        this.tweens.add({ targets: sprite, scaleX: 1, scaleY: 1, duration: 220, ease: 'Back.Out' });
+        const pFrame = def.hasEmbers ? 7 : def.hasPetals ? 4 : 2;
+        const pTint = def.hasEmbers ? 0xffa64d : def.hasPetals ? 0xffb8d4 : 0xffe57f;
+        spawnParticleBurst(this, node.x, node.y - 16, pFrame, 4, pTint, 18, Math.round(node.y) + 4);
+      });
+
+      this.decorNodes.push(node);
+    }
+  }
+
+  private showEmote(actor: GardenCatActor, frame: number, durationSec = 2.2): void {
+    actor.emoteImg.setFrame(frame).setVisible(true).setScale(0.5);
+    actor.emoteTimer = durationSec;
+    this.tweens.killTweensOf(actor.emoteImg);
+    this.tweens.add({ targets: actor.emoteImg, scale: 1, duration: 180, ease: 'Back.Out' });
+  }
+
   private syncCatActors(): void {
     const owned = store.state.ownedCats;
     const selected = store.state.selectedCatId;
@@ -450,6 +585,7 @@ export class GardenScene extends Phaser.Scene {
     this.actors = this.actors.filter((a) => {
       if (!owned.includes(a.breedId)) {
         a.rig.container.destroy(true);
+        a.emoteImg.destroy();
         a.zzzTxt.destroy();
         return false;
       }
@@ -469,6 +605,11 @@ export class GardenScene extends Phaser.Scene {
         const hit = this.add.rectangle(0, -14, 26, 28, 0, 0).setInteractive({ useHandCursor: true });
         rig.container.add(hit);
 
+        const emoteImg = this.add
+          .image(spawnX, spawnY - 36, 'emotes_sheet', 0)
+          .setOrigin(0.5, 1)
+          .setVisible(false)
+          .setDepth(360);
         const zzzTxt = this.add.text(spawnX + 6, spawnY - 22, 'zZz', pixelTextStyle(5, '#d6ecff', 2)).setVisible(false).setDepth(350);
 
         actor = {
@@ -486,6 +627,10 @@ export class GardenScene extends Phaser.Scene {
           trailTimer: 0,
           facingRight: true,
           isHero: breedId === selected,
+          emoteImg,
+          emoteTimer: 0,
+          idleEmoteCd: 4 + Math.random() * 5,
+          hopPhase: Math.random() * Math.PI * 2,
           zzzTxt,
         };
         const captured = actor;
@@ -504,6 +649,7 @@ export class GardenScene extends Phaser.Scene {
   private handlePetCat(actor: GardenCatActor): void {
     actor.sleeping = false;
     actor.rig.squash(1.26, 0.78);
+    this.showEmote(actor, 0, 2.0);
     sound.meow();
     const res = store.pet(actor.breedId);
     spawnParticleBurst(this, actor.x, actor.y - 18, 0, 4, 0xff7da8, 22, 420);
@@ -654,11 +800,11 @@ export class GardenScene extends Phaser.Scene {
     this.add.image(144, 14, 'icons', 2).setDepth(905).setScale(0.78);
     this.squadTxt = this.add.text(154, 14, '1/7', pixelTextStyle(8, '#ffb8d0', 2)).setOrigin(0, 0.5).setDepth(905);
 
-    // Quick top-right buttons: Weather + Sky mood + Title (live-synced labels!)
+    // Quick top-right buttons: Weather + Sky mood + Config Gear + Menu (zero icon overlap!)
     makeWoodButton(this, {
-      x: 356,
+      x: 334,
       y: 14,
-      w: 62,
+      w: 58,
       h: 18,
       label: '',
       fontSize: 5,
@@ -672,18 +818,17 @@ export class GardenScene extends Phaser.Scene {
       },
     });
     this.weatherBtnTxt = this.add
-      .text(356, 14, getWeatherLabel(store.state.settings.weather, lang).toUpperCase(), pixelTextStyle(5, '#fff5db', 1.5))
+      .text(334, 14, getWeatherLabel(store.state.settings.weather, lang).toUpperCase(), pixelTextStyle(5, '#fff5db', 1.5))
       .setOrigin(0.5)
       .setDepth(906);
 
     makeWoodButton(this, {
-      x: 416,
+      x: 392,
       y: 14,
-      w: 50,
+      w: 52,
       h: 18,
       label: '',
       fontSize: 5,
-      iconFrame: 9,
       depth: 905,
       onClick: () => {
         const order: ('sunset' | 'day' | 'night')[] = ['sunset', 'day', 'night'];
@@ -695,13 +840,25 @@ export class GardenScene extends Phaser.Scene {
       },
     });
     this.moodBtnTxt = this.add
-      .text(422, 14, store.state.settings.skyMood.toUpperCase(), pixelTextStyle(5, '#fff5db', 1.5))
+      .text(392, 14, store.state.settings.skyMood.toUpperCase(), pixelTextStyle(5, '#ffe794', 1.5))
       .setOrigin(0.5)
       .setDepth(906);
+
     makeWoodButton(this, {
-      x: 459,
+      x: 430,
       y: 14,
-      w: 30,
+      w: 20,
+      h: 18,
+      label: '',
+      iconFrame: 8,
+      fillHex: 0x454552,
+      depth: 905,
+      onClick: () => this.modals.open('settings'),
+    });
+    makeWoodButton(this, {
+      x: 458,
+      y: 14,
+      w: 32,
       h: 18,
       label: 'MENU',
       fontSize: 5,
@@ -716,18 +873,19 @@ export class GardenScene extends Phaser.Scene {
       .setDepth(900)
       .setAlpha(0.92);
 
-    // Bottom cozy wooden action dock (all major destinations & modals!)
+    // Bottom cozy wooden action dock (8 crisp buttons incl. Firefly mini-game & Decor shop!)
     const dockG = this.add.graphics().setDepth(900);
     drawWoodPanel(dockG, 6, 240, 468, 26, 0x2c1d24, 0x99643c, 0.96);
 
     const buttons: { label: string; icon: number; fill: number; border?: number; w: number; onClick: () => void }[] = [
-      { label: t(lang, 'fish'), icon: 4, fill: 0x2c6e7d, border: 0x8adce3, w: 66, onClick: () => transitionToScene(this, 'FishingScene', {}, 'bayer') },
-      { label: t(lang, 'battle'), icon: 3, fill: 0x8c3a32, border: 0xf5c242, w: 72, onClick: () => transitionToScene(this, 'BattleScene', {}, 'bayer') },
-      { label: t(lang, 'wardrobe'), icon: 5, fill: 0x62457a, w: 60, onClick: () => this.modals.open('wardrobe') },
-      { label: t(lang, 'cats'), icon: 2, fill: 0x5c3e2e, w: 58, onClick: () => this.modals.open('cats') },
-      { label: t(lang, 'dex'), icon: 7, fill: 0x3a5a44, w: 66, onClick: () => this.modals.open('fishdex') },
-      { label: t(lang, 'trophies'), icon: 6, fill: 0x705626, w: 64, onClick: () => this.modals.open('achievements') },
-      { label: t(lang, 'settings'), icon: 8, fill: 0x454552, w: 58, onClick: () => this.modals.open('settings') },
+      { label: t(lang, 'fish'), icon: 4, fill: 0x2c6e7d, border: 0x8adce3, w: 54, onClick: () => transitionToScene(this, 'FishingScene', {}, 'bayer') },
+      { label: t(lang, 'battle'), icon: 3, fill: 0x8c3a32, border: 0xf5c242, w: 60, onClick: () => transitionToScene(this, 'BattleScene', {}, 'bayer') },
+      { label: t(lang, 'fireflyBtn'), icon: 9, fill: 0x3b3570, border: 0xffe478, w: 59, onClick: () => transitionToScene(this, 'FireflyScene', {}, 'iris') },
+      { label: t(lang, 'wardrobe'), icon: 5, fill: 0x62457a, w: 52, onClick: () => this.modals.open('wardrobe') },
+      { label: t(lang, 'cats'), icon: 2, fill: 0x5c3e2e, w: 50, onClick: () => this.modals.open('cats') },
+      { label: t(lang, 'decor'), icon: 0, fill: 0x5a6b32, w: 54, onClick: () => this.modals.open('decor') },
+      { label: t(lang, 'dex'), icon: 7, fill: 0x3a5a44, w: 60, onClick: () => this.modals.open('fishdex') },
+      { label: t(lang, 'trophies'), icon: 6, fill: 0x705626, w: 55, onClick: () => this.modals.open('achievements') },
     ];
 
     let bx = 13;
@@ -939,12 +1097,23 @@ export class GardenScene extends Phaser.Scene {
         a.aiTimer -= dt;
         if (a.aiTimer <= 0) {
           const roll = Math.random();
-          if (roll < 0.25) {
+          if (roll < 0.22) {
             a.sleeping = true;
             a.targetX = null;
             a.targetY = null;
+            this.showEmote(a, 4, 3.0);
             a.aiTimer = 3.5 + Math.random() * 3.5;
-          } else if (roll < 0.45) {
+          } else if (roll < 0.56 && this.decorNodes.length > 0) {
+            // Cozy Cat-Decor interaction AI!
+            const pick = this.decorNodes[Math.floor(Math.random() * this.decorNodes.length)];
+            const def = DECOR_MAP[pick.id];
+            a.sleeping = false;
+            a.targetX = Phaser.Math.Clamp(pick.x + (Math.random() < 0.5 ? -16 : 16), 24, 456);
+            a.targetY = Phaser.Math.Clamp(pick.y + 6, 52, 222);
+            const em = def.interaction === 'nap' ? 4 : def.interaction === 'warm' ? 0 : def.interaction === 'play' ? 3 : 2;
+            this.showEmote(a, em, 2.4);
+            a.aiTimer = 4.0 + Math.random() * 3.0;
+          } else if (roll < 0.72) {
             a.sleeping = false;
             a.targetX = null;
             a.targetY = null;
@@ -998,6 +1167,7 @@ export class GardenScene extends Phaser.Scene {
 
       a.animTimer += dt;
       const speed = Math.hypot(a.vx, a.vy);
+      let hopY = 0;
       if (a.sleeping) {
         a.rig.setFrame(5);
         a.zzzTxt.setVisible(true);
@@ -1005,9 +1175,56 @@ export class GardenScene extends Phaser.Scene {
       } else {
         a.zzzTxt.setVisible(false);
         if (speed > 4) {
-          a.rig.setFrame(Math.floor(a.animTimer * 7) % 2 === 0 ? 2 : 3);
+          // 4-step bouncy pixel trot (walk0, walk0+hop, walk1, walk1+hop)
+          const step4 = Math.floor(a.animTimer * 10) % 4;
+          a.rig.setFrame(step4 < 2 ? 2 : 3);
+          hopY = step4 % 2 === 1 ? -1.5 : 0;
         } else {
           a.rig.setFrame(Math.floor(a.animTimer * 2.2) % 2);
+          // Occasional spontaneous cozy emote speech bubble!
+          a.idleEmoteCd -= dt;
+          if (a.idleEmoteCd <= 0 && a.emoteTimer <= 0) {
+            a.idleEmoteCd = 7 + Math.random() * 9;
+            const bagEmpty = totalBagFishCount(store.state) === 0;
+            const choices = bagEmpty ? [1, 2, 5, 3] : [2, 0, 5, 3];
+            this.showEmote(a, choices[Math.floor(Math.random() * choices.length)], 2.2);
+          }
+        }
+      }
+
+      // Position emote speech bubble cleanly above cat's hat
+      if (a.emoteTimer > 0) {
+        a.emoteTimer -= dt;
+        a.emoteImg.setPosition(Math.round(a.x), Math.round(a.y - 31 + Math.sin(tSec * 4 + a.hopPhase) * 1.5));
+        a.emoteImg.setDepth(Math.round(a.y) + 80);
+        if (a.emoteTimer <= 0) a.emoteImg.setVisible(false);
+      }
+
+      // Collect hidden tall-grass secrets when any cat walks over them!
+      const hitSecret = tryCollectGrassSecret(this.grassSecrets, a.x, a.y, 18);
+      if (hitSecret) {
+        const lang = store.state.settings.lang;
+        if (hitSecret.kind === 'catnip') {
+          store.collectGrassSecret(4, 6);
+          for (const cid of store.state.ownedCats) {
+            if (store.state.cats[cid]) store.state.cats[cid].mood = 100;
+          }
+          sound.levelUp();
+          this.showEmote(a, 0, 2.5);
+          spawnParticleBurst(this, hitSecret.x, hitSecret.y - 8, 0, 7, 0xff9ec2, 26, 400);
+          spawnFloatingText(this, hitSecret.x, hitSecret.y - 20, `${t(lang, 'secretCatnip')} +♥`, '#9ef5a8', 7);
+        } else if (hitSecret.kind === 'beetle') {
+          store.collectGrassSecret(hitSecret.value, 2);
+          sound.coin();
+          this.showEmote(a, 5, 2.5);
+          spawnParticleBurst(this, hitSecret.x, hitSecret.y - 8, 2, 6, 0x8ef2ff, 24, 400);
+          spawnFloatingText(this, hitSecret.x, hitSecret.y - 20, `${t(lang, 'secretBug')} +${hitSecret.value}g`, '#8ef2ff', 7);
+        } else {
+          store.collectGrassSecret(hitSecret.value, 1);
+          sound.coin();
+          this.showEmote(a, 3, 2.2);
+          spawnParticleBurst(this, hitSecret.x, hitSecret.y - 8, 5, 5, 0xffe45e, 24, 400);
+          spawnFloatingText(this, hitSecret.x, hitSecret.y - 20, `${t(lang, 'secretCoin')} +${hitSecret.value}g`, '#ffd54a', 7);
         }
       }
 
@@ -1022,7 +1239,7 @@ export class GardenScene extends Phaser.Scene {
         }
       }
 
-      a.rig.container.setPosition(Math.round(a.x), Math.round(a.y));
+      a.rig.container.setPosition(Math.round(a.x), Math.round(a.y + hopY));
       a.rig.container.setDepth(Math.round(a.y));
 
       pushers.push({ x: a.x, y: a.y, vx: a.vx, vy: a.vy, radius: 19 });
@@ -1042,6 +1259,53 @@ export class GardenScene extends Phaser.Scene {
       windMult,
     );
     if (rustles > 0) store.recordGrassRustle(rustles);
+
+    // Update placed decor warm glow flicker, campfire embers & sakura petals!
+    const isNight = store.state.settings.skyMood === 'night';
+    for (const dn of this.decorNodes) {
+      const def = DECOR_MAP[dn.id];
+      if (dn.glow) {
+        const baseA = isNight ? 0.36 : store.state.settings.skyMood === 'sunset' ? 0.22 : 0.1;
+        dn.glow.setAlpha(baseA + Math.sin(tSec * 5.2 + dn.x) * 0.05);
+      }
+      if (def.hasEmbers || def.hasPetals) {
+        dn.fxTimer -= dt;
+        if (dn.fxTimer <= 0) {
+          dn.fxTimer = def.hasEmbers ? 0.55 + Math.random() * 0.5 : 1.1 + Math.random() * 0.8;
+          spawnParticleBurst(
+            this,
+            dn.x + (Math.random() - 0.5) * 10,
+            dn.y - (def.hasPetals ? 22 : 14),
+            def.hasEmbers ? 7 : 4,
+            1,
+            def.hasEmbers ? 0xffae4a : 0xffc0d8,
+            10,
+            Math.round(dn.y) + 2,
+          );
+        }
+      }
+    }
+
+    // Update & render twinkling hidden secrets inside tall grass tufts!
+    stepGrassSecrets(this.grassSecrets, dt);
+    this.secretSpawnTimer -= dt;
+    if (this.secretSpawnTimer <= 0 && this.grassSecrets.length < 2) {
+      this.secretSpawnTimer = 6.5 + Math.random() * 4.5;
+      const spawned = spawnGrassSecret(this.nextSecretId++, this.grassTufts, this.grassSecrets);
+      if (spawned) this.grassSecrets.push(spawned);
+    }
+    this.secretGfx.clear();
+    for (const sc of this.grassSecrets) {
+      const pulse = 0.45 + 0.55 * Math.sin(tSec * 5.5 + sc.phase);
+      const col = sc.kind === 'coin' ? 0xffe45e : sc.kind === 'beetle' ? 0x82f0ff : 0x9ef59e;
+      const sx = Math.round(sc.x);
+      const sy = Math.round(sc.y - 7 + Math.sin(tSec * 3 + sc.phase) * 1.5);
+      this.secretGfx.fillStyle(col, pulse * 0.35);
+      this.secretGfx.fillRect(sx - 3, sy - 3, 6, 6);
+      this.secretGfx.fillStyle(0xffffff, pulse);
+      this.secretGfx.fillRect(sx - 2, sy, 5, 1);
+      this.secretGfx.fillRect(sx, sy - 2, 1, 5);
+    }
 
     // Update dynamic pixel weather layer & ambient leaping pond koi
     this.weatherLayer.update(tSec, dt);

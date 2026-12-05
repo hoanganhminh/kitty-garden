@@ -93,6 +93,25 @@ const EN = {
   prologueHeader: 'PROLOGUE: THE GREAT SARDINE CROWN',
   storyTitle: 'THE SARDINE TALE',
   pressContinue: 'PRESS SPACE / CLICK',
+  // Garden decor, firefly mini-game & grass secrets
+  decor: 'DECOR',
+  place: 'PLACE',
+  placed: 'PLACED',
+  hide: 'HIDE',
+  show: 'SHOW',
+  decorHint: 'Place cozy props to delight your cats!',
+  fireflyBtn: 'FIREFLIES',
+  fireflyTitle: 'DUSK FIREFLY CATCHER',
+  fireflyHint: 'Click glowing fireflies before dusk fades! Gold ones = bonus!',
+  score: 'SCORE',
+  best: 'BEST',
+  timeLeft: 'TIME',
+  combo: 'COMBO',
+  playAgain: 'PLAY AGAIN',
+  newBest: 'NEW BEST!',
+  secretCoin: 'Shiny Coin!',
+  secretBug: 'Golden Beetle!',
+  secretCatnip: 'Fresh Catnip!',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -190,6 +209,25 @@ const VI: Record<I18nKey, string> = {
   prologueHeader: 'MỞ ĐẦU: VƯƠNG MIỆN CÁ MÒI',
   storyTitle: 'CHUYỆN VƯỜN MÈO',
   pressContinue: 'BẤM SPACE / CHẠM',
+  // Garden decor, firefly mini-game & grass secrets
+  decor: 'TRANG TRÍ',
+  place: 'ĐẶT',
+  placed: 'ĐÃ ĐẶT',
+  hide: 'CẤT',
+  show: 'HIỆN',
+  decorHint: 'Đặt đồ xinh cho đàn mèo tha hồ chill!',
+  fireflyBtn: 'ĐOM ĐÓM',
+  fireflyTitle: 'BẮT ĐOM ĐÓM HOÀNG HÔN',
+  fireflyHint: 'Chạm đom đóm phát sáng trước khi hết giờ! Con vàng +điểm to!',
+  score: 'ĐIỂM',
+  best: 'KỶ LỤC',
+  timeLeft: 'CÒN LẠI',
+  combo: 'COMBO',
+  playAgain: 'CHƠI LẠI',
+  newBest: 'KỶ LỤC MỚI!',
+  secretCoin: 'Lượm được xu!',
+  secretBug: 'Bọ cánh vàng!',
+  secretCatnip: 'Cỏ mèo tươi!',
 };
 
 export function t(lang: Lang, key: I18nKey): string {

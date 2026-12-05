@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { ACHIEVEMENTS } from '../data/achievements.ts';
 import { CAT_BREEDS, CAT_BREED_MAP, type CatBreedId } from '../data/cats.ts';
 import { HATS, TRAILS, WEAPONS } from '../data/cosmetics.ts';
+import { DECOR_CATALOG } from '../data/decor.ts';
 import { FISH_CATALOG, FISH_MAP, RARITY_COLOR } from '../data/fish.ts';
 import { t } from '../data/i18n.ts';
 import { sound } from '../audio/SoundEngine.ts';
@@ -12,7 +13,7 @@ import { store } from '../systems/store.ts';
 import { getWeatherLabel, nextWeather } from '../systems/weather.ts';
 import { createCatRig, drawWoodPanel, makeWoodButton, pixelTextStyle } from './PixelUi.ts';
 
-export type ModalKind = 'wardrobe' | 'cats' | 'fishdex' | 'achievements' | 'settings';
+export type ModalKind = 'wardrobe' | 'cats' | 'decor' | 'fishdex' | 'achievements' | 'settings';
 
 export class ModalController {
   private scene: Phaser.Scene;
@@ -92,10 +93,11 @@ export class ModalController {
     g.fillRect(px + 4, py + 26, pw - 8, 1);
     root.add(g);
 
-    // Top modal tabs
+    // Top modal tabs (6 crisp tabs fitting comfortably left of coin badge!)
     const tabs: { id: ModalKind; label: string }[] = [
       { id: 'wardrobe', label: t(lang, 'wardrobe') },
       { id: 'cats', label: t(lang, 'cats') },
+      { id: 'decor', label: t(lang, 'decor') },
       { id: 'fishdex', label: t(lang, 'dex') },
       { id: 'achievements', label: t(lang, 'trophies') },
       { id: 'settings', label: t(lang, 'settings') },
@@ -103,12 +105,12 @@ export class ModalController {
     tabs.forEach((tb, idx) => {
       const isAct = tb.id === kind;
       const btn = makeWoodButton(s, {
-        x: px + 40 + idx * 67,
+        x: px + 34 + idx * 57,
         y: py + 15,
-        w: 63,
+        w: 54,
         h: 16,
         label: tb.label,
-        fontSize: 6,
+        fontSize: 5,
         fillHex: isAct ? 0x3f7a4c : 0x4f332c,
         hoverHex: isAct ? 0x4f915d : 0x6b4536,
         borderHex: isAct ? 0xf5c242 : 0x8c5a37,
@@ -142,9 +144,93 @@ export class ModalController {
 
     if (kind === 'wardrobe') this.renderWardrobe(root, px + 10, py + 32);
     else if (kind === 'cats') this.renderCats(root, px + 10, py + 32);
+    else if (kind === 'decor') this.renderDecor(root, px + 10, py + 32);
     else if (kind === 'fishdex') this.renderFishdex(root, px + 10, py + 32);
     else if (kind === 'achievements') this.renderAchievements(root, px + 10, py + 32);
     else if (kind === 'settings') this.renderSettings(root, px + 10, py + 32);
+  }
+
+  private renderDecor(root: Phaser.GameObjects.Container, x: number, y: number): void {
+    const s = this.scene;
+    const lang = store.state.settings.lang;
+    const placedCount = store.state.placedDecor.length;
+
+    root.add(
+      s.add.text(
+        x + 2,
+        y + 2,
+        `${t(lang, 'decor')}: ${store.state.ownedDecor.length}/${DECOR_CATALOG.length}  •  ${t(lang, 'placed')}: ${placedCount}  •  ${t(lang, 'decorHint')}`,
+        pixelTextStyle(6, '#f5dec2', 1.5),
+      ),
+    );
+
+    const cols = 2;
+    const cw = 198;
+    const ch = 36;
+    DECOR_CATALOG.forEach((d, idx) => {
+      const col = idx % cols;
+      const row = Math.floor(idx / cols);
+      const cx = x + col * (cw + 8);
+      const cy = y + 16 + row * (ch + 4);
+      const owned = store.state.ownedDecor.includes(d.id);
+      const isPlaced = store.state.placedDecor.some((p) => p.id === d.id);
+      const canBuy = store.state.coins >= d.cost;
+
+      const cg = s.add.graphics();
+      cg.fillStyle(0x1c1420, 1);
+      cg.fillRect(cx, cy, cw, ch);
+      cg.fillStyle(isPlaced ? 0x35533b : owned ? 0x3f2f35 : 0x261d24, 1);
+      cg.fillRect(cx + 1, cy + 1, cw - 2, ch - 2);
+      if (isPlaced) {
+        cg.lineStyle(1, 0xf5c242, 0.95);
+        cg.strokeRect(cx + 0.5, cy + 0.5, cw - 1, ch - 1);
+      }
+      root.add(cg);
+
+      const spr = s.add.image(cx + 19, cy + 18, 'decor_sheet', d.frame).setScale(0.95);
+      if (!owned) spr.setTint(0x7c7080);
+      root.add(spr);
+
+      root.add(
+        s.add.text(cx + 38, cy + 5, lang === 'vi' ? d.nameVi : d.name, pixelTextStyle(7, isPlaced ? '#ffe794' : '#fff2d8', 1.5)),
+      );
+      root.add(
+        s.add.text(
+          cx + 38,
+          cy + 16,
+          `+${d.moodBonus} ♥ • ${d.interaction.toUpperCase()}${d.hasGlow ? ' ✨' : ''}`,
+          pixelTextStyle(5, '#c4e3b8', 1.5),
+        ),
+      );
+
+      const btnLabel = isPlaced ? t(lang, 'hide') : owned ? t(lang, 'place') : `${d.cost}g`;
+      root.add(
+        makeWoodButton(s, {
+          x: cx + cw - 28,
+          y: cy + 18,
+          w: 48,
+          h: 19,
+          label: btnLabel,
+          fontSize: 6,
+          fillHex: isPlaced ? 0x5c4b3a : owned ? 0x3b7854 : canBuy ? 0x8f6624 : 0x3e3236,
+          hoverHex: isPlaced ? 0x7a624a : owned ? 0x4d996d : canBuy ? 0xb5812e : 0x3e3236,
+          borderHex: isPlaced || canBuy ? 0xf5c242 : 0x6b514a,
+          onClick: () => {
+            const res = store.buyOrToggleDecor(d.id, d.cost, d.slotX, d.slotY);
+            if (res.ok) {
+              if (res.bought) {
+                sound.coin();
+                spawnParticleBurst(s, cx + 19, cy + 18, 2, 7, 0xffe478, 28, 2500);
+              } else {
+                sound.uiClick();
+              }
+              this.onMutate?.();
+              this.render();
+            }
+          },
+        }),
+      );
+    });
   }
 
   private renderWardrobe(root: Phaser.GameObjects.Container, x: number, y: number): void {
@@ -590,12 +676,12 @@ export class ModalController {
 
     const cols = 2;
     const cw = 198;
-    const ch = 24;
+    const ch = 16;
     ACHIEVEMENTS.forEach((a, idx) => {
       const col = idx % cols;
       const row = Math.floor(idx / cols);
       const cx = x + col * (cw + 8);
-      const cy = y + 16 + row * (ch + 3);
+      const cy = y + 14 + row * (ch + 2);
       const unlocked = store.state.unlockedAchievements.includes(a.id);
 
       const cg = s.add.graphics();
@@ -609,19 +695,16 @@ export class ModalController {
       }
       root.add(cg);
 
-      const ic = s.add.image(cx + 12, cy + 12, 'icons', a.iconFrame).setScale(0.8);
+      const ic = s.add.image(cx + 10, cy + 8, 'icons', a.iconFrame).setScale(0.62);
       if (!unlocked) ic.setTint(0x564c5c);
       root.add(ic);
 
       root.add(
-        s.add.text(cx + 24, cy + 4, lang === 'vi' ? a.titleVi : a.title, pixelTextStyle(6, unlocked ? '#ffe794' : '#9c90a6', 2)),
-      );
-      root.add(
-        s.add.text(cx + 24, cy + 13, lang === 'vi' ? a.descVi : a.desc, pixelTextStyle(5, unlocked ? '#d4e8c4' : '#73687c', 2)),
+        s.add.text(cx + 20, cy + 8, lang === 'vi' ? a.titleVi : a.title, pixelTextStyle(5, unlocked ? '#ffe794' : '#9c90a6', 1.5)).setOrigin(0, 0.5),
       );
       root.add(
         s.add
-          .text(cx + cw - 5, cy + 12, unlocked ? '✓' : `+${a.rewardCoins}g`, pixelTextStyle(6, unlocked ? '#8ef08e' : '#f5c242', 2))
+          .text(cx + cw - 5, cy + 8, unlocked ? '✓' : `+${a.rewardCoins}g`, pixelTextStyle(5, unlocked ? '#8ef08e' : '#f5c242', 1.5))
           .setOrigin(1, 0.5),
       );
     });

@@ -4604,6 +4604,792 @@ def build_cursor_paw() -> Image.Image:
 
 
 # =============================================================================
+# 25. GARDEN DECOR SHEET — 256 x 32 (32x32, 8 cols x 1 row, grounded at y=29)
+# 0:cushion, 1:lantern, 2:fish_shrine, 3:campfire,
+# 4:scratch_post, 5:wood_bench, 6:sakura_tree, 7:cardboard_fort
+# =============================================================================
+def draw_decor_cushion() -> Image.Image:
+    """Plump crimson-and-gold quilted velvet cat pillow w/ 4 golden corner tassels & stitched fish."""
+    c = PixelCanvas(32, 32)
+    v_sp = hx("#ff7a88")
+    v_hi = hx("#e03c45")
+    v_md = hx("#ad2132")
+    v_dk = hx("#6e1121")
+    v_dp = hx("#470a16")
+    g_sp = hx("#fff9c7")
+    g_hi = hx("#ffe26a")
+    g_md = hx("#d9951e")
+    g_dk = hx("#8f590e")
+
+    # Back corner golden tassels (drawn behind cushion body)
+    for tx in (5, 26):
+        c.rect(tx - 1, 15, tx + 1, 17, g_md)
+        c.px(tx, 15, g_sp)
+
+    # Plump lower pillow skirt resting on y=27..28 (outline touches y=29!)
+    c.ellipse_shaded(15.5, 23.0, 11.4, 5.2, v_hi, v_md, v_dk, lx=-0.3, ly=-0.6)
+    c.hline(7, 24, 28, v_dp)
+    # Upper quilted plush top cushion dome (2.5D top-down angle!)
+    c.ellipse_shaded(15.5, 20.6, 11.0, 4.9, v_hi, v_md, v_dk, spec=v_sp, lx=-0.35, ly=-0.7)
+    # Braided golden piping cord along cushion equator seam
+    for x in range(5, 27):
+        nx = (x - 15.5) / 11.2
+        yy = int(round(22.2 + 3.2 * math.sqrt(max(0.0, 1.0 - nx * nx))))
+        c.px(x, min(26, yy), g_hi if (x % 2 == 0) else g_md)
+
+    # Soft tufted quilt rim crease & gently sunken cozy center sleeping dip
+    c.ellipse(15.5, 20.4, 7.6, 2.9, v_md)
+    c.ellipse(15.5, 20.8, 6.2, 2.1, v_dk)
+    c.ellipse(15.5, 20.2, 5.6, 1.8, v_md)
+    # Radial subtle quilt stitch dimples around outer puff
+    for qx, qy in [(8, 18), (23, 18), (9, 23), (22, 23), (15, 16), (16, 16)]:
+        c.px(qx, qy, v_dk)
+        c.px(qx, qy - 1, v_sp if qy < 20 else v_hi)
+
+    # Cute embroidered golden pixel FISH motif stitched right in center!
+    c.hline(13, 18, 20, g_hi)
+    c.hline(14, 17, 19, g_sp)
+    c.hline(14, 17, 21, g_md)
+    c.px(11, 19, g_hi); c.px(12, 20, g_hi); c.px(11, 21, g_md)  # Tail fin
+    c.px(19, 20, g_hi)                                          # Nose
+    c.px(17, 20, v_dp)                                          # Tiny fish eye!
+
+    # Front corner golden tassels resting at y=26..28!
+    for tx, ty in [(5, 25), (26, 25)]:
+        c.rect(tx - 1, ty, tx + 1, ty + 2, g_md)
+        c.px(tx, ty, g_sp)
+        c.px(tx - 1, ty + 1, g_hi)
+        c.px(tx + 1, ty + 2, g_dk)
+
+    c.arr[29:, :] = 0
+    return c.outlined(INK)
+
+
+def draw_decor_lantern() -> Image.Image:
+    """Cozy carved wood woodland garden post lantern w/ moss-touched roof & warm amber paper window."""
+    c = PixelCanvas(32, 32)
+    w_hi = hx("#b57c4b")
+    w_md = hx("#825230")
+    w_dk = hx("#54331d")
+    w_dp = hx("#331d12")
+    s_hi = hx("#929e9c")
+    s_md = hx("#667070")
+    s_dk = hx("#40484c")
+    m_hi = hx("#95b254")
+    m_md = hx("#69873d")
+    m_dk = hx("#46612d")
+    rf_hi = hx("#8f5f47")
+    rf_md = hx("#633e2f")
+    rf_dk = hx("#3b231d")
+    gl_sp = hx("#fffde3")
+    gl_hi = hx("#ffe47a")
+    gl_md = hx("#f29d38")
+    gl_dk = hx("#c96b22")
+
+    # Stepped mossy granite pedestal footing grounded cleanly at y=28 (outline y=29)
+    c.rect(10, 26, 21, 28, s_md)
+    c.hline(10, 21, 26, s_hi)
+    c.hline(10, 21, 28, s_dk)
+    c.vline(21, 26, 28, s_dk)
+    c.rect(12, 24, 19, 26, s_md)
+    c.hline(12, 19, 24, s_hi)
+    # Clinging base moss flecks
+    c.hline(10, 12, 27, m_md); c.px(11, 26, m_hi)
+    c.hline(19, 21, 27, m_dk); c.px(20, 26, m_md)
+
+    # Sturdy carved vertical oak post (x=14..17, y=16..24)
+    c.rect(14, 16, 17, 24, w_md)
+    c.vline(14, 16, 24, w_hi)
+    c.vline(17, 16, 24, w_dk)
+    c.px(15, 19, w_dk); c.px(16, 22, w_hi)
+    # Decorative curved support brackets beneath lantern deck
+    c.line(12, 16, 14, 18, w_dk)
+    c.line(19, 16, 17, 18, w_dp)
+
+    # Lantern wooden deck tray (x=9..22, y=15..16)
+    c.rect(9, 15, 22, 16, w_md)
+    c.hline(9, 22, 15, w_hi)
+    c.hline(10, 21, 16, w_dp)
+
+    # Cozy lantern box chamber w/ GLOWING WARM AMBER SHOJI PAPER WINDOW (x=10..21, y=9..15)!
+    c.rect(10, 9, 21, 14, w_dk)
+    c.rect(11, 10, 20, 14, gl_dk)
+    c.rect(12, 10, 19, 14, gl_md)
+    c.rect(13, 10, 18, 13, gl_hi)
+    c.rect(14, 11, 17, 12, gl_sp)  # Bright inner warm candle flame glow!
+    c.px(15, 11, hx("#ffffff"))
+    # Crisp dark carved lattice crossbars & outer corner timber posts
+    c.vline(11, 9, 14, w_hi)
+    c.vline(20, 9, 14, w_dp)
+    c.vline(14, 10, 14, w_dk)
+    c.vline(17, 10, 14, w_dk)
+    c.hline(12, 19, 12, w_md)
+    # Keep candle core peeking extra bright through center pane!
+    c.rect(15, 11, 16, 13, gl_hi)
+    c.px(15, 11, gl_sp); c.px(16, 12, gl_sp)
+
+    # Flared upturned Japanese/woodland pitched cedar roof (x=6..25, y=4..10)!
+    c.poly([(6, 9), (15, 4), (16, 4), (25, 9), (24, 10), (7, 10)], rf_md)
+    c.line(7, 9, 15, 4, rf_hi)
+    c.line(8, 9, 15, 5, rf_hi)
+    c.line(16, 4, 24, 9, rf_dk)
+    # Upturned eave tips
+    c.px(5, 8, rf_hi); c.px(6, 9, rf_md)
+    c.px(26, 8, rf_dk); c.px(25, 9, rf_dk)
+    c.hline(6, 25, 9, rf_dk)
+    # Roof shingle stripes
+    for sx in (11, 14, 18, 21):
+        c.px(sx, 7, rf_dk)
+        c.px(sx - 1, 8, rf_hi if sx < 16 else rf_dk)
+    # Cute top finial lotus-bud orb
+    c.rect(15, 2, 16, 4, w_md)
+    c.px(15, 2, w_hi)
+    # Draping olive moss patch touching the pitched roof!
+    for mx, my, mc in [
+        (18, 5, m_hi), (19, 6, m_hi), (20, 6, m_md), (21, 7, m_md), (22, 8, m_dk),
+        (19, 7, m_md), (20, 7, m_dk), (11, 7, m_md), (10, 8, m_hi),
+    ]:
+        c.px(mx, my, mc)
+
+    c.arr[29:, :] = 0
+    return c.outlined(INK)
+
+
+def draw_decor_fish_shrine() -> Image.Image:
+    """Adorable mossy granite mini cat-ear shrine holding a golden sardine offering + red cloth bow!"""
+    c = PixelCanvas(32, 32)
+    s_sp = hx("#b0bab8")
+    s_hi = hx("#8f9b99")
+    s_md = hx("#657070")
+    s_dk = hx("#434c50")
+    s_dp = hx("#2b3238")
+    m_hi = hx("#95b254")
+    m_md = hx("#69873d")
+    m_dk = hx("#46612d")
+    r_hi = hx("#ff5e68")
+    r_md = hx("#d42c39")
+    r_dk = hx("#871925")
+    g_sp = hx("#fffde0")
+    g_hi = hx("#ffe566")
+    g_md = hx("#e39b1e")
+    g_dk = hx("#9c5d0c")
+
+    # Stepped granite foundation plinth resting at y=28 (outline y=29)
+    c.rect(6, 26, 25, 28, s_md)
+    c.hline(6, 25, 26, s_hi)
+    c.hline(6, 25, 28, s_dp)
+    c.rect(8, 23, 23, 26, s_md)
+    c.hline(8, 23, 23, s_sp)
+    c.vline(23, 23, 26, s_dk)
+    # Stone crack line on base
+    c.px(12, 27, s_dp); c.px(13, 28, s_dp)
+
+    # Main carved stone shrine body (x=9..22, y=11..23)
+    c.rect(9, 11, 22, 23, s_md)
+    c.rect(9, 11, 11, 23, s_hi)
+    c.rect(20, 11, 22, 23, s_dk)
+    # Deep recessed arched shrine alcove niche
+    c.rect(11, 14, 20, 22, hx("#221c29"))
+    c.ellipse(15.5, 14.5, 4.5, 2.2, hx("#221c29"))
+    # Warm subtle inner glow behind golden sardine relic!
+    c.ellipse(15.5, 17.8, 3.6, 2.2, hx("#3d2d3b"))
+    # Tiny dark-wood offering stand inside alcove
+    c.hline(12, 19, 21, hx("#875632"))
+    c.hline(13, 18, 22, hx("#54331d"))
+    c.px(13, 20, hx("#b57a4a")); c.px(18, 20, hx("#b57a4a"))
+
+    # TINY GLEAMING GOLDEN SARDINE OFFERING perched inside the niche!
+    c.hline(14, 18, 17, g_sp)
+    c.hline(13, 19, 18, g_hi)
+    c.hline(14, 18, 19, g_md)
+    c.px(12, 17, g_hi); c.px(12, 19, g_md)  # Forked golden tail
+    c.px(18, 18, INK)                       # Tiny sardine eye!
+
+    # Carved granite shrine roof w/ TWO ADORABLE STONE CAT EARS on top (y=3..11)!
+    # Left & right sculpted stone cat ears
+    c.poly([(8, 9), (10, 3), (14, 8)], s_hi)
+    c.poly([(10, 8), (10, 5), (12, 8)], s_dk)
+    c.poly([(17, 8), (21, 3), (23, 9)], s_md)
+    c.line(21, 3, 18, 8, s_hi)
+    c.poly([(19, 8), (21, 5), (21, 8)], s_dp)
+    # Rounded gable roof eaves
+    c.poly([(6, 11), (10, 7), (21, 7), (25, 11)], s_md)
+    c.hline(10, 21, 7, s_sp)
+    c.hline(8, 22, 8, s_hi)
+    c.hline(6, 25, 11, s_dp)
+    c.hline(7, 24, 10, s_dk)
+
+    # Draping olive moss cushions across roof & plinth!
+    for mx, my, mc in [
+        (7, 10, m_hi), (8, 9, m_hi), (9, 9, m_md), (8, 10, m_dk),
+        (19, 7, m_hi), (20, 7, m_hi), (21, 8, m_md), (22, 9, m_md), (23, 10, m_dk),
+        (6, 26, m_hi), (7, 27, m_md), (8, 27, m_dk), (23, 25, m_hi), (24, 26, m_md),
+    ]:
+        c.px(mx, my, mc)
+
+    # Festive RED CLOTH SHIMENAWA RIBBON & BOW tied across brow w/ mini gold bell!
+    c.hline(9, 22, 12, r_md)
+    c.hline(9, 17, 12, r_hi)
+    # Cute bow loops & hanging tails centered at x=15..16
+    c.rect(13, 11, 14, 13, r_hi)
+    c.rect(17, 11, 18, 13, r_md)
+    c.px(13, 13, r_dk); c.px(18, 13, r_dk)
+    c.rect(15, 12, 16, 13, g_hi)  # Tiny golden shrine bell!
+    c.px(15, 12, g_sp)
+    c.px(14, 14, r_md); c.px(17, 14, r_dk)  # Hanging cloth tails
+
+    img = c.outlined(INK)
+    # Crisp un-outlined gold twinkle above offering!
+    arr = np.array(img, dtype=np.uint8)
+    arr[15, 16] = hx("#ffffff")
+    arr[15, 15] = g_hi
+    return Image.fromarray(arr, mode="RGBA")
+
+
+def draw_decor_campfire() -> Image.Image:
+    """Circle of mossy grey cobble stones around crossed oak logs w/ bright layered pixel flame!"""
+    c = PixelCanvas(32, 32)
+    s_wm = hx("#b89584")  # Fire-lit warm inner stone face!
+    s_hi = hx("#8f9b99")
+    s_md = hx("#636d6e")
+    s_dk = hx("#3f474d")
+    s_dp = hx("#282e33")
+    m_hi = hx("#95b254")
+    m_md = hx("#69873d")
+    l_hi = hx("#9e6840")
+    l_md = hx("#6b4226")
+    l_dk = hx("#3d2214")
+    f_red = hx("#d93c24")
+    f_org = hx("#ff7d26")
+    f_yel = hx("#ffd642")
+    f_crm = hx("#fffbe0")
+    wh = hx("#ffffff")
+
+    # Back-half ring of cobble stones
+    for sx, sy, rx, ry in [(10, 20, 2.8, 2.0), (16, 19, 3.0, 2.0), (22, 20, 2.8, 2.0), (6, 22, 2.8, 2.1), (25, 22, 2.8, 2.1)]:
+        c.ellipse_shaded(sx, sy, rx, ry, s_hi, s_md, s_dk, lx=-0.2, ly=-0.6)
+        c.hline(int(sx - 1), int(sx + 1), int(sy + 1), s_wm)
+
+    # Dark charred ash pit + glowing hot coals center!
+    c.ellipse(15.5, 23.0, 7.6, 3.2, hx("#29191f"))
+    for ex, ey, ec in [
+        (11, 23, f_red), (13, 24, f_org), (15, 23, f_yel), (17, 24, f_org),
+        (19, 23, f_red), (20, 22, f_red), (14, 22, f_red), (18, 22, f_org),
+    ]:
+        c.px(ex, ey, ec)
+
+    # Crossed oak firewood logs stacked neatly inside stone ring!
+    c.line(8, 21, 22, 25, l_dk, thick=3)
+    c.line(8, 20, 22, 24, l_md, thick=2)
+    c.line(9, 20, 14, 22, l_hi)
+    c.line(23, 21, 9, 25, l_dk, thick=3)
+    c.line(23, 20, 9, 24, l_md, thick=2)
+    c.line(18, 22, 22, 20, l_hi)
+    # Glowing charred ember edge where logs cross
+    c.px(14, 22, f_org); c.px(16, 22, f_red); c.px(17, 23, f_org)
+
+    # Front-half ring of chunky mossy cobble stones grounded solidly at y=28 (outline y=29)!
+    front_stones = [
+        (6, 25, 2.8, 2.1, True),
+        (10, 26.5, 3.1, 2.1, False),
+        (15.5, 27.0, 3.3, 2.0, False),
+        (21, 26.5, 3.1, 2.1, True),
+        (25, 25, 2.8, 2.1, False),
+    ]
+    for sx, sy, rx, ry, has_moss in front_stones:
+        c.ellipse_shaded(sx, sy, rx, ry, s_wm, s_md, s_dp, lx=0.0, ly=-0.8)
+        c.hline(int(sx - 1), int(sx + 1), int(sy - 1), s_wm)
+        if has_moss:
+            c.px(int(sx - 2), int(sy), m_hi)
+            c.px(int(sx - 1), int(sy + 1), m_md)
+
+    # BRIGHT LAYERED PIXEL CAMPFIRE FLAME dancing boldly upward (y=6..23)!
+    # Outer deep vermilion-red tongues
+    c.ellipse(15.5, 18.5, 5.8, 4.4, f_red)
+    c.poly([(10, 18), (11, 12), (14, 16)], f_red)
+    c.poly([(12, 17), (15, 7), (17, 10), (20, 17)], f_red)
+    c.poly([(18, 17), (22, 11), (21, 18)], f_red)
+    c.px(15, 6, f_red); c.px(16, 7, f_org)
+    # Vivid tangerine-orange mid flame
+    c.ellipse(15.5, 19.2, 4.7, 3.6, f_org)
+    c.poly([(11, 18), (12, 13), (14, 17)], f_org)
+    c.poly([(13, 18), (15, 9), (19, 18)], f_org)
+    c.poly([(18, 18), (21, 13), (20, 19)], f_org)
+    # Sunny golden-yellow inner core
+    c.ellipse(15.5, 20.0, 3.5, 2.8, f_yel)
+    c.poly([(13, 19), (15, 13), (18, 19)], f_yel)
+    c.px(19, 17, f_yel)
+    # Hot cream-white heart!
+    c.ellipse(15.5, 20.8, 2.0, 1.8, f_crm)
+    c.px(15, 19, wh); c.px(16, 20, wh)
+
+    c.arr[29:, :] = 0
+    img = c.outlined(INK)
+    # Cute floating un-outlined rising glowing sparks!
+    arr = np.array(img, dtype=np.uint8)
+    arr[4, 13] = f_yel
+    arr[3, 17] = f_org
+    arr[6, 22] = f_yel
+    arr[8, 9] = f_org
+    return Image.fromarray(arr, mode="RGBA")
+
+
+def draw_decor_scratch_post() -> Image.Image:
+    """Wooden base + tan sisal-wrapped cat scratching tower w/ cream perch & dangling red feather toy!"""
+    c = PixelCanvas(32, 32)
+    w_hi = hx("#c48854")
+    w_md = hx("#8f5c35")
+    w_dk = hx("#5c381f")
+    w_dp = hx("#382012")
+    rp_hi = hx("#f2dcad")
+    rp_md = hx("#cfa96b")
+    rp_dk = hx("#94713e")
+    fl_sp = hx("#fffdf7")
+    fl_hi = hx("#f5e9d3")
+    fl_md = hx("#d6c3a5")
+    fl_dk = hx("#a89579")
+    r_sp = hx("#ff8c85")
+    r_hi = hx("#e8414a")
+    r_dk = hx("#961c28")
+
+    # Sturdy beveled wooden platform base resting at y=28 (outline y=29)
+    c.rect(6, 24, 21, 28, w_md)
+    c.hline(6, 21, 24, w_hi)
+    c.hline(7, 20, 25, w_hi)
+    c.rect(6, 26, 21, 28, w_dk)
+    c.hline(6, 21, 28, w_dp)
+    c.vline(6, 24, 27, w_hi)
+    c.vline(21, 24, 28, w_dp)
+    # Cute tiny wood-carved paw stamp on base front
+    c.hline(13, 14, 27, w_hi)
+    c.px(12, 26, w_hi); c.px(15, 26, w_hi)
+
+    # Thick cylindrical tan SISAL ROPE-WRAPPED scratching post (x=11..16, y=10..24)!
+    c.rect(11, 10, 16, 24, rp_md)
+    for y in range(10, 25):
+        for x in range(11, 17):
+            coil = (x + y * 2) % 3
+            if x == 11:
+                c.px(x, y, rp_hi if y % 2 == 0 else rp_md)
+            elif x == 16:
+                c.px(x, y, rp_dk)
+            elif coil == 0:
+                c.px(x, y, rp_dk)
+            elif coil == 1:
+                c.px(x, y, rp_hi if x < 14 else rp_md)
+            else:
+                c.px(x, y, rp_md)
+    # Shadow tucked directly under top perch overhang
+    c.hline(11, 16, 10, w_dp)
+    c.hline(11, 16, 11, rp_dk)
+
+    # Plush fluffy cream-fleece cat perch bed perched atop tower (x=6..21, y=5..10)!
+    c.rect(6, 7, 21, 10, fl_md)
+    c.ellipse(13.5, 6.8, 7.6, 2.4, fl_hi)
+    c.ellipse(13.5, 6.2, 5.4, 1.2, fl_md)  # Soft recessed sleeping hollow!
+    c.hline(7, 19, 5, fl_sp)
+    c.hline(6, 21, 10, fl_dk)
+    c.vline(21, 7, 10, fl_dk)
+    # Cozy wood trim lip beneath fleece
+    c.hline(7, 20, 10, w_md)
+
+    # Curved wooden teaser arm on right suspending a dangling RED FEATHER TOY!
+    c.line(21, 8, 25, 7, w_hi)
+    c.line(25, 7, 26, 9, w_md)
+    # Outline tower + toy cleanly, keeping delicate hanging string crisp!
+    c.px(26, 15, hx("#ffe566"))  # Tiny gold bell bead above feather!
+    # Lush red dangling feather toy (x=24..28, y=16..22)!
+    c.poly([(26, 16), (24, 19), (26, 22), (28, 19)], r_hi)
+    c.line(26, 16, 25, 20, r_sp)
+    c.line(27, 18, 26, 22, r_dk)
+    c.px(25, 22, r_dk)
+
+    c.arr[29:, :] = 0
+    img = c.outlined(INK)
+    # Draw crisp thin twine cord connecting arm (26,10) down to gold bell (26,14)
+    arr = np.array(img, dtype=np.uint8)
+    for sy in range(10, 15):
+        arr[sy, 26] = hx("#f2e5ce") if sy % 2 == 0 else hx("#bfa67c")
+    return Image.fromarray(arr, mode="RGBA")
+
+
+def draw_decor_wood_bench() -> Image.Image:
+    """Charming rustic plank garden bench w/ warm sunlit top edge & tiny patch of moss!"""
+    c = PixelCanvas(32, 32)
+    w_sp = hx("#db9f67")  # Warm golden-hour sunlit top rim!
+    w_hi = hx("#b87c49")
+    w_md = hx("#875530")
+    w_dk = hx("#59351e")
+    w_dp = hx("#361f12")
+    ir_h = hx("#9eadbd")
+    ir_d = hx("#434d5e")
+    m_hi = hx("#95b254")
+    m_md = hx("#69873d")
+    m_dk = hx("#46612d")
+
+    # Back vertical support posts (y=11..28)
+    for px0 in (5, 24):
+        c.rect(px0, 11, px0 + 2, 27, w_dk)
+        c.vline(px0, 11, 26, w_md)
+        c.vline(px0 + 2, 11, 27, w_dp)
+
+    # Rustic lower stretcher bar connecting front/back legs
+    c.hline(7, 24, 25, w_dp)
+    c.hline(7, 24, 24, w_dk)
+
+    # Front sturdy legs grounded flat at y=28 (outline y=29)
+    for px0 in (4, 25):
+        c.rect(px0, 21, px0 + 2, 28, w_md)
+        c.vline(px0, 21, 27, w_hi)
+        c.vline(px0 + 2, 21, 28, w_dp)
+        c.hline(px0, px0 + 2, 28, w_dp)
+
+    # Two horizontal rustic backrest planks (y=11..14 and y=16..19)
+    for y0 in (11, 16):
+        c.rect(3, y0, 28, y0 + 2, w_md)
+        c.hline(3, 28, y0, w_sp if y0 == 11 else w_hi)
+        c.hline(3, 28, y0 + 2, w_dk)
+        # Wood grain dashes
+        c.hline(9, 13, y0 + 1, w_hi)
+        c.hline(19, 22, y0 + 1, w_dk)
+        # Iron bolt heads on posts
+        c.px(6, y0 + 1, ir_h); c.px(25, y0 + 1, ir_d)
+
+    # Wide cozy horizontal plank bench seat (y=20..23)!
+    c.rect(2, 20, 29, 23, w_md)
+    c.hline(2, 29, 20, w_sp)  # Bright sunlit top front bevel!
+    c.hline(2, 29, 21, w_hi)
+    c.hline(3, 28, 22, w_md)  # Plank groove shadow
+    c.hline(2, 29, 23, w_dp)
+    c.hline(8, 12, 22, w_dk); c.hline(20, 24, 21, w_sp)
+
+    # Short sculpted side armrests wrapping ends (x=2..4 & x=27..29)
+    c.rect(2, 17, 4, 20, w_hi)
+    c.hline(2, 4, 17, w_sp)
+    c.vline(4, 18, 20, w_dk)
+    c.rect(27, 17, 29, 20, w_md)
+    c.hline(27, 29, 17, w_hi)
+    c.vline(27, 18, 20, w_dp)
+
+    # Cozy draping olive moss patch + tiny blossom on left backrest corner & right foot!
+    for mx, my, mc in [
+        (3, 11, m_hi), (4, 11, m_hi), (5, 11, m_md), (6, 11, m_hi),
+        (3, 12, m_md), (4, 12, m_md), (5, 12, m_dk), (4, 13, m_dk),
+        (25, 27, m_md), (26, 26, m_hi), (27, 27, m_dk), (24, 27, m_md),
+        (22, 20, m_hi), (23, 20, m_md),
+    ]:
+        c.px(mx, my, mc)
+    c.px(5, 10, hx("#fff5c2"))  # Tiny cream meadow flower bud!
+
+    c.arr[29:, :] = 0
+    return c.outlined(INK)
+
+
+def draw_decor_sakura_tree() -> Image.Image:
+    """Cute dwarf blooming sakura tree w/ gnarled dark bark & layered pastel-pink blossom clusters!"""
+    c = PixelCanvas(32, 32)
+    b0 = hx("#2b1c26")
+    b1 = hx("#4d323d")
+    b2 = hx("#754f57")
+    b3 = hx("#9c7073")
+    sak_pal = [
+        hx("#8c3b5c"),  # Deep berry-rose canopy shade
+        hx("#c25b82"),  # Rich rose mid-shadow
+        hx("#eb88ad"),  # Vibrant sakura pink mid
+        hx("#fabad2"),  # Soft pastel blossom light
+        hx("#ffe8f2"),  # Sunlit cream-pink petal rim
+    ]
+
+    # Gnarled dwarf cherry-bark trunk & flared roots resting at y=28 (outline y=29)
+    c.poly([(13, 17), (19, 17), (19, 25), (22, 27), (20, 28), (16, 27), (12, 28), (10, 27), (13, 25)], b1)
+    c.line(14, 20, 9, 16, b1, thick=2)
+    c.line(18, 20, 23, 16, b0, thick=2)
+    # Warm dappled left bark highlight + dark furrow creases
+    for y in range(18, 27):
+        c.px(14, y, b2 if y % 2 else b3)
+        c.px(15, y, b2)
+        c.px(18, y, b0)
+    c.vline(16, 21, 26, b0)
+    c.rect(13, 17, 19, 20, b0)  # Deep canopy under-shadow
+    # Tiny moss tuff & 2 fallen sakura petals at root base!
+    c.hline(11, 13, 27, hx("#69873d")); c.px(12, 26, hx("#95b254"))
+    c.px(20, 27, hx("#fabad2")); c.px(10, 28, hx("#ffe8f2"))
+
+    # Lush overlapping scalloped pastel-pink blossom clusters!
+    draw_leaf_cluster(c, 9, 15, 6.2, 5.0, sak_pal[:4], 601)
+    draw_leaf_cluster(c, 23, 15, 6.2, 5.0, sak_pal[:4], 602)
+    draw_leaf_cluster(c, 16, 17, 7.6, 4.8, sak_pal[:4], 603)
+    draw_leaf_cluster(c, 11, 10, 6.4, 5.2, sak_pal[1:], 604)
+    draw_leaf_cluster(c, 21, 10, 6.2, 5.0, sak_pal[1:], 605)
+    draw_leaf_cluster(c, 16, 8, 7.2, 5.2, sak_pal[2:], 606)
+    draw_leaf_cluster(c, 15, 13, 5.2, 4.0, sak_pal[1:], 607)
+
+    # Extra crisp white-pink petal shimmer & dark cluster overlap dots
+    for sx, sy in [(11, 6), (14, 5), (17, 6), (9, 10), (13, 11), (20, 8)]:
+        c.px_if_solid(sx, sy, hx("#fff7fb"))
+    for dx, dy in [(11, 16), (12, 16), (20, 16), (18, 13), (12, 13)]:
+        c.px_if_solid(dx, dy, sak_pal[0])
+
+    c.arr[29:, :] = 0
+    return c.outlined(INK)
+
+
+def draw_decor_cardboard_fort() -> Image.Image:
+    """Hilarious stacked brown cardboard box castle w/ crenulated flaps, tape, arched cat door & flag!"""
+    c = PixelCanvas(32, 32)
+    bx_sp = hx("#f2cfa0")
+    bx_hi = hx("#e3b681")
+    bx_lt = hx("#cca06a")
+    bx_md = hx("#b07d48")
+    bx_dk = hx("#82552e")
+    bx_dp = hx("#57351b")
+    tape_h = hx("#fff7e3")
+    tape_m = hx("#f2dfb6")
+    tape_d = hx("#cfba8c")
+    r_hi = hx("#ff666b")
+    r_md = hx("#e03c45")
+    r_dk = hx("#961c28")
+
+    # Toothpick flagpole + tiny waving crimson pennant on top turret (y=2..8)!
+    c.vline(15, 2, 8, bx_sp)
+    c.px(15, 2, hx("#ffe566"))
+    c.poly([(16, 2), (24, 4), (21, 5), (24, 6), (16, 7)], r_md)
+    c.hline(16, 21, 3, r_hi)
+    c.hline(16, 21, 6, r_dk)
+    c.px(18, 4, hx("#ffe566"))  # Tiny golden fish-dot crest on flag!
+
+    # Upper stacked cardboard box turret (x=9..22, y=8..16)
+    c.rect(9, 9, 22, 16, bx_md)
+    c.rect(9, 9, 11, 16, bx_lt)
+    c.vline(22, 9, 16, bx_dk)
+    c.hline(9, 22, 16, bx_dp)
+    # Crenellated hand-cut cardboard castle battlements atop upper turret!
+    for tx in (9, 13, 17, 20):
+        c.rect(tx, 7, tx + 2, 9, bx_hi if tx < 15 else bx_md)
+        c.hline(tx, tx + 2, 7, bx_sp if tx < 15 else bx_hi)
+    # Crooked cute cut-out arrow-slit window in upper turret!
+    c.rect(14, 11, 17, 14, hx("#21161d"))
+    c.vline(13, 11, 14, bx_dp)
+    c.hline(14, 17, 11, bx_dp)
+    # Shimmering tiny curious golden cat-eyes peeking from inside the dark turret slit? Even better — cozy warm glint!
+    c.px(15, 13, hx("#ffe26a")); c.px(16, 13, hx("#ffe26a"))
+
+    # Wide bottom cardboard keep box resting flat on y=28 (outline y=29)!
+    c.rect(5, 17, 26, 28, bx_md)
+    c.rect(5, 17, 9, 28, bx_lt)
+    c.rect(23, 17, 26, 28, bx_dk)
+    c.hline(5, 26, 17, bx_hi)
+    c.hline(5, 26, 28, bx_dp)
+    # Crenellated side tower teeth + flared open angled cardboard flaps sticking out!
+    c.rect(5, 15, 7, 17, bx_hi); c.hline(5, 7, 15, bx_sp)
+    c.rect(24, 15, 26, 17, bx_md); c.hline(24, 26, 15, bx_hi)
+    c.poly([(5, 17), (2, 19), (3, 21), (5, 20)], bx_hi)
+    c.hline(3, 5, 20, bx_dk)
+    c.poly([(26, 17), (29, 19), (28, 21), (26, 20)], bx_dk)
+    c.line(26, 17, 29, 19, bx_lt)
+
+    # Glossy tan PACKING TAPE strips heroically holding the box castle together!
+    c.rect(9, 15, 11, 19, tape_m); c.vline(9, 15, 18, tape_h); c.hline(9, 11, 19, tape_d)
+    c.rect(20, 15, 22, 19, tape_m); c.vline(20, 15, 18, tape_h); c.hline(20, 22, 19, tape_d)
+    c.hline(12, 19, 17, tape_m); c.hline(13, 17, 17, tape_h)
+
+    # Hand-cut arched CAT DOORWAY at bottom center (x=11..20, y=20..28)!
+    c.rect(12, 22, 19, 28, hx("#1e151c"))
+    c.ellipse(15.5, 22.0, 3.8, 2.3, hx("#1e151c"))
+    # Corrugated cut-edge bevel rim around arch
+    c.vline(11, 22, 28, bx_dp)
+    c.vline(20, 22, 28, bx_dp)
+    # Tiny cozy folded cardboard flap ramp / rug dot inside door
+    c.hline(13, 18, 28, hx("#5c2a30"))
+
+    # Hilarious tiny red crayon fish/arrow stamp + corrugated groove lines!
+    c.hline(6, 9, 26, bx_dk)
+    c.px(7, 22, r_md); c.px(8, 21, r_md); c.px(8, 22, r_md); c.px(8, 23, r_md)
+    c.px(22, 23, r_md); c.px(23, 22, r_md); c.px(24, 23, r_md); c.px(25, 23, r_md)
+
+    c.arr[29:, :] = 0
+    return c.outlined(INK)
+
+
+def build_decor_sheet() -> Image.Image:
+    """256 x 32 (32x32, 8 cols x 1 row) grounded placeable cozy woodland garden decor."""
+    sheet = Image.new("RGBA", (256, 32), TRANSPARENT)
+    drawers = [
+        draw_decor_cushion,
+        draw_decor_lantern,
+        draw_decor_fish_shrine,
+        draw_decor_campfire,
+        draw_decor_scratch_post,
+        draw_decor_wood_bench,
+        draw_decor_sakura_tree,
+        draw_decor_cardboard_fort,
+    ]
+    for col, fn in enumerate(drawers):
+        paste_frame(sheet, fn(), col, 0, 32, 32)
+    return sheet
+
+
+# =============================================================================
+# 26. EMOTE BUBBLES SHEET — 96 x 16 (16x16, 6 cols x 1 row)
+# Crisp cream-white rounded speech bubble w/ tiny tail at y=14 & #1c1420 outline
+# 0:heart, 1:fish, 2:music, 3:sparkle, 4:sleepy, 5:bug
+# =============================================================================
+def make_emote_bubble_canvas() -> PixelCanvas:
+    """Base inner rounded cream-white bubble (outlined to x=1..14, y=0..12, tail tip y=14)."""
+    c = PixelCanvas(16, 16)
+    bg = hx("#fffbf2")     # Pure warm cream highlight
+    sh = hx("#e6d8be")     # Soft parchment bottom-edge shade
+    # Rounded rectangle body x=2..13, y=2..11 (outline lands on x=1..14, y=1..12)
+    c.rect(3, 2, 12, 11, bg)
+    c.rect(2, 3, 13, 10, bg)
+    c.hline(3, 12, 11, sh)
+    c.px(2, 10, sh); c.px(13, 10, sh)
+    # Tiny centered bottom speech tail (inner y=12..13 -> crisp dark tip pixel at y=14!)
+    c.hline(6, 8, 12, sh)
+    c.px(7, 13, sh)
+    return c
+
+
+def build_emotes_sheet() -> Image.Image:
+    """96 x 16 (16x16, 6 cols x 1 row) crisp dark-outlined pixel cat emote bubbles."""
+    sheet = Image.new("RGBA", (96, 16), TRANSPARENT)
+
+    # 0: heart (vivid rosy-pink pixel heart inside!)
+    c0 = make_emote_bubble_canvas()
+    c0.bitmap(
+        4, 3,
+        [
+            ".rr.rr..",
+            "rprrrrR.",
+            "rprrrrR.",
+            "rrrrrrR.",
+            ".rrrrR..",
+            "..rrR...",
+            "...R....",
+        ],
+        {
+            "p": hx("#ffc2d1"),
+            "r": hx("#ff476e"),
+            "R": hx("#bd1e45"),
+        },
+    )
+    c0.px(5, 4, hx("#ffffff"))
+    paste_frame(sheet, c0.outlined(INK), 0, 0, 16, 16)
+
+    # 1: fish (cute tiny sky-teal fish craving icon!)
+    c1 = make_emote_bubble_canvas()
+    c1.bitmap(
+        3, 4,
+        [
+            "....tt....",
+            "d..ltttt..",
+            "dtltttteT.",
+            "d..tttTTT.",
+            "....TT....",
+        ],
+        {
+            "l": hx("#b5f4fc"),
+            "t": hx("#3cb8cc"),
+            "T": hx("#1f6c82"),
+            "d": hx("#2a8fa3"),
+            "e": INK,
+        },
+    )
+    paste_frame(sheet, c1.outlined(INK), 1, 0, 16, 16)
+
+    # 2: music (cheerful golden eighth note!)
+    c2 = make_emote_bubble_canvas()
+    c2.bitmap(
+        4, 3,
+        [
+            "...ygg..",
+            "...g.gD.",
+            "...g..D.",
+            "...g....",
+            ".yyg....",
+            "yggD....",
+            ".DD.....",
+        ],
+        {
+            "y": hx("#ffea66"),
+            "g": hx("#e89c17"),
+            "D": hx("#99580a"),
+        },
+    )
+    paste_frame(sheet, c2.outlined(INK), 2, 0, 16, 16)
+
+    # 3: sparkle (golden '!' + 4-point star curiosity!)
+    c3 = make_emote_bubble_canvas()
+    c3.bitmap(
+        3, 3,
+        [
+            ".yg...g...",
+            ".yg..gyg..",
+            ".gD.gywyg.",
+            ".gD..gyg..",
+            "......g...",
+            ".yD.......",
+            ".DD.......",
+        ],
+        {
+            "w": hx("#ffffff"),
+            "y": hx("#ffe85c"),
+            "g": hx("#eb9d17"),
+            "D": hx("#9c5a09"),
+        },
+    )
+    paste_frame(sheet, c3.outlined(INK), 3, 0, 16, 16)
+
+    # 4: sleepy (soft blue staggered crisp 'zZ'!)
+    c4 = make_emote_bubble_canvas()
+    c4.bitmap(
+        3, 3,
+        [
+            ".....bbbb.",
+            ".......bB.",
+            "......bB..",
+            "llll.bB...",
+            "..l..BBBB.",
+            ".b........",
+            "DDDD......",
+        ],
+        {
+            "l": hx("#6faef5"),
+            "b": hx("#4a84d9"),
+            "B": hx("#2a5199"),
+            "D": hx("#3562b0"),
+        },
+    )
+    paste_frame(sheet, c4.outlined(INK), 4, 0, 16, 16)
+
+    # 5: bug (adorable tiny glowing amber firefly w/ twin aqua wings & warm glow rays!)
+    c5 = make_emote_bubble_canvas()
+    c5.bitmap(
+        3, 3,
+        [
+            "...cc.c...",
+            ".k.cwcc.g.",
+            "..kkkc.oy.",
+            "..kkkoywyo",
+            "...kk.oyo.",
+            ".......go.",
+            "........g.",
+        ],
+        {
+            "k": hx("#2c2438"),
+            "c": hx("#62c4db"),
+            "w": hx("#ffffff"),
+            "y": hx("#ffe852"),
+            "o": hx("#e07414"),
+            "g": hx("#f5b82e"),
+        },
+    )
+    paste_frame(sheet, c5.outlined(INK), 5, 0, 16, 16)
+
+    return sheet
+
+
+# =============================================================================
 # VERIFICATION & CONTACT SHEET GENERATOR
 # =============================================================================
 EXPECTED_FILES: List[Tuple[Path, int, int]] = [
@@ -4627,6 +5413,8 @@ EXPECTED_FILES: List[Tuple[Path, int, int]] = [
     (SPRITES_DIR / "icons.png", 160, 16),
     (SPRITES_DIR / "portraits_sheet.png", 256, 32),
     (SPRITES_DIR / "cursor_paw.png", 16, 16),
+    (SPRITES_DIR / "decor_sheet.png", 256, 32),
+    (SPRITES_DIR / "emotes_sheet.png", 96, 16),
     (BG_DIR / "castle_clouds.png", 480, 110),
     (BG_DIR / "castle_far.png", 480, 150),
     (BG_DIR / "castle_mid.png", 480, 130),
@@ -4843,6 +5631,8 @@ def generate_all(make_contact: bool = False) -> None:
         (SPRITES_DIR / "icons.png", build_icons()),
         (SPRITES_DIR / "portraits_sheet.png", build_portraits_sheet()),
         (SPRITES_DIR / "cursor_paw.png", build_cursor_paw()),
+        (SPRITES_DIR / "decor_sheet.png", build_decor_sheet()),
+        (SPRITES_DIR / "emotes_sheet.png", build_emotes_sheet()),
         (BG_DIR / "castle_clouds.png", build_castle_clouds()),
         (BG_DIR / "castle_far.png", build_castle_far()),
         (BG_DIR / "castle_mid.png", build_castle_mid()),

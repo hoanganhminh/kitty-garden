@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { platform } from './platform/PlatformAdapter.ts';
 import { BattleScene } from './scenes/BattleScene.ts';
 import { BootScene } from './scenes/BootScene.ts';
+import { FireflyScene } from './scenes/FireflyScene.ts';
 import { FishingScene } from './scenes/FishingScene.ts';
 import { GardenScene } from './scenes/GardenScene.ts';
 import { StoryScene } from './scenes/StoryScene.ts';
@@ -25,7 +26,7 @@ async function bootstrap(): Promise<void> {
       width: 480,
       height: 270,
     },
-    scene: [BootScene, TitleScene, StoryScene, GardenScene, FishingScene, BattleScene],
+    scene: [BootScene, TitleScene, StoryScene, GardenScene, FishingScene, FireflyScene, BattleScene],
   };
 
   new Phaser.Game(config);

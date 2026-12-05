@@ -30,12 +30,12 @@ Priority: `P0` Critical | `P1` High | `P2` Medium | `P3` Delight / Polish
 - [x] `KG-024` (P1) Dynamic weather system (`clear`, `breeze`, `petals`, `drizzle` w/ real pond ripple hits, soft pink-noise rain ambience & grass wind boost)
 - [x] `KG-025` (P1) Polished hover scale/SFX wood buttons, custom pixel cat-paw cursor (`cursor_paw.png`), achievement toast layered neatly behind open modals
 
-## Sprint 3 — Second Mini-Game, Garden Decor & Deeper Cat Care
-- [ ] `KG-030` (P1) Placeable Garden Decorations Shop (Cat Cushion, Fish Shrine, Paper Lantern, Scratching Post, Campfire w/ glowing embers, Stone Bridge, Sakura Tree, Cardboard Fort) that cats interact with!
-- [ ] `KG-031` (P1) Interactive Tall Grass discoveries (rustling fireflies, shiny beetles, buried Fish Coins, rare catnip sprouts)
-- [ ] `KG-032` (P1) Mini-Game #2: *Dusk Firefly & Leaf Catcher* (cozy 30s arcade bonus for stars, catnip & exclusive Lantern Hat)
-- [ ] `KG-033` (P1) Cat Traits & Personality bubbles (emote pixel icons above heads: fish craving, sleepy Zzz, music note, heart, curiosity `?`, chasing butterflies)
-- [ ] `KG-034` (P2) Enhanced multi-frame cat animations (4-frame walk, tail swish, blinking eyes, sleep curl, happy hop, fishing rod cast/tug pose)
+## Completed — Sprint 3 (Second Mini-Game, Garden Decor & Deeper Cat Care)
+- [x] `KG-030` (P1) 8 placeable, draggable Garden Decorations (`decor_sheet.png`: Cushion, Cozy Lantern, Sardine Shrine, Campfire w/ warm glow & rising embers, Sisal Scratcher, Sunset Bench, Sakura Tree w/ petals, Cardboard Box Fort) + Decor Shop modal tab + Cat-Decor interaction AI
+- [x] `KG-031` (P1) Interactive Tall Grass discoveries (`grassSecrets.ts`: twinkling hidden Coins, Shiny Beetles, mood-filling Catnip sprouts)
+- [x] `KG-032` (P1) Mini-Game #2: *Dusk Firefly & Leaf Catcher* (`fireflySim.ts` + `FireflyScene.ts` — 30s twilight arcade, cyan Moon-Moths, golden Maple Leaves, spiky Burrs, combos, ranks S/A/B/C, best score persistence)
+- [x] `KG-033` (P1) Expressive `16×16` pixel Emote Speech Bubbles (`emotes_sheet.png`: heart, fish craving, music note, sparkle `!`, sleepy `zZ`, firefly bug)
+- [x] `KG-034` (P2) 4-step bouncy cat walk cadence + save migration `'paper_lantern' -> 'lantern'` + 3 Sprint 3 achievements (`decor_cozy`, `grass_explorer`, `firefly_ace`)
 
 ## Sprint 4 — Multi-Biome Fishing Expansion & Rod Upgrades
 - [ ] `KG-040` (P1) Unlockable 5 Fishing Maps with unique parallax/palettes: Woodland Pond, Sunset Harbor, Sakura Brook, Moonlit Lagoon, Sunken Castle Moat

@@ -23,7 +23,9 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'grass_hopper', title: 'Grass Rustler', titleVi: 'Quậy Bụi Cỏ', desc: 'Wade through tall grass 40 times.', descVi: 'Chạy xuyên qua cỏ cao 40 lần.', rewardCoins: 30, iconFrame: 9 },
   { id: 'cozy_decorator', title: 'Garden Architect', titleVi: 'Kiến Trúc Sư Vườn', desc: 'Own 3 cozy garden decorations.', descVi: 'Sở hữu 3 món trang trí khu vườn.', rewardCoins: 65, iconFrame: 9 },
   { id: 'grass_hunter', title: 'Clover Seeker', titleVi: 'Thợ Săn Cỏ May Mắn', desc: 'Find 5 hidden treasures in tall grass.', descVi: 'Tìm 5 kho báu ẩn trong cỏ cao.', rewardCoins: 50, iconFrame: 0 },
-  { id: 'firefly_ace', title: 'Lantern Dancer', titleVi: 'Vũ Công Đom Đóm', desc: 'Score 120+ in Dusk Firefly Catcher.', descVi: 'Đạt 120+ điểm bắt đom đóm.', rewardCoins: 90, iconFrame: 6 },
+  { id: 'firefly_ace', title: 'Lantern Dancer', titleVi: 'Vũ Công Đom Đóm', desc: 'Score 18+ in Dusk Firefly Catcher.', descVi: 'Đạt 18+ điểm bắt đom đóm.', rewardCoins: 90, iconFrame: 6 },
+  { id: 'decor_cozy', title: 'Cozy Corner', titleVi: 'Góc Vườn Xinh', desc: 'Buy & place your first garden decoration.', descVi: 'Mua và đặt món trang trí vườn đầu tiên.', rewardCoins: 40, iconFrame: 9 },
+  { id: 'grass_explorer', title: 'Meadow Sleuth', titleVi: 'Thám Tử Bụi Cỏ', desc: 'Discover 3 hidden secrets in tall grass.', descVi: 'Khám phá 3 bí mật ẩn trong cỏ cao.', rewardCoins: 60, iconFrame: 2 },
 ];
 
 export const ACHIEVEMENT_MAP = Object.fromEntries(

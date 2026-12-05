@@ -2,8 +2,8 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.2.0",
-  "currentSprint": 3,
+  "version": "0.3.0",
+  "currentSprint": 4,
   "totalSprintsPlanned": 7,
   "autoEvolveThreshold": 15,
   "goals": [
@@ -51,7 +51,7 @@
       "id": "GOAL-03",
       "sprint": 3,
       "name": "Interactive Garden Decor, Grass Secrets & Firefly Mini-Game",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "8+ placeable interactive garden decorations with cat interaction AI",
         "Tall grass hidden collectibles & shiny bugs",

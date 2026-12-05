@@ -1,24 +1,44 @@
 import { describe, expect, it } from 'vitest';
 import { HATS, TRAILS, WEAPONS } from '../src/data/cosmetics.ts';
+import { DECOR_CATALOG } from '../src/data/decor.ts';
 import { FISH_CATALOG } from '../src/data/fish.ts';
 import { t, type I18nKey } from '../src/data/i18n.ts';
 import { BOSS_BANTER_CH1, PROLOGUE_BEATS, VICTORY_STORY_CH1 } from '../src/data/story.ts';
 import { evaluateAchievements } from '../src/systems/achievements.ts';
 import { stepBoids, type Boid } from '../src/systems/boids.ts';
 import { calculateAttackDamage, calculateEnergyRate, calculateMaxEnergy, workerUpgradeCost } from '../src/systems/combatMath.ts';
+import {
+  FIREFLY_BURR_PENALTY_SEC,
+  catchFireflyAt,
+  computeFireflySummary,
+  createFireflyGame,
+  stepFireflyGame,
+  type FireflyTarget,
+} from '../src/systems/fireflySim.ts';
 import { createReelState, pickFishForSpot, rollFishWeight, stepReelMiniGame } from '../src/systems/fishingSim.ts';
 import {
   addCaughtFish,
+  applyFireflyResult,
   buyOrEquipCosmetic,
+  buyOrToggleDecor,
+  collectGrassSecret,
   createInitialGameState,
   feedFishToCat,
   getCatCombatStats,
+  movePlacedDecor,
   petCat,
   recruitCat,
   sellAllFish,
   xpNeededForLevel,
 } from '../src/systems/gameState.ts';
 import { createGrassTuft, stepGrassTufts } from '../src/systems/grassPhysics.ts';
+import {
+  DEFAULT_SECRET_LIFE,
+  MIN_SECRET_SPACING,
+  spawnGrassSecret,
+  stepGrassSecrets,
+  tryCollectGrassSecret,
+} from '../src/systems/grassSecrets.ts';
 import { deserializeState, serializeState } from '../src/systems/saveSystem.ts';
 import {
   WEATHER_ORDER,
@@ -99,6 +119,26 @@ describe('SaveSystem', () => {
     const fallback = deserializeState('{broken json');
     expect(fallback.ownedCats).toEqual(['mochi']);
     expect(fallback.coins).toBe(65);
+  });
+
+  it('migrates legacy paper_lantern decor ids to lantern in ownedDecor and placedDecor', () => {
+    const legacyRaw = JSON.stringify({
+      coins: 120,
+      ownedDecor: ['paper_lantern', 'cushion'],
+      placedDecor: [
+        { id: 'paper_lantern', x: 240, y: 120 },
+        { id: 'cushion', x: 186, y: 174 },
+      ],
+    });
+    const migrated = deserializeState(legacyRaw);
+    expect(migrated.ownedDecor).toContain('lantern');
+    expect(migrated.ownedDecor).toContain('cushion');
+    expect(migrated.ownedDecor).not.toContain('paper_lantern');
+    expect(migrated.ownedDecor.filter((d) => d === 'lantern')).toHaveLength(1);
+    expect(migrated.placedDecor).toEqual([
+      { id: 'lantern', x: 240, y: 120 },
+      { id: 'cushion', x: 186, y: 174 },
+    ]);
   });
 });
 
@@ -326,5 +366,235 @@ describe('Fishing & Combat Math', () => {
     expect(calculateEnergyRate(3)).toBeGreaterThan(calculateEnergyRate(1));
     expect(calculateMaxEnergy(3)).toBeGreaterThan(calculateMaxEnergy(1));
     expect(workerUpgradeCost(2)).toBeGreaterThan(workerUpgradeCost(1));
+  });
+});
+
+describe('Dusk Firefly Mini-Game Simulation', () => {
+  it('initializes, spawns targets via stepFireflyGame, and finishes at timeLeft 0', () => {
+    const game = createFireflyGame(10);
+    expect(game.timeLeft).toBe(10);
+    expect(game.duration).toBe(10);
+    expect(game.finished).toBe(false);
+    expect(game.targets).toHaveLength(0);
+
+    let seed = 13;
+    const rng = () => {
+      seed = (seed * 9301 + 49297) % 233280;
+      return seed / 233280;
+    };
+
+    stepFireflyGame(game, 0.6, rng);
+    expect(game.targets.length).toBeGreaterThan(0);
+    expect(game.finished).toBe(false);
+
+    // Step until timer expires
+    for (let i = 0; i < 20 && !game.finished; i++) {
+      stepFireflyGame(game, 0.6, rng);
+    }
+    expect(game.finished).toBe(true);
+    expect(game.timeLeft).toBe(0);
+  });
+
+  it('scores firefly/leaf/moon_moth with combo bonus and penalizes burr hazards', () => {
+    const game = createFireflyGame(30);
+    const makeTarget = (
+      id: number,
+      kind: FireflyTarget['kind'],
+      x: number,
+      y: number,
+      points: number,
+      coins: number,
+    ): FireflyTarget => ({
+      id,
+      kind,
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      radius: 10,
+      phase: 0,
+      points,
+      coins,
+      life: 5,
+      maxLife: 5,
+    });
+
+    game.targets.push(
+      makeTarget(1, 'firefly', 100, 100, 1, 2),
+      makeTarget(2, 'leaf', 160, 100, 2, 4),
+      makeTarget(3, 'firefly', 220, 100, 1, 2),
+      makeTarget(4, 'moon_moth', 280, 100, 4, 9),
+      makeTarget(5, 'burr', 340, 100, 0, 0),
+    );
+
+    const r1 = catchFireflyAt(game, 100, 100);
+    expect(r1.isHazard).toBe(false);
+    expect(r1.pointsDelta).toBe(1);
+    expect(r1.coinsDelta).toBe(2);
+
+    const r2 = catchFireflyAt(game, 160, 100);
+    expect(r2.pointsDelta).toBe(2);
+    expect(r2.coinsDelta).toBe(4);
+
+    const r3 = catchFireflyAt(game, 220, 100);
+    expect(r3.pointsDelta).toBe(1);
+
+    // 4th consecutive catch awards comboBonus = Math.floor(4 / 4) = +1
+    const r4 = catchFireflyAt(game, 280, 100);
+    expect(r4.hit?.kind).toBe('moon_moth');
+    expect(r4.pointsDelta).toBe(5); // 4 base + 1 combo bonus
+    expect(r4.coinsDelta).toBe(9);
+    expect(game.combo).toBe(4);
+    expect(game.maxCombo).toBe(4);
+    expect(game.score).toBe(9);
+    expect(game.coinsEarned).toBe(17);
+
+    // Hazard burr deducts 2s and resets active combo while preserving maxCombo
+    const timeBefore = game.timeLeft;
+    const r5 = catchFireflyAt(game, 340, 100);
+    expect(r5.isHazard).toBe(true);
+    expect(r5.pointsDelta).toBe(0);
+    expect(r5.coinsDelta).toBe(0);
+    expect(game.combo).toBe(0);
+    expect(game.maxCombo).toBe(4);
+    expect(game.timeLeft).toBe(timeBefore - FIREFLY_BURR_PENALTY_SEC);
+  });
+
+  it('computes S/A/B/C rank tiers, bonus coins, and isNewBest accurately', () => {
+    const g = createFireflyGame(30);
+    g.coinsEarned = 10;
+
+    g.score = 5;
+    expect(computeFireflySummary(g, 5)).toEqual({ finalCoins: 12, isNewBest: false, rank: 'C' });
+
+    g.score = 10;
+    expect(computeFireflySummary(g, 9)).toEqual({ finalCoins: 18, isNewBest: true, rank: 'B' });
+
+    g.score = 18;
+    expect(computeFireflySummary(g, 20)).toEqual({ finalCoins: 26, isNewBest: false, rank: 'A' });
+
+    g.score = 28;
+    expect(computeFireflySummary(g, 20)).toEqual({ finalCoins: 38, isNewBest: true, rank: 'S' });
+  });
+});
+
+describe('Tall Grass Secrets', () => {
+  it('enforces 26px min spacing, collects matching secret, and expires elapsed secrets', () => {
+    expect(MIN_SECRET_SPACING).toBe(26);
+    const candidates = [
+      { x: 100, y: 100 },
+      { x: 115, y: 105 }, // ~15.8px away -> blocked
+      { x: 140, y: 100 }, // 40px away -> allowed
+    ];
+
+    const first = spawnGrassSecret(1, [candidates[0]], [], () => 0.2);
+    expect(first).not.toBeNull();
+    expect(first!.kind).toBe('coin');
+    expect(first!.life).toBe(DEFAULT_SECRET_LIFE);
+
+    // Too close candidate cannot spawn
+    const blocked = spawnGrassSecret(2, [candidates[1]], [first!], () => 0.2);
+    expect(blocked).toBeNull();
+
+    // Candidate >= 26px away spawns cleanly
+    const second = spawnGrassSecret(2, candidates, [first!], () => 0.7);
+    expect(second).not.toBeNull();
+    expect(second!.x).toBe(140);
+    expect(second!.kind).toBe('beetle');
+
+    const active = [first!, second!];
+    expect(tryCollectGrassSecret(active, 300, 300)).toBeNull();
+    const collected = tryCollectGrassSecret(active, 106, 100);
+    expect(collected?.id).toBe(1);
+    expect(active).toHaveLength(1);
+
+    // Expire remaining secret when lifetime elapses
+    expect(stepGrassSecrets(active, DEFAULT_SECRET_LIFE - 1)).toBe(0);
+    expect(active).toHaveLength(1);
+    expect(stepGrassSecrets(active, 2)).toBe(1);
+    expect(active).toHaveLength(0);
+  });
+});
+
+describe('Garden Decor Catalog & Sprint 3 Achievements', () => {
+  it('validates 8 decor items with unique frames 0..7, EN/VI text, and spots outside pond ellipse', () => {
+    expect(DECOR_CATALOG).toHaveLength(8);
+    const frames = new Set<number>();
+    const pondCx = 332;
+    const pondCy = 148;
+    const pondRx = 82;
+    const pondRy = 46;
+
+    for (const d of DECOR_CATALOG) {
+      expect(Number.isInteger(d.frame)).toBe(true);
+      expect(d.frame).toBeGreaterThanOrEqual(0);
+      expect(d.frame).toBeLessThanOrEqual(7);
+      frames.add(d.frame);
+
+      expect(d.name.trim().length, `decor ${d.id} name`).toBeGreaterThan(0);
+      expect(d.nameVi.trim().length, `decor ${d.id} nameVi`).toBeGreaterThan(0);
+      expect(d.flavor.trim().length, `decor ${d.id} flavor`).toBeGreaterThan(0);
+      expect(d.flavorVi.trim().length, `decor ${d.id} flavorVi`).toBeGreaterThan(0);
+
+      const normDistSq =
+        Math.pow((d.slotX - pondCx) / pondRx, 2) + Math.pow((d.slotY - pondCy) / pondRy, 2);
+      expect(normDistSq, `decor ${d.id} outside pond`).toBeGreaterThan(1);
+    }
+    expect(frames.size).toBe(8);
+  });
+
+  it('buys, toggles, moves decor and unlocks decor_cozy, grass_explorer, and firefly_ace', () => {
+    const s = createInitialGameState();
+    s.coins = 10;
+    expect(buyOrToggleDecor(s, 'cushion', 45, 186, 174)).toEqual({
+      ok: false,
+      bought: false,
+      placed: false,
+    });
+
+    s.coins = 200;
+    expect(buyOrToggleDecor(s, 'cushion', 45, 186, 174)).toEqual({
+      ok: true,
+      bought: true,
+      placed: true,
+    });
+    expect(s.coins).toBe(155);
+    expect(s.ownedDecor).toContain('cushion');
+
+    // Move placed decor rounds coordinates
+    expect(movePlacedDecor(s, 'cushion', 192.6, 178.4)).toBe(true);
+    expect(s.placedDecor.find((p) => p.id === 'cushion')).toEqual({ id: 'cushion', x: 193, y: 178 });
+    expect(movePlacedDecor(s, 'nonexistent', 10, 10)).toBe(false);
+
+    // Achievement decor_cozy unlocked when >=2 owned & >=1 placed
+    const unlockedDecor = evaluateAchievements(s);
+    expect(unlockedDecor.some((a) => a.id === 'decor_cozy')).toBe(true);
+
+    // Toggle off & back on without charging coins again
+    const coinsBeforeToggle = s.coins;
+    expect(buyOrToggleDecor(s, 'cushion', 45, 186, 174)).toEqual({
+      ok: true,
+      bought: false,
+      placed: false,
+    });
+    expect(buyOrToggleDecor(s, 'cushion', 45, 186, 174)).toEqual({
+      ok: true,
+      bought: false,
+      placed: true,
+    });
+    expect(s.coins).toBe(coinsBeforeToggle);
+
+    // 3 grass secrets unlock grass_explorer
+    collectGrassSecret(s, 10);
+    collectGrassSecret(s, 12);
+    collectGrassSecret(s, 15);
+    const unlockedGrass = evaluateAchievements(s);
+    expect(unlockedGrass.some((a) => a.id === 'grass_explorer')).toBe(true);
+
+    // Score 18+ unlocks firefly_ace
+    expect(applyFireflyResult(s, 21, 30, 5)).toBe(true);
+    expect(applyFireflyResult(s, 15, 10, 2)).toBe(false);
+    const unlockedFirefly = evaluateAchievements(s);
+    expect(unlockedFirefly.some((a) => a.id === 'firefly_ace')).toBe(true);
   });
 });

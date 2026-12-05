@@ -91,13 +91,14 @@ def main() -> int:
             page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.petHero)", timeout=10000)
             page.wait_for_timeout(650)
 
-            # Walk Mochi slightly through interactive tall grass, pet hero, and leap a koi!
+            # Walk Mochi slightly through interactive tall grass, showcase cozy decor, pet hero, and leap a koi!
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.demoDecor && window.__kittyDebug.demoDecor()")
             page.keyboard.down("KeyA")
             page.wait_for_timeout(450)
             page.keyboard.up("KeyA")
             page.evaluate("window.__kittyDebug && window.__kittyDebug.petHero()")
             page.evaluate("window.__kittyDebug && window.__kittyDebug.leapKoi && window.__kittyDebug.leapKoi()")
-            page.wait_for_timeout(260)
+            page.wait_for_timeout(280)
             page.screenshot(path=str(OUT_DIR / "03_garden.png"))
             print("Saved 03_garden.png")
 
@@ -107,12 +108,18 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "03b_garden_drizzle.png"))
             print("Saved 03b_garden_drizzle.png")
 
-            # Open Wardrobe modal (confirm achievement toast stays behind modal cleanly)
+            # Open Wardrobe modal (confirm 6 tabs & achievement toast stays behind modal cleanly)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.setWeather('clear')")
             page.evaluate("window.__kittyDebug && window.__kittyDebug.openModal('wardrobe')")
             page.wait_for_timeout(350)
             page.screenshot(path=str(OUT_DIR / "04_wardrobe.png"))
             print("Saved 04_wardrobe.png")
+
+            # Open Decor shop modal
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.openModal('decor')")
+            page.wait_for_timeout(350)
+            page.screenshot(path=str(OUT_DIR / "04b_decor.png"))
+            print("Saved 04b_decor.png")
 
             # Switch to FishingScene (Sunset Cove cross-section + GLSL FishingWaterPostFX + reel bar demo)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.go('FishingScene')")
@@ -134,6 +141,13 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "06_battle.png"))
             print("Saved 06_battle.png")
 
+            # Switch to FireflyScene (Dusk Firefly Catcher twilight clearing mini-game!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('FireflyScene')")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.finishDemo)", timeout=10000)
+            page.wait_for_timeout(750)
+            page.screenshot(path=str(OUT_DIR / "07_firefly.png"))
+            print("Saved 07_firefly.png")
+
             browser.close()
     finally:
         server.terminate()
@@ -148,7 +162,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 7 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 9 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 
