@@ -29,6 +29,7 @@ import {
   petCat,
   recruitCat,
   sellAllFish,
+  togglePlacedDecorFlip,
   type GameStateData,
   type SettingsState,
 } from './gameState.ts';
@@ -294,6 +295,12 @@ class GameStore {
     const ok = movePlacedDecor(this.state, decorId, x, y);
     if (ok) this.emit(true);
     return ok;
+  }
+
+  toggleDecorFlip(decorId: string): boolean | null {
+    const next = togglePlacedDecorFlip(this.state, decorId);
+    if (next !== null) this.emit(true);
+    return next;
   }
 
   collectGrassSecret(coins: number, bond = 1): void {

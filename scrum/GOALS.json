@@ -2,8 +2,8 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.12.0",
-  "currentSprint": 13,
+  "version": "0.13.0",
+  "currentSprint": 14,
   "totalSprintsPlanned": 18,
   "autoEvolveThreshold": 25,
   "goals": [
@@ -172,7 +172,7 @@
       "id": "GOAL-13",
       "sprint": 13,
       "name": "Massive Garden Asset Pack (2x Scrollable Sanctuary Map, Multi-Species Trees, Cottage, Bridges, Fences, 16 New Decor & Wildlife Critters)",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "2x larger scrollable 960x540 woodland sanctuary map with 4 distinct themed zones, deadzone follow camera & signpost quick-jump",
         "5 distinct multi-pass shaded tree species (Pine, Birch, Weeping Willow, Sakura, Autumn Maple) with interactive shake loot",

@@ -42,10 +42,16 @@ export interface SettingsState {
   touchControls: TouchMode;
 }
 
+export const DECOR_MIN_X = 24;
+export const DECOR_MAX_X = 936;
+export const DECOR_MIN_Y = 36;
+export const DECOR_MAX_Y = 504;
+
 export interface PlacedDecor {
   id: string;
   x: number;
   y: number;
+  flipX?: boolean;
 }
 
 export interface StatsState {
@@ -451,6 +457,13 @@ export function movePlacedDecor(state: GameStateData, decorId: string, x: number
   item.x = Math.round(x);
   item.y = Math.round(y);
   return true;
+}
+
+export function togglePlacedDecorFlip(state: GameStateData, decorId: string): boolean | null {
+  const item = state.placedDecor.find((p) => p.id === decorId);
+  if (!item) return null;
+  item.flipX = !item.flipX;
+  return item.flipX;
 }
 
 export function collectGrassSecret(state: GameStateData, coins: number, bond = 1): void {

@@ -1,6 +1,6 @@
 # 🐱 Kitty Garden: Whiskers & Waves
 
-> A cozy, charming, subtly hilarious **2D pixel-art single-player game** blending **woodland cat sanctuary raising**, **sunset cross-section fishing**, **cozy mini-games**, and **Battle-Cats-style tactical lane combat** — built end-to-end by an autonomous Agile Scrum multi-agent studio (`v0.12.0`).
+> A cozy, charming, subtly hilarious **2D pixel-art single-player game** blending **woodland cat sanctuary raising**, **sunset cross-section fishing**, **cozy mini-games**, and **Battle-Cats-style tactical lane combat** — built end-to-end by an autonomous Agile Scrum multi-agent studio (`v0.13.0`).
 
 ![Kitty Garden Gameplay Showcase](./docs/showcase/gameplay_preview.gif)
 
@@ -18,12 +18,13 @@
 
 ---
 
-## ✨ Feature Highlights (`v0.12.0` — Sprints 0–12 Complete • `9.6/10` Dual Audit)
+## ✨ Feature Highlights (`v0.13.0` — Sprints 0–13 Complete • `9.4–9.8/10` Visual Audits)
 
 - **🌿 Cozy Woodland Garden (Top-Down 2.5D)**
   - **Interactive Y-Sorted Tall Grass** (`Hooke's law` spring physics, dynamic weather wind scaling, trample recovery, leaf puffs, rustle SFX) hiding **twinkling tall-grass secrets** (Fish Coins, Shiny Beetles, mood-filling Catnip).
   - **Multi-Layer Reflective Koi Pond** with recessed earthen shore, stepped teal depths, scanline-shifted sky/canopy reflections, bobbing lily pads & blooming pink lotus, swaying cattails, raindrop ripple hits & **leaping koi / golden sardines**.
-  - **8 Drag-and-Drop Garden Decorations** (*Velvet Cushion*, *Cozy Lantern*, *Sardine Shrine*, *Campfire* w/ rising embers, *Sisal Scratcher*, *Sunset Bench*, *Sakura Tree* w/ falling petals, *Cardboard Box Fort*) + autonomous **Cat-Decor Interaction AI** & **6 expressive emote speech bubbles**.
+  - **🗺️ 2× Scrollable 4-Zone Woodland Sanctuary (`960×540` World)**: Explore *Mochi's Meadow & Pond*, *Blossom Orchard* (Koi Brook, Arched Wooden Bridge & Flower Archway), *Cottage Hill* (glowing cat-ear **Cozy Cat Cottage** w/ chimney smoke & toggleable warm amber windows), and *Whispering Pines & Tide Cove* (campfire, trailing baby ducklings & coral crabs) — complete with **5 multi-species wind-swaying trees** (*Pine*, *Birch*, *Willow*, *Sakura*, *Maple*), grab-and-drag pan at `1×/1.5×/2×`, and a bottom-right **Zone Quick-Jump Pill**.
+  - **🪑 24 Drag-and-Drop Interactive Decorations + `FLIP` Mirroring**: Categorized 3-page Decor Shop (`ALL / COZY / NATURE / WATER / FUN`) featuring 8 classic + 16 brand-new props (*Stone Birdbath*, *Sunset Hammock*, *Matcha Tea Table*, *Frog Guardian*, *Catnip Planter*, *Koi Windsock*, *Snow-View Lamp*, *Porch Swing*, *Sardine Rack*, *Picnic Blanket*, *Mouse Chase Ring*, *Mini Windmill*...) draggable anywhere across `960×540`, right-click/button **`flipX` mirroring**, plus autonomous **Cat-Decor Interaction AI** & **6 emote bubbles**.
   - **Dynamic Weather & Lighting**: `Clear` (sunbeams), `Breeze` (oak leaves + wind wisps), `Petals` (sakura drift), `Drizzle` (slanted pixel rain + pond ripples + looping filtered rain noise) × `Day` / `Sunset` / `Night` / `Auto` moods + **WebGL GLSL PostFX** (`CozyAtmospherePostFX`, graceful Canvas fallback).
   - **📸 Polaroid Photo Mode (`[P]` / `CAM`) & Crisp Camera Zoom (`1× / 1.5× / 2×`)**: Hide HUD (and suppress toasts/hints) to export a spotless warm Polaroid PNG snapshot, or zoom into your sanctuary with mouse wheel, `Z`/`+`/`-`, 2-finger pinch, or the bottom-right zoom pill while HUD & modals stay locked `1:1` on a dedicated `uiCam`.
   - **🪵 Deep Interactive World Objects & Living Wildlife**: Shake Oak & Pine trees for leaves/coins, flush fluttering butterflies from bushes, toss wishes in the Wishing Well, read rotating `EN`/`VI` postcards from the Cat-Ear Mailbox, forage the Mushroom Ring & Fallen Log, toggle Lantern glow, peek into the Cardboard Fort, and tap the lily-pad frog & swimming pond duckling!
@@ -70,10 +71,10 @@ Open `http://localhost:5173` in your browser!
 | `npm run dev` | Start Vite dev server with HMR |
 | `npm run build` | TypeScript strict check + production bundle to `dist/` |
 | `npm run typecheck` | Strict TypeScript validation (`tsc --noEmit`) |
-| `npm test` | Run Vitest pure-simulation unit test suite (`51` tests incl. glyphs, touch & asset checks) |
-| `npm run assets:generate` | Regenerate all pixel sheets, bespoke parallax worlds & 3 BMFont atlases (`67` total PNGs) |
-| `npm run verify:visual` | Run Playwright headless 25-scene matrix (all 5 biomes, `2×` zoom, live `VI` & mobile!) |
-| `npm run package:itch` | Build upload-ready itch.io HTML5 `.zip` archive in `artifacts/releases/` |
+| `npm test` | Run Vitest pure-simulation unit test suite (`57` tests incl. BMFont, 4-zone world & decor) |
+| `npm run assets:generate` | Regenerate all pixel sheets, parallax worlds, garden pack & 3 BMFont atlases (`71` PNGs) |
+| `npm run verify:visual` | Run Playwright headless **29-scene** matrix (4 sanctuary zones, 5 biomes, `2×` zoom, `VI` & mobile!) |
+| `npm run package:itch` | Build slim upload-ready itch.io HTML5 `.zip` (`1.85 MB`, skipping archival `*_hd.png`) |
 | `npm run record:showcase` | Record animated `ffmpeg` gameplay GIF & export `docs/showcase/` stills |
 
 ---

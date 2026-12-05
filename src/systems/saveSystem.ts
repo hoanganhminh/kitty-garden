@@ -1,6 +1,35 @@
 import type { DailyQuestBoard, DailyQuestItem } from './dailyQuests.ts';
-import { createInitialGameState, type GameStateData } from './gameState.ts';
+import {
+  DECOR_MAX_X,
+  DECOR_MAX_Y,
+  DECOR_MIN_X,
+  DECOR_MIN_Y,
+  createInitialGameState,
+  type GameStateData,
+  type PlacedDecor,
+} from './gameState.ts';
 import { isValidTouchMode } from './touchInput.ts';
+
+function sanitizePlacedDecor(raw: unknown): PlacedDecor[] | null {
+  if (!Array.isArray(raw)) return null;
+  const out: PlacedDecor[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const d = entry as Partial<PlacedDecor>;
+    if (typeof d.id !== 'string' || d.id.length === 0) continue;
+    const id = d.id === 'paper_lantern' ? 'lantern' : d.id;
+    const rx = typeof d.x === 'number' && Number.isFinite(d.x) ? Math.round(d.x) : 240;
+    const ry = typeof d.y === 'number' && Number.isFinite(d.y) ? Math.round(d.y) : 135;
+    const x = Math.max(DECOR_MIN_X, Math.min(DECOR_MAX_X, rx));
+    const y = Math.max(DECOR_MIN_Y, Math.min(DECOR_MAX_Y, ry));
+    if (d.flipX !== undefined) {
+      out.push({ id, x, y, flipX: Boolean(d.flipX) });
+    } else {
+      out.push({ id, x, y });
+    }
+  }
+  return out;
+}
 
 function isValidQuestBoard(value: unknown): value is DailyQuestBoard {
   if (!value || typeof value !== 'object') return false;
@@ -56,9 +85,7 @@ export function deserializeState(raw: string | null): GameStateData {
       ownedDecor: Array.isArray(parsed.ownedDecor)
         ? Array.from(new Set(['lantern', ...parsed.ownedDecor.map((d) => (d === 'paper_lantern' ? 'lantern' : d))]))
         : fallback.ownedDecor,
-      placedDecor: Array.isArray(parsed.placedDecor)
-        ? parsed.placedDecor.map((p) => (p.id === 'paper_lantern' ? { ...p, id: 'lantern' } : p))
-        : fallback.placedDecor,
+      placedDecor: sanitizePlacedDecor(parsed.placedDecor) ?? fallback.placedDecor,
       unlockedSpots: Array.isArray(parsed.unlockedSpots) ? Array.from(new Set(['harbor', 'pond', ...parsed.unlockedSpots])) : fallback.unlockedSpots,
       ownedRods: Array.isArray(parsed.ownedRods) ? Array.from(new Set(['bamboo', ...parsed.ownedRods])) : fallback.ownedRods,
       equippedRod: parsed.equippedRod ?? fallback.equippedRod,

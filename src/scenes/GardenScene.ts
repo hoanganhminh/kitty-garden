@@ -10,18 +10,32 @@ import { playSceneEnterTransition, transitionToScene, type TransitionStyle } fro
 import { WeatherLayer } from '../fx/WeatherLayer.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
 import {
+  GARDEN_ZONES,
+  SANCTUARY_H,
+  SANCTUARY_W,
+  VIEW_H,
+  VIEW_W,
   ZOOM_LEVELS,
   canTriggerInteract,
+  computeDeadzoneFollow,
   computeZoomScroll,
+  getZoneAtPoint,
+  nextGardenZone,
   nextZoomLevel,
   stepZoomByWheel,
+  type GardenZoneId,
 } from '../systems/cameraZoom.ts';
-import { totalBagFishCount } from '../systems/gameState.ts';
+import {
+  DECOR_MAX_X,
+  DECOR_MAX_Y,
+  DECOR_MIN_X,
+  DECOR_MIN_Y,
+  totalBagFishCount,
+} from '../systems/gameState.ts';
 import { createGrassTuft, stepGrassTufts, type GrassPusher, type GrassTuftState } from '../systems/grassPhysics.ts';
 import { spawnGrassSecret, stepGrassSecrets, tryCollectGrassSecret, type GrassSecret } from '../systems/grassSecrets.ts';
 import { store } from '../systems/store.ts';
 import {
-  computePanFocus,
   computePinchZoomTarget,
   detectCoarsePointer,
   shouldShowTouchControls,
@@ -38,6 +52,7 @@ import {
   makeNineSlicePanel,
   makePixelText,
   makeWoodButton,
+  sanitizePixelText,
   setAchievementToastsVisible,
   type CatAvatarRig,
 } from '../ui/PixelUi.ts';
@@ -76,8 +91,10 @@ interface PlacedDecorNode {
 }
 
 interface WildlifeCritter {
-  kind: 'butterfly' | 'dragonfly' | 'frog' | 'duck';
-  col: number; // column 0..5 in critters_sheet.png (row 0 = col, row 1 = col + 6)
+  kind: 'butterfly' | 'dragonfly' | 'frog' | 'duck' | 'duckling' | 'crab' | 'squirrel' | 'bee';
+  sheet: 'critters_sheet' | 'critters_extra';
+  rowStride: number; // 6 for critters_sheet, 4 for critters_extra
+  col: number;
   img: Phaser.GameObjects.Image;
   baseX: number;
   baseY: number;
@@ -92,7 +109,21 @@ interface WildlifeCritter {
   zipTimer: number;
   targetX: number;
   targetY: number;
+  followCritter?: WildlifeCritter;
   ttl?: number; // temporary bonus butterfly flushed from a bush
+}
+
+interface SmokePuff {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  maxR: number;
+  age: number;
+  life: number;
+  color: number;
+  alpha: number;
 }
 
 const MAILBOX_POSTCARDS: readonly { en: string; vi: string; color: string }[] = [
@@ -131,6 +162,21 @@ const POND_CY = 148;
 const POND_RX = 82;
 const POND_RY = 46;
 
+const COVE_CX = 790;
+const COVE_CY = 418;
+const COVE_RX = 88;
+const COVE_RY = 48;
+
+const COTTAGE_X = 220;
+const COTTAGE_Y = 386;
+const CAMPFIRE_X = 598;
+const CAMPFIRE_Y = 406;
+const BRIDGE_X = 735;
+const BRIDGE_Y = 166;
+const ARCH_X = 576;
+const ARCH_Y = 152;
+const GROUND_ORIGIN_64 = 60 / 64;
+
 export class GardenScene extends Phaser.Scene {
   private grassTufts: GrassTuftState[] = [];
   private grassSprites: Phaser.GameObjects.Image[] = [];
@@ -163,11 +209,28 @@ export class GardenScene extends Phaser.Scene {
   private weatherBtnTxt!: Phaser.GameObjects.BitmapText;
   private moodBtnTxt!: Phaser.GameObjects.BitmapText;
   private zoomBtnTxt!: Phaser.GameObjects.BitmapText;
+  private zoneBtn: Phaser.GameObjects.Container | null = null;
+  private zoneBtnTxt!: Phaser.GameObjects.BitmapText;
+  private currentZone: GardenZoneId = 'meadow';
   private uiCam!: Phaser.Cameras.Scene2D.Camera;
+  private cottageImg: Phaser.GameObjects.Image | null = null;
+  private cottageGlowGfx: Phaser.GameObjects.Graphics | null = null;
+  private cottageLitOverride: boolean | null = null;
+  private lastActiveMood: 'day' | 'sunset' | 'night' = 'sunset';
+  private sanctuaryFxGfx!: Phaser.GameObjects.Graphics;
+  private campfireGfx!: Phaser.GameObjects.Graphics;
+  private smokePuffs: SmokePuff[] = [];
+  private smokeTimer = 0.25;
+  private campEmberTimer = 0.2;
+  private coveFishShadows: { angle: number; rx: number; ry: number; speed: number; color: number }[] = [];
+  private brookPetals: { y: number; offX: number; speed: number; phase: number; color: number }[] = [];
+  private swayTrees: { img: Phaser.GameObjects.Image; phase: number; amp: number }[] = [];
   private zoomLevel = 1;
   private targetZoom = 1;
   private camFocusX = 240;
   private camFocusY = 135;
+  private followGoalX = 240;
+  private followGoalY = 135;
   private panGoalX = 240;
   private panGoalY = 135;
   private panOverride = false;
@@ -222,10 +285,30 @@ export class GardenScene extends Phaser.Scene {
     this.critters = [];
     this.interactiveProps = [];
     this.propCooldowns.clear();
+    this.cottageImg = null;
+    this.cottageGlowGfx = null;
+    this.cottageLitOverride = null;
+    this.lastActiveMood = store.state.settings.skyMood === 'auto' ? 'sunset' : store.state.settings.skyMood;
+    this.smokePuffs = [];
+    this.smokeTimer = 0.2;
+    this.campEmberTimer = 0.2;
+    this.coveFishShadows = [];
+    this.brookPetals = Array.from({ length: 6 }, (_, i) => ({
+      y: 20 + i * 38,
+      offX: ((i % 3) - 1) * 7,
+      speed: 7 + (i % 3) * 2.5,
+      phase: i * 1.3,
+      color: i % 2 === 0 ? 0xffc6dc : 0xffe2ee,
+    }));
+    this.swayTrees = [];
+    this.zoneBtn = null;
+    this.currentZone = 'meadow';
     this.zoomLevel = 1;
     this.targetZoom = 1;
     this.camFocusX = 240;
     this.camFocusY = 135;
+    this.followGoalX = 240;
+    this.followGoalY = 135;
     this.panGoalX = 240;
     this.panGoalY = 135;
     this.panOverride = false;
@@ -238,6 +321,7 @@ export class GardenScene extends Phaser.Scene {
     this.lastInputWasKeyboard = false;
     this.capturedTouchPointers.clear();
     this.hudLayer = [];
+    this.input.mouse?.disableContextMenu();
     this.photoModeActive = false;
     this.photoOverlay = null;
     this.petMeTag = null;
@@ -247,11 +331,16 @@ export class GardenScene extends Phaser.Scene {
     this.pondWaterGfx = this.add.graphics().setDepth(4);
     this.buildPondDecals();
     this.buildTallGrassPatches();
-    this.secretGfx = this.add.graphics().setDepth(240);
-    // Seed 1 inviting golden glint right inside the left tall grass patch!
+    this.secretGfx = this.add.graphics().setDepth(560);
+    // Seed 2 inviting golden glints (one inside NW tall grass, one across the sanctuary!)
     const firstSecret = spawnGrassSecret(this.nextSecretId++, this.grassTufts, this.grassSecrets);
     if (firstSecret) this.grassSecrets.push(firstSecret);
+    const secondSecret = spawnGrassSecret(this.nextSecretId++, this.grassTufts, this.grassSecrets);
+    if (secondSecret) this.grassSecrets.push(secondSecret);
     this.buildEnvironmentProps();
+    this.buildSanctuaryExpansionProps();
+    this.campfireGfx = this.add.graphics().setDepth(CAMPFIRE_Y + 1);
+    this.sanctuaryFxGfx = this.add.graphics().setDepth(650);
     this.buildWildlifeCritters();
     this.syncDecorNodes();
     this.syncCatActors();
@@ -273,8 +362,9 @@ export class GardenScene extends Phaser.Scene {
     this.syncTouchControlsVisibility();
 
     // Dedicated 1:1 un-zoomed UI camera so HUD, modals, Polaroid & toasts stay razor crisp!
-    this.cameras.main.setBounds(0, 0, 480, 270).setRoundPixels(true);
-    this.uiCam = this.cameras.add(0, 0, 480, 270, false, 'garden_ui').setRoundPixels(true);
+    // NOTE: Do NOT call `cameras.main.setBounds` so `computeZoomScroll` controls exact negative edge scrolls at 1.5x/2x zoom!
+    this.cameras.main.setRoundPixels(true);
+    this.uiCam = this.cameras.add(0, 0, VIEW_W, VIEW_H, false, 'garden_ui').setRoundPixels(true);
     this.input.addPointer(1); // enable 2-finger mobile pinch zoom
     this.syncCameraLayers();
     this.events.on(Phaser.Scenes.Events.POST_UPDATE, this.syncCameraLayers, this);
@@ -330,13 +420,14 @@ export class GardenScene extends Phaser.Scene {
       },
     );
 
-    // Single-finger damped pan when zoomed in (> 1x), plus touch-pointer detection
+    // Single-finger damped grab-and-drag pan across 960x540 at ALL zoom levels (1x, 1.5x, 2x)!
     this.input.on('pointerdown', (ptr: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[]) => {
       this.notePointerType(ptr);
       if (this.touchControls.isPointerCaptured(ptr.id)) {
         this.capturedTouchPointers.add(ptr.id);
         return;
       }
+      if (ptr.rightButtonDown()) return;
       if (this.input.pointer1?.isDown && this.input.pointer2?.isDown) {
         this.panPointerId = null;
         this.panDidDrag = false;
@@ -345,14 +436,12 @@ export class GardenScene extends Phaser.Scene {
       if (this.photoModeActive || this.modals.isOpen() || this.draggingDecor) return;
       if (this.pinchStartDist !== null) return;
       if (currentlyOver.length > 0 || ptr.y < 24 || ptr.y > 236) return;
-      if (this.targetZoom > 1 || this.zoomLevel > 1.01) {
-        this.panPointerId = ptr.id;
-        this.panStartScreenX = ptr.x;
-        this.panStartScreenY = ptr.y;
-        this.panStartFocusX = this.camFocusX;
-        this.panStartFocusY = this.camFocusY;
-        this.panDidDrag = false;
-      }
+      this.panPointerId = ptr.id;
+      this.panStartScreenX = ptr.x;
+      this.panStartScreenY = ptr.y;
+      this.panStartFocusX = this.camFocusX;
+      this.panStartFocusY = this.camFocusY;
+      this.panDidDrag = false;
     });
 
     this.input.on('pointermove', (ptr: Phaser.Input.Pointer) => {
@@ -370,7 +459,7 @@ export class GardenScene extends Phaser.Scene {
         }
         return;
       }
-      if (this.panPointerId !== ptr.id || !ptr.isDown || this.zoomLevel <= 1.01) return;
+      if (this.panPointerId !== ptr.id || !ptr.isDown) return;
       const dx = ptr.x - this.panStartScreenX;
       const dy = ptr.y - this.panStartScreenY;
       if (!this.panDidDrag && Math.hypot(dx, dy) > 7) {
@@ -383,21 +472,23 @@ export class GardenScene extends Phaser.Scene {
         }
       }
       if (this.panDidDrag) {
-        const next = computePanFocus(
-          this.panStartFocusX,
-          this.panStartFocusY,
-          dx,
-          dy,
+        const rawX = this.panStartFocusX - dx / this.zoomLevel;
+        const rawY = this.panStartFocusY - dy / this.zoomLevel;
+        const clamped = computeZoomScroll(
+          rawX,
+          rawY,
           this.zoomLevel,
-          480,
-          270,
+          VIEW_W,
+          VIEW_H,
+          SANCTUARY_W,
+          SANCTUARY_H,
         );
-        this.panGoalX = next.x;
-        this.panGoalY = next.y;
+        this.panGoalX = clamped.scrollX + VIEW_W * 0.5;
+        this.panGoalY = clamped.scrollY + VIEW_H * 0.5;
       }
     });
 
-    // Click ground to steer Hero cat, or click pond to go fishing (zoom-aware world coordinates!)
+    // Click ground to steer Hero cat, or click either pond to go fishing (zoom/scroll-aware world coords!)
     this.input.on('pointerup', (ptr: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[]) => {
       const wasStickOrAction =
         this.capturedTouchPointers.delete(ptr.id) || this.touchControls.isPointerCaptured(ptr.id);
@@ -406,6 +497,7 @@ export class GardenScene extends Phaser.Scene {
         this.panPointerId = null;
         this.panDidDrag = false;
       }
+      if (ptr.rightButtonReleased()) return;
       if (wasStickOrAction || wasPanDrag) return;
       if (this.photoModeActive) return;
       if (this.modals.isOpen()) return;
@@ -415,7 +507,7 @@ export class GardenScene extends Phaser.Scene {
       if (ptr.y < 24 || ptr.y > 236) return;
 
       const wp = this.cameras.main.getWorldPoint(ptr.x, ptr.y);
-      if (this.isInsidePond(wp.x, wp.y, -4)) {
+      if (this.isInsidePond(wp.x, wp.y, -4) || this.isInsideCove(wp.x, wp.y, -4)) {
         sound.waterPlop();
         this.ripples.push({ x: wp.x, y: wp.y, r: 2, maxR: 18, alpha: 0.9 });
         this.time.delayedCall(180, () => transitionToScene(this, 'FishingScene', {}, 'bayer'));
@@ -424,11 +516,11 @@ export class GardenScene extends Phaser.Scene {
 
       const hero = this.actors.find((a) => a.isHero);
       if (hero) {
-        hero.targetX = Phaser.Math.Clamp(wp.x, 22, 458);
-        hero.targetY = Phaser.Math.Clamp(wp.y, 44, 228);
+        hero.targetX = Phaser.Math.Clamp(wp.x, 22, SANCTUARY_W - 22);
+        hero.targetY = Phaser.Math.Clamp(wp.y, 44, SANCTUARY_H - 26);
         hero.sleeping = false;
         this.panOverride = false;
-        spawnParticleBurst(this, wp.x, wp.y, 6, 3, 0xe8e0a8, 10, 40);
+        spawnParticleBurst(this, wp.x, wp.y, 6, 3, 0xe8e0a8, 10, Math.round(wp.y) + 2);
       }
     });
 
@@ -478,6 +570,8 @@ export class GardenScene extends Phaser.Scene {
         this.syncCameraLayers();
       },
       setZoom: (z: number) => this.applyZoom(z, true),
+      jumpZone: (zoneId: GardenZoneId) => this.jumpToZone(zoneId, true),
+      toggleCottageLit: (lit?: boolean) => this.setCottageLit(lit),
       setTouchMode: (mode: TouchMode) => {
         store.state.settings.touchControls = mode;
         if (mode === 'on') this.lastInputWasKeyboard = false;
@@ -571,10 +665,161 @@ export class GardenScene extends Phaser.Scene {
     return dx * dx + dy * dy <= wobble * wobble;
   }
 
+  private isInsideCove(x: number, y: number, pad = 0): boolean {
+    const dx = (x - COVE_CX) / (COVE_RX + pad);
+    const dy = (y - COVE_CY) / (COVE_RY + pad);
+    const ang = Math.atan2(dy, dx);
+    const wobble = 1 + Math.sin(ang * 3 - 0.8) * 0.09 + Math.cos(ang * 2 + 0.4) * 0.06;
+    return dx * dx + dy * dy <= wobble * wobble;
+  }
+
+  private brookCenterX(y: number): number {
+    return 728 + Math.sin(y * 0.017) * 16 - (y - 140) * 0.09;
+  }
+
+  private brookHalfWidth(y: number): number {
+    return 22 + Math.sin(y * 0.031 + 0.7) * 4;
+  }
+
+  private isInsideBrook(x: number, y: number, pad = 0): boolean {
+    if (y < -8 || y > 268) return false;
+    const taper = y > 240 ? Math.max(0, 1 - (y - 240) / 28) : 1;
+    const hw = this.brookHalfWidth(y) * taper + pad;
+    if (hw <= 0) return false;
+    return Math.abs(x - this.brookCenterX(y)) <= hw;
+  }
+
+  private isOnOrchardBridge(x: number, y: number): boolean {
+    return Math.abs(x - BRIDGE_X) <= 36 && y >= BRIDGE_Y - 40 && y <= BRIDGE_Y + 6;
+  }
+
+  private isInsideCottageFootprint(x: number, y: number, pad = 0): boolean {
+    return (
+      x >= COTTAGE_X - 28 - pad &&
+      x <= COTTAGE_X + 28 + pad &&
+      y >= COTTAGE_Y - 26 - pad &&
+      y <= COTTAGE_Y + 2 + pad
+    );
+  }
+
+  private isBlockedByWater(x: number, y: number, pad = 0): boolean {
+    if (this.isInsidePond(x, y, pad)) return true;
+    if (this.isInsideCove(x, y, pad)) return true;
+    if (this.isInsideBrook(x, y, pad) && !this.isOnOrchardBridge(x, y)) return true;
+    return false;
+  }
+
+  private syncZonePillVisibility(): void {
+    const visible = !this.photoModeActive && !(this.modals?.isOpen() ?? false);
+    if (this.zoneBtn?.active) this.zoneBtn.setVisible(visible);
+    if (this.zoneBtnTxt?.active) this.zoneBtnTxt.setVisible(visible);
+  }
+
+  private getZonePillLabel(zoneId: GardenZoneId, lang: 'en' | 'vi'): string {
+    const def = GARDEN_ZONES.find((z) => z.id === zoneId) ?? GARDEN_ZONES[0];
+    return `${t(lang, def.i18nKey)} ▶`;
+  }
+
+  private updateZoneBadge(zoneId: GardenZoneId): void {
+    this.currentZone = zoneId;
+    if (!this.zoneBtnTxt?.active) return;
+    const lang = store.state.settings.lang;
+    this.zoneBtnTxt.setText(sanitizePixelText(this.getZonePillLabel(zoneId, lang)));
+  }
+
+  private jumpToZone(zoneId: GardenZoneId, instant = false): void {
+    const zone = GARDEN_ZONES.find((z) => z.id === zoneId) ?? GARDEN_ZONES[0];
+    this.panOverride = false;
+    this.panPointerId = null;
+    this.panDidDrag = false;
+    const hero = this.actors.find((a) => a.isHero);
+    if (hero) {
+      if (!instant) {
+        spawnParticleBurst(this, hero.x, hero.y - 8, 1, 5, 0xc8df74, 20, Math.round(hero.y) + 6);
+      }
+      hero.x = zone.spawnX;
+      hero.y = zone.spawnY;
+      hero.vx = 0;
+      hero.vy = 0;
+      hero.targetX = null;
+      hero.targetY = null;
+      hero.sleeping = false;
+      hero.rig.container.setPosition(Math.round(hero.x), Math.round(hero.y));
+      hero.rig.container.setDepth(Math.round(hero.y));
+      hero.rig.squash(0.86, 1.18);
+      const swirlFrame = zone.id === 'orchard' ? 4 : 1;
+      const swirlTint = zone.id === 'orchard' ? 0xffc0da : 0xa9cc60;
+      spawnParticleBurst(this, hero.x, hero.y - 6, swirlFrame, 6, swirlTint, 20, Math.round(hero.y) + 6);
+    }
+    this.updateZoneBadge(zone.id);
+    this.followGoalX = zone.camX;
+    this.followGoalY = zone.camY;
+    this.panGoalX = zone.camX;
+    this.panGoalY = zone.camY;
+    if (!instant) {
+      sound.grassRustle();
+      return;
+    }
+    this.camFocusX = zone.camX;
+    this.camFocusY = zone.camY;
+    if (this.cameras?.main) {
+      this.cameras.main.setZoom(this.zoomLevel);
+      const { scrollX, scrollY } = computeZoomScroll(
+        this.camFocusX,
+        this.camFocusY,
+        this.zoomLevel,
+        VIEW_W,
+        VIEW_H,
+        SANCTUARY_W,
+        SANCTUARY_H,
+      );
+      this.cameras.main.setScroll(scrollX, scrollY);
+    }
+  }
+
+  private setCottageLit(lit?: boolean): void {
+    const mood = store.state.settings.skyMood;
+    const currentlyLit = this.cottageLitOverride ?? mood === 'night';
+    this.cottageLitOverride = lit !== undefined ? Boolean(lit) : !currentlyLit;
+    this.syncCottageVisuals(this.time.now / 1000, mood === 'auto' ? 'sunset' : mood);
+  }
+
+  private syncCottageVisuals(tSec: number, activeMood: 'day' | 'sunset' | 'night'): void {
+    if (activeMood === 'night' && this.lastActiveMood !== 'night') {
+      this.cottageLitOverride = null; // Auto-light warm windows whenever night falls!
+    }
+    this.lastActiveMood = activeMood;
+    const isLit = this.cottageLitOverride ?? activeMood === 'night';
+    if (this.cottageImg?.active) {
+      this.cottageImg.setFrame(isLit ? 1 : 0);
+    }
+    const g = this.cottageGlowGfx;
+    if (!g?.active) return;
+    g.clear();
+    if (!isLit) return;
+
+    // Soft concentric circular amber window & porch halos (ZERO square boxes!)
+    const flicker = 0.88 + 0.12 * Math.sin(tSec * 4.8);
+    const mult = (activeMood === 'night' ? 1.25 : activeMood === 'sunset' ? 0.92 : 0.65) * flicker;
+    const drawHalo = (cx: number, cy: number, rOuter: number, rMid: number, rInner: number, scale = 1) => {
+      g.fillStyle(0xffa63d, 0.085 * mult * scale);
+      g.fillCircle(cx, cy, rOuter);
+      g.fillStyle(0xffce66, 0.125 * mult * scale);
+      g.fillCircle(cx, cy, rMid);
+      g.fillStyle(0xfff0a8, 0.145 * mult * scale);
+      g.fillCircle(cx, cy, rInner);
+    };
+    drawHalo(COTTAGE_X - 18, COTTAGE_Y - 17, 16, 10, 5.5, 1.0);
+    drawHalo(COTTAGE_X + 18, COTTAGE_Y - 17, 16, 10, 5.5, 1.0);
+    drawHalo(COTTAGE_X, COTTAGE_Y - 13, 18, 11, 6, 0.72);
+    drawHalo(COTTAGE_X - 15, COTTAGE_Y - 43, 9, 5.5, 3, 0.75);
+    drawHalo(COTTAGE_X + 12, COTTAGE_Y - 43, 9, 5.5, 3, 0.75);
+  }
+
   private buildMeadowBackground(): void {
-    const key = 'garden_meadow_ground_hd';
+    const key = 'garden_sanctuary_ground_hd';
     if (!this.textures.exists(key)) {
-      const tex = this.textures.createCanvas(key, 480, 270);
+      const tex = this.textures.createCanvas(key, SANCTUARY_W, SANCTUARY_H);
       if (tex) {
         const ctx = tex.getContext();
         ctx.imageSmoothingEnabled = false;
@@ -585,7 +830,7 @@ export class GardenScene extends Phaser.Scene {
           return v - Math.floor(v);
         };
 
-        // 4x4 ordered Bayer matrix for crisp 1x1 pixel path edge dithering at 2x zoom!
+        // 4x4 ordered Bayer matrix for crisp 1x1 pixel path & bank dithering at 2x zoom!
         const BAYER_4 = [
           0, 8, 2, 10,
           12, 4, 14, 6,
@@ -594,27 +839,39 @@ export class GardenScene extends Phaser.Scene {
         ];
 
         const canopyAnchors: readonly [number, number][] = [
+          // NW Mochi's Meadow
           [34, 62], [78, 46], [272, 58], [444, 58], [22, 128], [12, 84], [464, 82], [460, 212],
+          // NE Blossom Orchard
+          [526, 86], [654, 80], [846, 94], [608, 224], [892, 166], [794, 216], [524, 210],
+          // SW Cottage Hill
+          [96, 358], [376, 366], [120, 488], [152, 336], [318, 332], [418, 456], [52, 432],
+          // SE Whispering Pines & Tide Cove
+          [526, 342], [584, 318], [658, 332], [896, 336], [520, 474], [904, 466], [618, 468], [722, 326],
         ];
 
-        // KG-102: Tile the full 480x270 ground with seamless 32x32 HD olive meadow tiles!
+        // Tile full 960x540 sanctuary (30 x 17 tiles of seamless 32x32 HD olive meadow!)
         if (this.textures.exists('meadow_tiles_hd')) {
           const src = this.textures.get('meadow_tiles_hd').getSourceImage() as CanvasImageSource;
-          for (let row = 0; row < 9; row++) {
-            for (let col = 0; col < 15; col++) {
+          for (let row = 0; row < 17; row++) {
+            for (let col = 0; col < 30; col++) {
               const x = col * 32;
               const y = row * 32;
               const cx = x + 16;
               const cy = y + 16;
-              const r = rand(row * 31 + col * 17 + 5);
+              const r = rand(row * 37 + col * 19 + 5);
               const nearTree = canopyAnchors.some(([tx, ty]) => Math.hypot(cx - tx, cy - ty) < 42);
-              const nearPond = this.isInsidePond(cx, cy, 24);
+              const nearWater =
+                this.isInsidePond(cx, cy, 24) ||
+                this.isInsideCove(cx, cy, 24) ||
+                this.isInsideBrook(cx, cy, 18);
+              const inOrchard = cx >= VIEW_W && cy < VIEW_H;
+              const inPines = cx >= VIEW_W && cy >= VIEW_H;
               let frame: number;
-              if (row === 0 || row >= 7 || nearTree || nearPond) {
-                frame = 3; // moss_shade around canopy edges, trees & pond rim
-              } else if (r < 0.17) {
-                frame = 2; // sparse wildflower pockets across sunlit lawn
-              } else if (r < 0.56) {
+              if (row === 0 || row >= 16 || col === 0 || col >= 29 || nearTree || nearWater) {
+                frame = 3; // moss_shade around canopy rims, water & border groves
+              } else if (r < (inOrchard ? 0.28 : inPines ? 0.08 : 0.17)) {
+                frame = 2; // extra wildflowers blooming across Blossom Orchard!
+              } else if (r < (inPines ? 0.68 : 0.56)) {
                 frame = 1; // clover variation
               } else {
                 frame = 0; // clean olive lawn
@@ -624,21 +881,38 @@ export class GardenScene extends Phaser.Scene {
           }
         } else {
           ctx.fillStyle = '#5c7432';
-          ctx.fillRect(0, 0, 480, 270);
-          for (let i = 0; i < 160; i++) {
-            const px = Math.floor(rand(i * 3) * 240) * 2;
-            const py = Math.floor(rand(i * 3 + 1) * 135) * 2;
-            const rw = 8 + Math.floor(rand(i * 3 + 2) * 20) * 2;
-            const rh = 4 + Math.floor(rand(i * 5 + 2) * 10) * 2;
-            ctx.fillStyle = i % 3 === 0 ? '#69833a' : i % 3 === 1 ? '#4d652c' : '#749041';
-            ctx.fillRect(px, py, rw, rh);
+          ctx.fillRect(0, 0, SANCTUARY_W, SANCTUARY_H);
+        }
+
+        // Subtle regional biome turf tint wash (keeps crisp pixel harmony across all 4 zones!)
+        // NE Orchard fallen sakura blossom & warm autumn maple leaf flecks
+        for (let i = 0; i < 82; i++) {
+          const px = 492 + Math.floor(rand(i * 29 + 3) * 448);
+          const py = 28 + Math.floor(rand(i * 41 + 7) * 224);
+          if (!this.isInsideBrook(px, py, 6)) {
+            const isMaple = i >= 62;
+            ctx.fillStyle = isMaple
+              ? i % 2 === 0 ? 'rgba(232, 140, 58, 0.44)' : 'rgba(244, 192, 86, 0.42)'
+              : i % 2 === 0 ? 'rgba(255, 198, 222, 0.48)' : 'rgba(255, 226, 238, 0.42)';
+            ctx.fillRect(px, py, i % 3 === 0 ? 2 : 1, 1);
+          }
+        }
+        // SE Pine needle mossy undertone tapering smoothly toward the sandy cove
+        for (let y = 280; y < SANCTUARY_H; y += 2) {
+          for (let x = 490; x < 720; x += 2) {
+            const fadeX = Math.max(0, 1 - Math.max(0, x - 610) / 110);
+            const bayer = (BAYER_4[((y >> 1) & 3) * 4 + ((x >> 1) & 3)] + 0.5) / 16;
+            if (bayer < 0.22 * fadeX) {
+              ctx.fillStyle = 'rgba(28, 46, 30, 0.16)';
+              ctx.fillRect(x, y, 2, 2);
+            }
           }
         }
 
-        // Soft organic dithered forest shade along far northern rim (zero boxy bands!)
+        // Soft organic dithered forest shade along far northern rim (0..960)
         for (let y = 0; y < 38; y++) {
           const strength = Math.max(0, 1 - y / 38);
-          for (let x = 0; x < 480; x++) {
+          for (let x = 0; x < SANCTUARY_W; x++) {
             const wav = Math.sin(x * 0.045) * 0.16 + Math.cos(x * 0.11) * 0.08;
             const threshold = (BAYER_4[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
             if (strength * 0.72 + wav > threshold) {
@@ -648,16 +922,38 @@ export class GardenScene extends Phaser.Scene {
           }
         }
 
-        // Smooth continuous winding dirt footpath w/ ordered 1x1 Bayer-dithered edges & pebbles
-        const mainTrail: [number, number, number][] = [
-          [104, 22, 16], [116, 48, 17], [136, 74, 17], [168, 92, 17], [206, 102, 16],
-          [248, 92, 15], [296, 80, 15], [348, 76, 15], [402, 92, 15], [448, 114, 16], [482, 126, 16],
+        // Continuous winding Bayer-dithered dirt footpath loop connecting all 4 zones!
+        const chains: [number, number, number][][] = [
+          // Original NW main trail (preserved faithfully!)
+          [
+            [104, 22, 16], [116, 48, 17], [136, 74, 17], [168, 92, 17], [206, 102, 16],
+            [248, 92, 15], [296, 80, 15], [348, 76, 15], [402, 92, 15], [448, 114, 16], [486, 128, 16],
+          ],
+          // NE Orchard branch continuing cleanly across arched bridge
+          [
+            [486, 128, 16], [536, 144, 16], [586, 150, 16], [644, 152, 16], [696, 152, 15],
+            [758, 154, 15], [818, 158, 15], [854, 186, 15],
+          ],
+          // Original NW south fork + extension down to SW Cottage Hill!
+          [
+            [204, 102, 15], [198, 134, 15], [208, 168, 15], [228, 198, 14], [268, 206, 13],
+          ],
+          [
+            [224, 198, 14], [222, 246, 14], [220, 298, 15], [220, 356, 15], [220, 418, 16],
+          ],
+          // SW -> SE south sanctuary loop into Whispering Pines & Tide Cove
+          [
+            [220, 422, 15], [298, 430, 15], [388, 424, 15], [478, 418, 15],
+            [562, 412, 15], [634, 410, 15], [690, 416, 14],
+          ],
+          // NE -> SE east woodland path linking Orchard & Tide Cove
+          [
+            [834, 164, 14], [856, 224, 14], [852, 286, 14], [826, 338, 14],
+          ],
         ];
-        const southFork: [number, number, number][] = [
-          [204, 102, 15], [198, 134, 15], [208, 168, 15], [228, 198, 14], [268, 206, 13],
-        ];
+
         const pathPts: [number, number, number][] = [];
-        for (const chain of [mainTrail, southFork]) {
+        for (const chain of chains) {
           for (let i = 0; i < chain.length - 1; i++) {
             const [x0, y0, r0] = chain[i];
             const [x1, y1, r1] = chain[i + 1];
@@ -670,19 +966,35 @@ export class GardenScene extends Phaser.Scene {
           }
         }
 
-        // Ordered 1x1 Bayer-dithered moss-to-dirt outer transitional feathering (crisp at 2x zoom!)
-        for (let y = 10; y < 236; y++) {
-          for (let x = 80; x < 480; x++) {
-            let bestNorm = 99;
-            for (let i = 0; i < pathPts.length; i++) {
-              const [px, py, r] = pathPts[i];
+        // Fast tight-bbox distance field for crisp 1x1 Bayer-dithered path edges (< 6ms across 960x540!)
+        const distField = new Float32Array(SANCTUARY_W * SANCTUARY_H);
+        distField.fill(99);
+        for (let i = 0; i < pathPts.length; i++) {
+          const [px, py, r] = pathPts[i];
+          const maxRx = Math.ceil(r * 1.26) + 2;
+          const maxRy = Math.ceil(r * 1.26 * 0.65) + 2;
+          const xMin = Math.max(0, Math.floor(px - maxRx));
+          const xMax = Math.min(SANCTUARY_W - 1, Math.ceil(px + maxRx));
+          const yMin = Math.max(8, Math.floor(py - maxRy));
+          const yMax = Math.min(SANCTUARY_H - 12, Math.ceil(py + maxRy));
+          const invR = 1 / r;
+          for (let y = yMin; y <= yMax; y++) {
+            const dy = (y - py) / 0.65;
+            const dy2 = dy * dy;
+            const rowOff = y * SANCTUARY_W;
+            for (let x = xMin; x <= xMax; x++) {
               const dx = x - px;
-              const dy = (y - py) / 0.65;
-              if (Math.abs(dx) > r + 6 || Math.abs(dy) > r + 6) continue;
-              const n = Math.hypot(dx, dy) / r;
-              if (n < bestNorm) bestNorm = n;
+              const n = Math.sqrt(dx * dx + dy2) * invR;
+              if (n < distField[rowOff + x]) distField[rowOff + x] = n;
             }
-            if (bestNorm > 1.32) continue;
+          }
+        }
+
+        for (let y = 8; y < SANCTUARY_H - 12; y++) {
+          const rowOff = y * SANCTUARY_W;
+          for (let x = 0; x < SANCTUARY_W; x++) {
+            const bestNorm = distField[rowOff + x];
+            if (bestNorm > 1.25) continue;
             const bayer = (BAYER_4[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
             if (bestNorm <= 0.66) {
               ctx.fillStyle = bestNorm > 0.52 && (bestNorm - 0.52) / 0.14 > bayer ? '#7d5f3e' : '#95754e';
@@ -701,8 +1013,8 @@ export class GardenScene extends Phaser.Scene {
           }
         }
 
-        // Warm scattered pixel pebbles & sunlit sand specks along the trail
-        for (let i = 0; i < 115; i++) {
+        // Warm scattered pixel pebbles & sunlit sand specks along all trails
+        for (let i = 0; i < 240; i++) {
           const p = pathPts[(i * 7) % pathPts.length];
           const ox = Math.floor((rand(i * 11) - 0.5) * p[2] * 1.55);
           const oy = Math.floor((rand(i * 13) - 0.5) * p[2] * 0.88);
@@ -719,48 +1031,129 @@ export class GardenScene extends Phaser.Scene {
           }
         }
 
-        // Crisp 1x1 recessed earthen woodland pond bank & dark pixel rim (Ref #4!)
-        for (let y = POND_CY - POND_RY - 12; y <= POND_CY + POND_RY + 12; y += 1) {
-          for (let x = POND_CX - POND_RX - 14; x <= POND_CX + POND_RX + 14; x += 1) {
-            const dx = (x - POND_CX) / POND_RX;
-            const dy = (y - POND_CY) / POND_RY;
-            const ang = Math.atan2(dy, dx);
-            const wob = 1 + Math.sin(ang * 3 + 0.6) * 0.08 + Math.cos(ang * 2 - 0.5) * 0.06;
-            const d = Math.hypot(dx, dy) / wob;
-            if (d <= 1.15 && d > 1.05) {
-              const bayer = (BAYER_4[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
-              const fade = 1 - (d - 1.05) / 0.1;
-              if (fade > bayer * 0.85) {
-                ctx.fillStyle = y < POND_CY ? '#364b22' : '#749240';
+        // SW Cozy Cat Cottage cobblestone doorstep patio & stepping stones
+        const stones: readonly [number, number, number, number][] = [
+          [194, 386, 14, 7], [210, 387, 16, 7], [228, 386, 14, 7],
+          [202, 396, 14, 6], [219, 397, 15, 6], [211, 407, 16, 6],
+          [214, 417, 13, 5], [220, 260, 11, 5], [222, 276, 12, 5], [219, 292, 11, 5],
+        ];
+        for (const [sx, sy, sw, sh] of stones) {
+          ctx.fillStyle = '#2d2526';
+          ctx.fillRect(sx, sy, sw, sh);
+          ctx.fillStyle = '#8b837d';
+          ctx.fillRect(sx + 1, sy + 1, sw - 2, sh - 2);
+          ctx.fillStyle = '#b0a89f';
+          ctx.fillRect(sx + 1, sy + 1, sw - 3, 2);
+        }
+
+        // Helper to bake crisp recessed earthen pond bank & dark pixel rim
+        const bakePondRim = (
+          cx: number,
+          cy: number,
+          rx: number,
+          ry: number,
+          wobA: number,
+          wobB: number,
+          sandySouth: boolean,
+        ) => {
+          for (let y = cy - ry - 12; y <= cy + ry + 12; y += 1) {
+            for (let x = cx - rx - 14; x <= cx + rx + 14; x += 1) {
+              if (x < 0 || x >= SANCTUARY_W || y < 0 || y >= SANCTUARY_H) continue;
+              const dx = (x - cx) / rx;
+              const dy = (y - cy) / ry;
+              const ang = Math.atan2(dy, dx);
+              const wob = 1 + Math.sin(ang * 3 + wobA) * (sandySouth ? 0.09 : 0.08) + Math.cos(ang * 2 + wobB) * 0.06;
+              const d = Math.hypot(dx, dy) / wob;
+              if (d <= 1.16 && d > 1.05) {
+                const bayer = (BAYER_4[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+                const fade = 1 - (d - 1.05) / 0.11;
+                if (fade > bayer * 0.82) {
+                  if (sandySouth && y > cy + 4) {
+                    ctx.fillStyle = ((x + y) & 2) === 0 ? '#c4ab7e' : '#a88d62';
+                  } else {
+                    ctx.fillStyle = y < cy ? '#364b22' : '#749240';
+                  }
+                  ctx.fillRect(x, y, 1, 1);
+                }
+              } else if (d <= 1.05 && d > 0.99) {
+                ctx.fillStyle = '#1c1420';
+                ctx.fillRect(x, y, 1, 1);
+              } else if (d <= 0.99 && d > 0.89 && y < cy + 10) {
+                ctx.fillStyle = ((x + y) & 2) === 0 ? '#62442f' : '#4a3223';
                 ctx.fillRect(x, y, 1, 1);
               }
-            } else if (d <= 1.05 && d > 0.99) {
+            }
+          }
+        };
+
+        // NW Koi Pond rim (exact Ref #4 look preserved!)
+        bakePondRim(POND_CX, POND_CY, POND_RX, POND_RY, 0.6, -0.5, false);
+        // SE Tide Cove pond rim with warm sandy southern crab beach!
+        bakePondRim(COVE_CX, COVE_CY, COVE_RX, COVE_RY, -0.8, 0.4, true);
+
+        // NE Orchard Brook recessed earthen banks & dark outline
+        for (let y = 0; y <= 268; y++) {
+          const bcx = this.brookCenterX(y);
+          const taper = y > 240 ? Math.max(0, 1 - (y - 240) / 28) : 1;
+          const hw = this.brookHalfWidth(y) * taper;
+          if (hw < 2) continue;
+          const xMin = Math.max(480, Math.floor(bcx - hw - 10));
+          const xMax = Math.min(SANCTUARY_W - 1, Math.ceil(bcx + hw + 10));
+          for (let x = xMin; x <= xMax; x++) {
+            const ad = Math.abs(x - bcx) - hw;
+            if (ad > 1 && ad <= 6) {
+              const bayer = (BAYER_4[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+              if (1 - ad / 6 > bayer * 0.8) {
+                ctx.fillStyle = x < bcx ? '#364b22' : '#6d8a3b';
+                ctx.fillRect(x, y, 1, 1);
+              }
+            } else if (ad >= -1 && ad <= 1) {
               ctx.fillStyle = '#1c1420';
               ctx.fillRect(x, y, 1, 1);
-            } else if (d <= 0.99 && d > 0.89 && y < POND_CY + 10) {
-              // Exposed warm earthen northern cliff lip under mossy grass
-              ctx.fillStyle = ((x + y) & 2) === 0 ? '#62442f' : '#4a3223';
+            } else if (ad < -1 && ad >= -4) {
+              ctx.fillStyle = ((x + y) & 2) === 0 ? '#5c422e' : '#473022';
               ctx.fillRect(x, y, 1, 1);
             }
           }
         }
+
+        // SE Rustic campfire cleared earthen ring
+        for (let dy = -20; dy <= 20; dy++) {
+          for (let dx = -28; dx <= 28; dx++) {
+            const n = Math.hypot(dx / 26, dy / 17);
+            if (n > 1.15) continue;
+            const px = CAMPFIRE_X + dx;
+            const py = CAMPFIRE_Y + dy;
+            const bayer = (BAYER_4[(py & 3) * 4 + (px & 3)] + 0.5) / 16;
+            if (n < 0.72 || 1 - (n - 0.72) / 0.43 > bayer) {
+              ctx.fillStyle = n < 0.55 ? '#6e5339' : '#7f6242';
+              ctx.fillRect(px, py, 1, 1);
+            }
+          }
+        }
+
         tex.refresh();
       }
     }
-    this.add.image(240, 135, key).setDepth(0);
+    this.add.image(SANCTUARY_W / 2, SANCTUARY_H / 2, key).setDepth(0);
 
-    // Subtle dark-olive dappled canopy shadow ellipses under big oak & pine trees (NO boxy rects!)
+    // Subtle dark-olive dappled canopy shadow ellipses across ALL 4 zones (NO boxy rects!)
     const canopyG = this.add.graphics().setDepth(1);
-    canopyG.fillStyle(0x1a2b14, 0.14);
+    canopyG.fillStyle(0x1a2b14, 0.15);
     const canopyDrops: readonly [number, number, number, number][] = [
-      [34, 64, 72, 26],
-      [78, 49, 62, 22],
-      [272, 60, 68, 24],
-      [444, 60, 66, 24],
-      [22, 130, 58, 22],
-      [12, 86, 44, 18],
-      [464, 84, 44, 18],
-      [460, 212, 46, 16],
+      // NW
+      [34, 64, 72, 26], [78, 49, 62, 22], [272, 60, 68, 24], [444, 60, 66, 24],
+      [22, 130, 58, 22], [12, 86, 44, 18], [464, 84, 44, 18], [460, 212, 46, 16],
+      // NE Orchard
+      [526, 88, 60, 22], [654, 82, 60, 22], [846, 96, 62, 22], [608, 226, 58, 20],
+      [892, 168, 60, 22], [794, 218, 58, 20], [524, 212, 56, 20],
+      // SW Cottage Hill
+      [COTTAGE_X, COTTAGE_Y + 3, 74, 20],
+      [96, 360, 62, 22], [376, 368, 62, 22], [120, 490, 60, 20],
+      [152, 338, 50, 18], [318, 334, 50, 18], [418, 458, 50, 18], [52, 434, 48, 18],
+      // SE Whispering Pines
+      [526, 344, 52, 18], [584, 320, 52, 18], [658, 334, 50, 18], [896, 338, 52, 18],
+      [520, 476, 52, 18], [904, 468, 52, 18], [618, 470, 48, 18], [722, 328, 48, 18],
     ];
     for (const [cx, cy, w, h] of canopyDrops) {
       canopyG.fillEllipse(cx, cy, w, h);
@@ -879,7 +1272,7 @@ export class GardenScene extends Phaser.Scene {
       }
     }
 
-    // Subtle floating "FISH" hover cue beside pond (crisp BitmapText, hidden in Photo Mode!)
+    // Subtle floating "FISH" hover cue beside NW pond (crisp BitmapText, hidden in Photo Mode!)
     const badge = makePixelText(
       this,
       POND_CX,
@@ -889,14 +1282,103 @@ export class GardenScene extends Phaser.Scene {
     ).setAlpha(0.88);
     this.hudLayer.push(badge);
     this.tweens.add({ targets: badge, alpha: 0.48, duration: 1400, yoyo: true, repeat: -1 });
+
+    // SE Tide Cove koi shadows, lily pads, cattails & reflective rim details
+    this.coveFishShadows = [
+      { angle: 1.1, rx: 46, ry: 20, speed: 0.38, color: 0xffd56a },
+      { angle: 3.4, rx: 56, ry: 22, speed: -0.32, color: 0xf07848 },
+      { angle: 5.2, rx: 32, ry: 14, speed: 0.5, color: 0x163948 },
+    ];
+    const covePads: readonly [number, number, number][] = [
+      [COVE_CX - 48, COVE_CY - 12, 0],
+      [COVE_CX + 46, COVE_CY - 4, 2], // pink lotus
+      [COVE_CX + 34, COVE_CY + 20, 1],
+      [COVE_CX - 28, COVE_CY + 22, 0],
+    ];
+    covePads.forEach(([px, py, frame], i) => {
+      const img = this.add.image(px, py, 'lily_pad', frame).setDepth(10);
+      this.lilyPads.push({ img, baseY: py, phase: 2.3 + i * 1.2 });
+    });
+    const coveReeds: readonly [number, number, number][] = [
+      [COVE_CX - 82, COVE_CY - 8, 0],
+      [COVE_CX - 74, COVE_CY - 22, 1],
+      [COVE_CX + 78, COVE_CY - 14, 0],
+      [COVE_CX + 84, COVE_CY + 8, 1],
+      [COVE_CX - 48, COVE_CY + 40, 1],
+    ];
+    coveReeds.forEach(([rx, ry, frame], i) => {
+      const img = this.add.image(rx, ry, 'cattail', frame).setOrigin(0.5, 0.9).setDepth(ry);
+      this.cattails.push({ img, phase: 1.7 + i * 0.85 });
+    });
+
+    if (this.textures.exists('pond_rim_details')) {
+      // SE Tide Cove rim accents
+      for (const [sx, sy] of [[COVE_CX - 64, COVE_CY + 38], [COVE_CX + 62, COVE_CY + 36]] as const) {
+        this.add.image(sx, sy, 'pond_rim_details', 4).setDepth(3);
+      }
+      for (const [px, py] of [[COVE_CX - 34, COVE_CY + 46], [COVE_CX + 22, COVE_CY + 47], [COVE_CX - 20, COVE_CY - 46]] as const) {
+        this.add.image(px, py, 'pond_rim_details', 0).setDepth(5);
+      }
+      for (const [gx, gy, fr] of [[COVE_CX - 78, COVE_CY - 18, 1], [COVE_CX + 76, COVE_CY - 24, 2]] as const) {
+        this.add.image(gx, gy, 'pond_rim_details', fr).setDepth(6);
+      }
+      ([[COVE_CX - 38, COVE_CY - 32], [COVE_CX + 38, COVE_CY - 28], [COVE_CX, COVE_CY + 34]] as const).forEach(([fx, fy], idx) => {
+        const img = this.add.image(fx, fy, 'pond_rim_details', 3).setDepth(7).setAlpha(0.52);
+        this.pondFoams.push({ img, baseY: fy, phase: 1.2 + idx * 1.9 });
+      });
+      for (const [lx, ly] of [[COVE_CX + 38, COVE_CY + 6], [COVE_CX - 36, COVE_CY + 14]] as const) {
+        const bud = this.add.image(lx, ly, 'pond_rim_details', 5).setDepth(9);
+        this.lilyPads.push({ img: bud, baseY: ly, phase: lx * 0.05 });
+      }
+
+      // NE Orchard Brook shoreline pebbles, grass drapes, foam & floating lotus buds
+      for (const by of [54, 108, 198, 232]) {
+        const bcx = this.brookCenterX(by);
+        const hw = this.brookHalfWidth(by);
+        this.add.image(Math.round(bcx - hw - 1), by, 'pond_rim_details', by % 108 === 0 ? 1 : 0).setDepth(5);
+        this.add.image(Math.round(bcx + hw + 1), by + 6, 'pond_rim_details', by % 108 === 0 ? 2 : 0).setDepth(5);
+      }
+      for (const [by, off] of [[78, -6], [192, 5], [220, -4]] as const) {
+        const fx = Math.round(this.brookCenterX(by) + off);
+        const fm = this.add.image(fx, by, 'pond_rim_details', 3).setDepth(7).setAlpha(0.5);
+        this.pondFoams.push({ img: fm, baseY: by, phase: by * 0.08 });
+      }
+      for (const by of [92, 206]) {
+        const lx = Math.round(this.brookCenterX(by) + (by < 140 ? 8 : -7));
+        const bud = this.add.image(lx, by, 'pond_rim_details', 5).setDepth(9);
+        this.lilyPads.push({ img: bud, baseY: by, phase: by * 0.11 });
+      }
+    }
+
+    // Subtle floating "FISH" hover cue beside SE Tide Cove pond (hidden in Photo Mode!)
+    const coveBadge = makePixelText(
+      this,
+      COVE_CX,
+      COVE_CY + COVE_RY + 15,
+      t(store.state.settings.lang, 'clickPondHint'),
+      { color: '#c7f0f2', originX: 0.5, originY: 0.5, depth: 18 },
+    ).setAlpha(0.88);
+    this.hudLayer.push(coveBadge);
+    this.tweens.add({ targets: coveBadge, alpha: 0.48, duration: 1500, yoyo: true, repeat: -1 });
   }
 
   private buildTallGrassPatches(): void {
-    // Organic lush interactive tall grass clusters inspired directly by Ref #2!
+    // Organic lush interactive tall grass clusters across all 4 sanctuary zones (~126 crisp tufts!)
     const clusters: { cx: number; cy: number; rx: number; ry: number; stepX: number; stepY: number }[] = [
-      { cx: 108, cy: 144, rx: 56, ry: 42, stepX: 14, stepY: 11 }, // Hero big interactive patch!
-      { cx: 214, cy: 76, rx: 32, ry: 18, stepX: 15, stepY: 12 },  // North cozy tuft patch
-      { cx: 36, cy: 196, rx: 24, ry: 18, stepX: 14, stepY: 12 },  // Southwest corner patch
+      // NW Mochi's Meadow (original Ref #2 clusters preserved!)
+      { cx: 108, cy: 144, rx: 56, ry: 42, stepX: 14, stepY: 11 },
+      { cx: 214, cy: 76, rx: 32, ry: 18, stepX: 15, stepY: 12 },
+      { cx: 36, cy: 196, rx: 24, ry: 18, stepX: 14, stepY: 12 },
+      // NE Blossom Orchard secondary patches
+      { cx: 618, cy: 108, rx: 32, ry: 18, stepX: 17, stepY: 13 },
+      { cx: 830, cy: 132, rx: 30, ry: 18, stepX: 17, stepY: 13 },
+      { cx: 656, cy: 210, rx: 26, ry: 16, stepX: 17, stepY: 13 },
+      // SW Cottage Hill secondary patches
+      { cx: 116, cy: 438, rx: 36, ry: 20, stepX: 17, stepY: 13 },
+      { cx: 350, cy: 420, rx: 28, ry: 17, stepX: 17, stepY: 13 },
+      // SE Whispering Pines secondary patches
+      { cx: 554, cy: 368, rx: 28, ry: 16, stepX: 18, stepY: 13 },
+      { cx: 654, cy: 468, rx: 28, ry: 16, stepX: 18, stepY: 13 },
     ];
 
     let idx = 0;
@@ -912,7 +1394,7 @@ export class GardenScene extends Phaser.Scene {
             idx++;
             continue;
           }
-          if (this.isInsidePond(gx, gy, 16)) continue;
+          if (this.isBlockedByWater(gx, gy, 16)) continue;
           const variant = idx % 4;
           const tuft = createGrassTuft(gx, gy, variant);
           this.grassTufts.push(tuft);
@@ -956,22 +1438,39 @@ export class GardenScene extends Phaser.Scene {
     }
     this.targetZoom = clamped;
     this.zoomBtnTxt?.setText(`${clamped}×`);
-    if (clamped <= 1) {
-      this.panOverride = false;
-      this.panPointerId = null;
-      this.panDidDrag = false;
+    if (clamped > 1 && !this.panOverride) {
+      const hero = this.actors.find((a) => a.isHero);
+      if (hero) {
+        this.followGoalX = hero.x;
+        this.followGoalY = hero.y - 10;
+      }
+    } else if (clamped <= 1 && !this.panOverride) {
+      const zoneDef = GARDEN_ZONES.find((z) => z.id === this.currentZone) ?? GARDEN_ZONES[0];
+      this.followGoalX = zoneDef.camX;
+      this.followGoalY = zoneDef.camY;
     }
 
     if (instant && this.cameras?.main) {
       this.zoomLevel = clamped;
       this.panOverride = false;
       const hero = this.actors.find((a) => a.isHero);
-      this.camFocusX = clamped > 1 ? (hero?.x ?? 240) : 240;
-      this.camFocusY = clamped > 1 ? (hero?.y ?? 135) - 10 : 135;
+      const zoneDef = GARDEN_ZONES.find((z) => z.id === this.currentZone) ?? GARDEN_ZONES[0];
+      this.camFocusX = clamped > 1 ? (hero?.x ?? zoneDef.camX) : zoneDef.camX;
+      this.camFocusY = clamped > 1 ? (hero?.y ?? zoneDef.camY) - 10 : zoneDef.camY;
+      this.followGoalX = this.camFocusX;
+      this.followGoalY = this.camFocusY;
       this.panGoalX = this.camFocusX;
       this.panGoalY = this.camFocusY;
       this.cameras.main.setZoom(this.zoomLevel);
-      const { scrollX, scrollY } = computeZoomScroll(this.camFocusX, this.camFocusY, this.zoomLevel);
+      const { scrollX, scrollY } = computeZoomScroll(
+        this.camFocusX,
+        this.camFocusY,
+        this.zoomLevel,
+        VIEW_W,
+        VIEW_H,
+        SANCTUARY_W,
+        SANCTUARY_H,
+      );
       this.cameras.main.setScroll(scrollX, scrollY);
     }
   }
@@ -1232,163 +1731,835 @@ export class GardenScene extends Phaser.Scene {
     }
   }
 
-  private buildWildlifeCritters(): void {
-    if (!this.textures.exists('critters_sheet')) return;
+  private addBiomeTree(
+    x: number,
+    y: number,
+    frame: 0 | 1 | 2 | 3 | 4, // 0:pine, 1:birch, 2:willow, 3:sakura, 4:maple
+    idKey: string,
+    flipX = false,
+  ): void {
+    const hasTrees = this.textures.exists('trees_sheet');
+    const shadowW = frame === 2 || frame === 3 ? 44 : 36;
+    this.add.ellipse(x, y + 2, shadowW, 12, 0x161c12, 0.36).setDepth(2);
+    const img = hasTrees
+      ? this.add
+          .image(x, y, 'trees_sheet', frame)
+          .setOrigin(0.5, GROUND_ORIGIN_64)
+          .setFlipX(flipX)
+          .setDepth(y)
+          .setInteractive({ useHandCursor: true })
+      : this.add
+          .image(x, y, 'tree_oak')
+          .setOrigin(0.5, 0.9)
+          .setFlipX(flipX)
+          .setDepth(y)
+          .setInteractive({ useHandCursor: true });
 
-    // 3 fluttering butterflies (0: gold, 1: sakura, 2: sky) hovering over wildflowers & tall grass
-    const butterflies: readonly [number, number, number][] = [
-      [0, 120, 122],
-      [1, 198, 174],
-      [2, 92, 190],
+    this.swayTrees.push({
+      img,
+      phase: x * 0.037 + y * 0.021,
+      amp: frame === 2 ? 1.25 : frame === 0 ? 0.75 : 1.0,
+    });
+
+    const pFrame = frame === 3 ? 4 : 1;
+    const pTint =
+      frame === 3 ? 0xffb8d4 : frame === 4 ? 0xe88a3c : frame === 0 ? 0x4f8a58 : frame === 2 ? 0x72b85c : 0xf0d860;
+    const lootColor = frame === 3 ? '#ffd0e2' : frame === 4 ? '#ffcf70' : '#ffe070';
+
+    const trigger = () => {
+      if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
+      this.shakeProp(img, 1);
+      sound.grassRustle();
+      spawnParticleBurst(this, x, y - 34, pFrame, 6, pTint, 26, y + 6);
+      if (this.tryPropCooldown(idKey, 8)) {
+        const bonus = 3 + Math.floor(Math.random() * 3); // +3..5g biome tree loot
+        store.addCoins(bonus);
+        sound.coin();
+        const vi = store.state.settings.lang === 'vi';
+        const lbl =
+          frame === 3
+            ? vi ? `Hoa đào +${bonus}g!` : `Blossom +${bonus}g!`
+            : frame === 4
+              ? vi ? `Lá phong +${bonus}g!` : `Maple +${bonus}g!`
+              : frame === 1
+                ? vi ? `Lá vàng +${bonus}g!` : `Gold leaf +${bonus}g!`
+                : frame === 0
+                  ? vi ? `Quả thông +${bonus}g!` : `Pinecone +${bonus}g!`
+                  : vi ? `Lộc rừng +${bonus}g!` : `Acorn +${bonus}g!`;
+        spawnFloatingText(this, Phaser.Math.Clamp(x, 38, SANCTUARY_W - 38), y - 42, lbl, lootColor, 7);
+      }
+    };
+    img.on('pointerup', trigger);
+    this.interactiveProps.push({ x, y, trigger });
+  }
+
+  private buildSanctuaryExpansionProps(): void {
+    const hasStructures = this.textures.exists('structures_sheet');
+    const hasExtra = this.textures.exists('props_extra');
+
+    // === NE ZONE (480..960, 0..270): BLOSSOM ORCHARD ===
+    // Arched Wooden Pond Bridge spanning the turquoise brook (cats stroll cleanly over deck!)
+    if (hasStructures) {
+      const bridge = this.add
+        .image(BRIDGE_X, BRIDGE_Y, 'structures_sheet', 2)
+        .setOrigin(0.5, GROUND_ORIGIN_64)
+        .setDepth(22)
+        .setInteractive({ useHandCursor: true });
+      const triggerBridge = () => {
+        if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
+        this.shakeProp(bridge, 1);
+        sound.uiClick();
+        this.ripples.push({ x: BRIDGE_X - 6, y: BRIDGE_Y + 4, r: 2, maxR: 15, alpha: 0.78 });
+        this.ripples.push({ x: BRIDGE_X + 8, y: BRIDGE_Y - 6, r: 2, maxR: 13, alpha: 0.68 });
+        if (this.tryPropCooldown('orchard_bridge', 3.5)) {
+          spawnFloatingText(this, BRIDGE_X, BRIDGE_Y - 38, t(store.state.settings.lang, 'bridgeToast'), '#ffe8b0', 7, 18, 1250);
+        }
+      };
+      bridge.on('pointerup', triggerBridge);
+      this.interactiveProps.push({ x: BRIDGE_X, y: BRIDGE_Y - 12, trigger: triggerBridge });
+
+      // Blossom Flower Archway welcoming visitors along the orchard path!
+      this.add.ellipse(ARCH_X, ARCH_Y + 1, 56, 10, 0x161c12, 0.28).setDepth(2);
+      const arch = this.add
+        .image(ARCH_X, ARCH_Y, 'structures_sheet', 3)
+        .setOrigin(0.5, GROUND_ORIGIN_64)
+        .setDepth(ARCH_Y)
+        .setInteractive({ useHandCursor: true });
+      const triggerArch = () => {
+        if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
+        this.shakeProp(arch, 1);
+        sound.comboChime(4, true);
+        spawnParticleBurst(this, ARCH_X, ARCH_Y - 40, 4, 10, 0xffb8d4, 30, ARCH_Y + 8);
+        if (this.tryPropCooldown('flower_arch', 10)) {
+          store.addCoins(5);
+          sound.coin();
+          spawnFloatingText(this, ARCH_X, ARCH_Y - 52, t(store.state.settings.lang, 'archToast'), '#ffd0e6', 7, 20, 1350);
+        }
+      };
+      arch.on('pointerup', triggerArch);
+      this.interactiveProps.push({ x: ARCH_X, y: ARCH_Y, trigger: triggerArch });
+    }
+
+    // 3 Grand Sakura + 2 Autumn Maple + 1 Silver Birch (+ cozy SW border sakura accent) framing Blossom Orchard
+    this.addBiomeTree(526, 86, 3, 'ne_sakura_0', false);
+    this.addBiomeTree(654, 80, 3, 'ne_sakura_1', true);
+    this.addBiomeTree(846, 94, 3, 'ne_sakura_2', false);
+    this.addBiomeTree(794, 216, 1, 'ne_birch_0', true);
+    this.addBiomeTree(892, 166, 4, 'ne_maple_0', false);
+    this.addBiomeTree(524, 210, 4, 'ne_maple_1', false);
+
+    if (hasExtra) {
+      for (const fx of [590, 620, 804, 834]) {
+        this.add.image(fx, 62, 'props_extra', 3).setOrigin(0.5, 0.85).setDepth(62);
+      }
+      const neMush = this.add
+        .image(872, 218, 'props_extra', 2)
+        .setOrigin(0.5, 0.8)
+        .setDepth(218)
+        .setInteractive({ useHandCursor: true });
+      const triggerNeMush = () => {
+        if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
+        this.shakeProp(neMush, 1);
+        sound.grassRustle();
+        spawnParticleBurst(this, 872, 210, 4, 5, 0xffc4db, 18, 224);
+        if (this.tryPropCooldown('ne_mush', 10)) {
+          store.addCoins(4);
+          sound.coin();
+          const lbl = store.state.settings.lang === 'vi' ? 'Nấm đào +4g!' : 'Truffle +4g!';
+          spawnFloatingText(this, 872, 200, lbl, '#ffe082', 7);
+        }
+      };
+      neMush.on('pointerup', triggerNeMush);
+      this.interactiveProps.push({ x: 872, y: 218, trigger: triggerNeMush });
+    }
+    this.add.image(686, 108, 'rock_moss', 0).setOrigin(0.5, 0.82).setDepth(108);
+    this.add.image(770, 188, 'rock_moss', 1).setOrigin(0.5, 0.82).setDepth(188);
+    this.add.image(912, 92, 'bush_moss').setOrigin(0.5, 0.88).setDepth(92);
+
+    // === SW ZONE (0..480, 270..540): COTTAGE HILL ===
+    if (hasStructures) {
+      this.add.ellipse(COTTAGE_X, COTTAGE_Y + 3, 68, 16, 0x161c12, 0.42).setDepth(2);
+      const cottage = this.add
+        .image(COTTAGE_X, COTTAGE_Y, 'structures_sheet', 0)
+        .setOrigin(0.5, GROUND_ORIGIN_64)
+        .setDepth(COTTAGE_Y)
+        .setInteractive({ useHandCursor: true });
+      this.cottageImg = cottage;
+
+      // Concentric soft circular amber window & porch aura graphics (drawn cleanly when lit!)
+      this.cottageGlowGfx = this.add.graphics().setDepth(COTTAGE_Y + 1);
+
+      const triggerCottage = () => {
+        if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
+        this.setCottageLit();
+        this.shakeProp(cottage, 1);
+        sound.comboChime(6, true);
+        // Burst warm soft circular chimney smoke puffs + sparkles!
+        for (let i = 0; i < 4; i++) {
+          this.spawnSmokePuff(COTTAGE_X + 21 + (i - 1.5) * 2, COTTAGE_Y - 56 - i * 3, true);
+        }
+        spawnParticleBurst(this, COTTAGE_X, COTTAGE_Y - 26, 2, 7, 0xffe482, 26, COTTAGE_Y + 6);
+        const lang = store.state.settings.lang;
+        if (this.tryPropCooldown('cat_cottage', 12)) {
+          store.addCoins(8);
+          sound.coin();
+          spawnFloatingText(this, COTTAGE_X, COTTAGE_Y - 56, t(lang, 'cottageToast'), '#ffe47a', 7, 20, 1450);
+        } else {
+          const isLitNow = this.cottageLitOverride ?? this.lastActiveMood === 'night';
+          const lbl = isLitNow
+            ? lang === 'vi' ? 'Đèn nhà BẬT' : 'Windows LIT'
+            : lang === 'vi' ? 'Đèn nhà TẮT' : 'Windows DIM';
+          spawnFloatingText(this, COTTAGE_X, COTTAGE_Y - 56, lbl, isLitNow ? '#ffe89a' : '#d5cde0', 7, 18, 1100);
+        }
+      };
+      cottage.on('pointerup', triggerCottage);
+      this.interactiveProps.push({ x: COTTAGE_X, y: COTTAGE_Y, trigger: triggerCottage });
+
+      // Seed 3 gentle starting chimney smoke puffs so SW screenshots immediately feel cozy!
+      for (let i = 0; i < 3; i++) {
+        this.spawnSmokePuff(COTTAGE_X + 21 + i * 3, COTTAGE_Y - 58 - i * 9, false);
+      }
+    }
+
+    // Weeping Willow, Silver Birch, Evergreen Pine & Autumn Maple surrounding Cottage Hill
+    this.addBiomeTree(96, 358, 2, 'sw_willow_0', false);
+    this.addBiomeTree(376, 366, 2, 'sw_willow_1', true);
+    this.addBiomeTree(120, 488, 2, 'sw_willow_2', false);
+    this.addBiomeTree(152, 336, 1, 'sw_birch_0', false);
+    this.addBiomeTree(318, 332, 1, 'sw_birch_1', true);
+    this.addBiomeTree(418, 456, 4, 'sw_maple_0', false);
+    this.addBiomeTree(52, 432, 0, 'sw_pine_0', true);
+
+    if (hasExtra) {
+      for (const fx of [162, 276, 306]) {
+        this.add.image(fx, 388, 'props_extra', 3).setOrigin(0.5, 0.85).setDepth(388);
+      }
+      // Cottage mailbox with rotating postcards
+      this.add.ellipse(264, 412, 18, 6, 0x141a12, 0.34).setDepth(2);
+      const swMail = this.add
+        .image(264, 410, 'props_extra', 1)
+        .setOrigin(0.5, 0.88)
+        .setDepth(410)
+        .setInteractive({ useHandCursor: true });
+      const triggerSwMail = () => {
+        if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
+        this.shakeProp(swMail, 1);
+        sound.uiClick();
+        if (this.tryPropCooldown('sw_mailbox', 2.4)) {
+          const card = MAILBOX_POSTCARDS[this.mailboxIdx % MAILBOX_POSTCARDS.length];
+          this.mailboxIdx += 1;
+          spawnParticleBurst(this, 264, 394, 2, 4, 0xfff0b2, 16, 416);
+          spawnFloatingText(this, 264, 386, store.state.settings.lang === 'vi' ? card.vi : card.en, card.color, 6, 18, 1650);
+        }
+      };
+      swMail.on('pointerup', triggerSwMail);
+      this.interactiveProps.push({ x: 264, y: 410, trigger: triggerSwMail });
+
+      // Decorative flower barrel accent beside cottage porch (if decor_2 loaded)
+      if (this.textures.exists('decor_2')) {
+        this.add.ellipse(178, 398, 20, 6, 0x141a12, 0.3).setDepth(2);
+        this.add.image(178, 396, 'decor_2', 4).setOrigin(0.5, 0.91).setDepth(396);
+      }
+      const swMush = this.add
+        .image(344, 470, 'props_extra', 2)
+        .setOrigin(0.5, 0.8)
+        .setDepth(470)
+        .setInteractive({ useHandCursor: true });
+      const triggerSwMush = () => {
+        if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
+        this.shakeProp(swMush, 1);
+        sound.grassRustle();
+        spawnParticleBurst(this, 344, 462, 2, 5, 0xa8f5a8, 18, 476);
+        if (this.tryPropCooldown('sw_mush', 10)) {
+          store.addCoins(4);
+          sound.coin();
+          const lbl = store.state.settings.lang === 'vi' ? 'Nấm vườn +4g!' : 'Mushroom +4g!';
+          spawnFloatingText(this, 344, 452, lbl, '#ffe082', 7);
+        }
+      };
+      swMush.on('pointerup', triggerSwMush);
+      this.interactiveProps.push({ x: 344, y: 470, trigger: triggerSwMush });
+    }
+    const swBushes: readonly [number, number][] = [[68, 382], [398, 408]];
+    swBushes.forEach(([bx, by], idx) => {
+      const bush = this.add.image(bx, by, 'bush_moss').setOrigin(0.5, 0.88).setDepth(by).setInteractive({ useHandCursor: true });
+      const triggerBush = () => {
+        if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
+        this.shakeProp(bush, 1);
+        sound.grassRustle();
+        spawnParticleBurst(this, bx, by - 10, 1, 4, 0x8bc256, 18, by + 3);
+        if (this.tryPropCooldown(`sw_bush_${idx}`, 7)) {
+          this.flushButterfly(bx, by - 12);
+          store.addCoins(2);
+          sound.coin();
+          const lbl = store.state.settings.lang === 'vi' ? 'Bướm bay +2g!' : 'Flutter +2g!';
+          spawnFloatingText(this, bx, by - 18, lbl, '#ffd4e5', 7);
+        }
+      };
+      bush.on('pointerup', triggerBush);
+      this.interactiveProps.push({ x: bx, y: by, trigger: triggerBush });
+    });
+    this.add.ellipse(298, 488, 36, 9, 0x141a12, 0.34).setDepth(2);
+    this.add.image(298, 486, 'fallen_log').setOrigin(0.5, 0.85).setDepth(486);
+
+    // === SE ZONE (480..960, 270..540): WHISPERING PINES & TIDE COVE ===
+    this.addBiomeTree(526, 342, 0, 'se_pine_0', false);
+    this.addBiomeTree(584, 318, 0, 'se_pine_1', true);
+    this.addBiomeTree(658, 332, 0, 'se_pine_2', false);
+    this.addBiomeTree(896, 336, 0, 'se_pine_3', true);
+    this.addBiomeTree(520, 474, 0, 'se_pine_4', false);
+    this.addBiomeTree(904, 466, 0, 'se_pine_5', true);
+    this.addBiomeTree(618, 468, 2, 'se_willow_0', false);
+    this.addBiomeTree(722, 326, 1, 'se_birch_1', true);
+
+    // Crackling rustic stone campfire ring (interactive stoke!)
+    const ringG = this.add.graphics().setDepth(CAMPFIRE_Y - 1);
+    ringG.fillStyle(0x160f1c, 0.38);
+    ringG.fillEllipse(CAMPFIRE_X, CAMPFIRE_Y + 3, 30, 12);
+    ringG.fillStyle(0x261614, 1);
+    ringG.fillEllipse(CAMPFIRE_X, CAMPFIRE_Y, 18, 9);
+    const stonePts: readonly [number, number][] = [
+      [-10, 0], [-7, -4], [0, -5], [7, -4], [10, 0], [7, 4], [0, 5], [-7, 4],
     ];
-    butterflies.forEach(([col, bx, by], idx) => {
-      const img = this.add.image(bx, by, 'critters_sheet', col).setDepth(340);
+    for (const [ox, oy] of stonePts) {
+      ringG.fillStyle(0x1c1420, 1);
+      ringG.fillCircle(CAMPFIRE_X + ox, CAMPFIRE_Y + oy, 3);
+      ringG.fillStyle(0x78767e, 1);
+      ringG.fillCircle(CAMPFIRE_X + ox, CAMPFIRE_Y + oy - 1, 2);
+    }
+    // Crossed firewood logs inside stone ring
+    ringG.fillStyle(0x523120, 1);
+    ringG.fillRect(CAMPFIRE_X - 6, CAMPFIRE_Y - 1, 12, 3);
+    ringG.fillStyle(0x6e432a, 1);
+    ringG.fillRect(CAMPFIRE_X - 4, CAMPFIRE_Y - 2, 8, 2);
+    const campHit = this.add
+      .rectangle(CAMPFIRE_X, CAMPFIRE_Y - 4, 30, 26, 0, 0)
+      .setDepth(CAMPFIRE_Y + 2)
+      .setInteractive({ useHandCursor: true });
+    const triggerCamp = () => {
+      if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
+      sound.grassRustle();
+      spawnParticleBurst(this, CAMPFIRE_X, CAMPFIRE_Y - 8, 7, 7, 0xffa642, 24, CAMPFIRE_Y + 6);
+      if (this.tryPropCooldown('se_campfire', 10)) {
+        store.addCoins(3);
+        sound.coin();
+        const lbl = store.state.settings.lang === 'vi' ? 'Ấm áp +3g!' : 'Cozy glow +3g!';
+        spawnFloatingText(this, CAMPFIRE_X, CAMPFIRE_Y - 22, lbl, '#ffcf70', 7);
+      }
+    };
+    campHit.on('pointerup', triggerCamp);
+    this.interactiveProps.push({ x: CAMPFIRE_X, y: CAMPFIRE_Y, trigger: triggerCamp });
+
+    // Hollow mossy camp log beside the fire
+    this.add.ellipse(558, 425, 38, 10, 0x141a12, 0.36).setDepth(2);
+    const seLog = this.add
+      .image(558, 424, 'fallen_log')
+      .setOrigin(0.5, 0.85)
+      .setFlipX(true)
+      .setDepth(424)
+      .setInteractive({ useHandCursor: true });
+    const triggerSeLog = () => {
+      if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
+      this.shakeProp(seLog, 1);
+      sound.grassRustle();
+      spawnParticleBurst(this, 558, 416, 2, 4, 0xffe478, 18, 428);
+      if (this.tryPropCooldown('se_log', 10)) {
+        store.addCoins(4);
+        sound.coin();
+        const lbl = store.state.settings.lang === 'vi' ? 'Bọ gỗ +4g!' : 'Beetle +4g!';
+        spawnFloatingText(this, 558, 406, lbl, '#9cf0ff', 7);
+      }
+    };
+    seLog.on('pointerup', triggerSeLog);
+    this.interactiveProps.push({ x: 558, y: 424, trigger: triggerSeLog });
+
+    // Tide Cove wooden Fishing Signpost (tap -> launch FishingScene!)
+    if (hasExtra) {
+      this.add.ellipse(694, 444, 18, 6, 0x141a12, 0.34).setDepth(2);
+      const coveSign = this.add
+        .image(694, 442, 'props_extra', 5)
+        .setOrigin(0.5, 0.88)
+        .setDepth(442)
+        .setInteractive({ useHandCursor: true });
+      coveSign.on('pointerup', () => {
+        if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag || this.pinchStartDist !== null) return;
+        this.shakeProp(coveSign, 1);
+        sound.waterPlop();
+        this.time.delayedCall(150, () => transitionToScene(this, 'FishingScene', {}, 'bayer'));
+      });
+    }
+    this.add.image(862, 378, 'rock_moss', 0).setOrigin(0.5, 0.82).setDepth(378);
+    this.add.image(716, 372, 'rock_moss', 1).setOrigin(0.5, 0.82).setDepth(372);
+    this.add.image(886, 428, 'bush_moss').setOrigin(0.5, 0.88).setDepth(428);
+
+    // Extra wildflower clusters sprinkled across NE, SW, SE zones
+    const extraFlowers: readonly [number, number, number][] = [
+      // NE Orchard blossoms
+      [548, 122, 1], [608, 168, 2], [652, 134, 0], [786, 118, 2], [818, 178, 1], [866, 136, 3], [568, 198, 0],
+      // SW Cottage garden
+      [182, 412, 0], [248, 418, 2], [148, 456, 1], [292, 404, 3], [336, 384, 0], [198, 466, 2], [84, 416, 1],
+      // SE Tide Cove
+      [574, 388, 3], [628, 382, 0], [674, 456, 1], [744, 474, 3], [858, 468, 0],
+    ];
+    for (const [fx, fy, fr] of extraFlowers) {
+      this.add.image(fx, fy, 'flowers', fr).setDepth(3);
+    }
+  }
+
+  private spawnSmokePuff(x: number, y: number, burst: boolean): void {
+    if (this.smokePuffs.length >= 24) this.smokePuffs.shift();
+    this.smokePuffs.push({
+      x,
+      y,
+      vx: 4 + (Math.random() - 0.3) * (burst ? 10 : 4),
+      vy: -(burst ? 18 + Math.random() * 8 : 10 + Math.random() * 6),
+      r: burst ? 3 : 2,
+      maxR: burst ? 8 : 6,
+      age: 0,
+      life: burst ? 1.45 : 1.7 + Math.random() * 0.6,
+      color: 0xf4eee6,
+      alpha: burst ? 0.45 : 0.3,
+    });
+  }
+
+  private buildWildlifeCritters(): void {
+    const hasBase = this.textures.exists('critters_sheet');
+    const hasExtra = this.textures.exists('critters_extra');
+    if (!hasBase && !hasExtra) return;
+
+    if (hasBase) {
+      // Butterflies (0: gold, 1: sakura, 2: sky) across NW Meadow, NE Orchard, SW Cottage & SE Pines!
+      const butterflies: readonly [number, number, number][] = [
+        // NW classic meadow butterflies (preserved!)
+        [0, 120, 122],
+        [1, 198, 174],
+        [2, 92, 190],
+        // NE Blossom Orchard sakura butterflies (2)
+        [1, 622, 118],
+        [1, 842, 126],
+        // SW Cottage garden golden butterfly
+        [0, 196, 412],
+        // SE Pine Cove sky butterfly
+        [2, 636, 386],
+      ];
+      butterflies.forEach(([col, bx, by], idx) => {
+        const img = this.add.image(bx, by, 'critters_sheet', col).setDepth(580);
+        this.critters.push({
+          kind: 'butterfly',
+          sheet: 'critters_sheet',
+          rowStride: 6,
+          col,
+          img,
+          baseX: bx,
+          baseY: by,
+          x: bx,
+          y: by,
+          phase: idx * 2.1,
+          speed: 1.0 + (idx % 3) * 0.22,
+          animRate: 9.5,
+          orbitRx: 26 + (idx % 3) * 7,
+          orbitRy: 14 + (idx % 3) * 4,
+          rippleTimer: 0,
+          zipTimer: 0,
+          targetX: bx,
+          targetY: by,
+        });
+      });
+
+      // Emerald dragonflies (col 3) darting across NW Pond reeds & NE Orchard Brook
+      const dragonflies: readonly [number, number, number, number][] = [
+        [POND_CX, POND_CY - 12, 58, 24],
+        [734, 114, 24, 38],
+      ];
+      dragonflies.forEach(([cx, cy, rx, ry], idx) => {
+        const dfImg = this.add.image(cx - 18, cy - 10, 'critters_sheet', 3).setDepth(584);
+        this.critters.push({
+          kind: 'dragonfly',
+          sheet: 'critters_sheet',
+          rowStride: 6,
+          col: 3,
+          img: dfImg,
+          baseX: cx,
+          baseY: cy,
+          x: cx - 18,
+          y: cy - 10,
+          phase: 0.7 + idx * 1.9,
+          speed: 85,
+          animRate: 18,
+          orbitRx: rx,
+          orbitRy: ry,
+          rippleTimer: 0,
+          zipTimer: 1.2 + idx * 0.6,
+          targetX: cx + 18,
+          targetY: cy - 8,
+        });
+      });
+
+      // 1 adorable pond frog (col 4) perched on NW lily pad near (284, 131), clickable!
+      const frogImg = this.add
+        .image(284, 128, 'critters_sheet', 4)
+        .setOrigin(0.5, 0.78)
+        .setDepth(132)
+        .setInteractive({ useHandCursor: true });
+      frogImg.on('pointerup', () => {
+        if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag) return;
+        sound.koiSplash();
+        this.ripples.push({ x: 284, y: 131, r: 2, maxR: 15, alpha: 0.85 });
+        this.tweens.killTweensOf(frogImg);
+        frogImg.setFrame(10);
+        this.tweens.add({
+          targets: frogImg,
+          y: 117,
+          duration: 130,
+          yoyo: true,
+          ease: 'Quad.Out',
+          onComplete: () => {
+            if (frogImg.active) frogImg.setFrame(4);
+          },
+        });
+        if (this.tryPropCooldown('pond_frog', 6)) {
+          store.addCoins(2);
+          sound.coin();
+          const lbl = store.state.settings.lang === 'vi' ? 'Ộp ộp! +2g' : 'Ribbit! +2g';
+          spawnFloatingText(this, 284, 112, lbl, '#9ef5a8', 7);
+        }
+      });
       this.critters.push({
-        kind: 'butterfly',
-        col,
-        img,
-        baseX: bx,
-        baseY: by,
-        x: bx,
-        y: by,
-        phase: idx * 2.1,
-        speed: 1.0 + idx * 0.22,
-        animRate: 9.5,
-        orbitRx: 26 + idx * 7,
-        orbitRy: 14 + idx * 4,
+        kind: 'frog',
+        sheet: 'critters_sheet',
+        rowStride: 6,
+        col: 4,
+        img: frogImg,
+        baseX: 284,
+        baseY: 128,
+        x: 284,
+        y: 128,
+        phase: 0,
+        speed: 0,
+        animRate: 1.4,
+        orbitRx: 0,
+        orbitRy: 0,
         rippleTimer: 0,
         zipTimer: 0,
-        targetX: bx,
-        targetY: by,
+        targetX: 284,
+        targetY: 128,
       });
-    });
 
-    // 1 emerald dragonfly (col 3) darting across pond reeds
-    const dfImg = this.add.image(POND_CX - 34, POND_CY - 22, 'critters_sheet', 3).setDepth(345);
-    this.critters.push({
-      kind: 'dragonfly',
-      col: 3,
-      img: dfImg,
-      baseX: POND_CX,
-      baseY: POND_CY - 12,
-      x: POND_CX - 34,
-      y: POND_CY - 22,
-      phase: 0.7,
-      speed: 85,
-      animRate: 18,
-      orbitRx: 58,
-      orbitRy: 24,
-      rippleTimer: 0,
-      zipTimer: 1.2,
-      targetX: POND_CX + 32,
-      targetY: POND_CY - 18,
-    });
-
-    // 1 adorable pond frog (col 4) perched on lily pad near (284, 131), clickable!
-    const frogImg = this.add
-      .image(284, 128, 'critters_sheet', 4)
-      .setOrigin(0.5, 0.78)
-      .setDepth(132)
-      .setInteractive({ useHandCursor: true });
-    frogImg.on('pointerup', () => {
-      if (this.photoModeActive || this.modals.isOpen()) return;
-      sound.koiSplash();
-      this.ripples.push({ x: 284, y: 131, r: 2, maxR: 15, alpha: 0.85 });
-      this.tweens.killTweensOf(frogImg);
-      frogImg.setFrame(10);
-      this.tweens.add({
-        targets: frogImg,
-        y: 117,
-        duration: 130,
-        yoyo: true,
-        ease: 'Quad.Out',
-        onComplete: () => {
-          if (frogImg.active) frogImg.setFrame(4);
-        },
+      // 1 cute white pond duck (col 5) paddling in open NW northern-center teal water
+      const duckStartX = POND_CX + 26;
+      const duckStartY = POND_CY - 10;
+      const duckImg = this.add
+        .image(duckStartX, duckStartY, 'critters_sheet', 5)
+        .setOrigin(0.5, 0.75)
+        .setDepth(duckStartY + 2)
+        .setInteractive({ useHandCursor: true });
+      const duckCritter: WildlifeCritter = {
+        kind: 'duck',
+        sheet: 'critters_sheet',
+        rowStride: 6,
+        col: 5,
+        img: duckImg,
+        baseX: POND_CX + 2,
+        baseY: POND_CY - 12,
+        x: duckStartX,
+        y: duckStartY,
+        phase: 0.4,
+        speed: 0.42,
+        animRate: 3.2,
+        orbitRx: 34,
+        orbitRy: 11,
+        rippleTimer: 0.6,
+        zipTimer: 0,
+        targetX: POND_CX,
+        targetY: POND_CY - 12,
+      };
+      duckImg.on('pointerup', () => {
+        if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag) return;
+        sound.koiSplash();
+        this.ripples.push({ x: duckCritter.x, y: duckCritter.y + 3, r: 2, maxR: 16, alpha: 0.85 });
+        this.shakeProp(duckImg, 1);
+        spawnParticleBurst(this, duckCritter.x, duckCritter.y - 8, 0, 3, 0xff9ec4, 16, 200);
+        if (this.tryPropCooldown('pond_duck', 6)) {
+          store.addCoins(2);
+          sound.coin();
+          const lbl = store.state.settings.lang === 'vi' ? 'Cạp cạp! +2g' : 'Quack! +2g';
+          spawnFloatingText(this, duckCritter.x, duckCritter.y - 14, lbl, '#fff4b8', 7);
+        }
       });
-      if (this.tryPropCooldown('pond_frog', 6)) {
-        store.addCoins(2);
-        sound.coin();
-        const lbl = store.state.settings.lang === 'vi' ? 'Ộp ộp! +2g' : 'Ribbit! +2g';
-        spawnFloatingText(this, 284, 112, lbl, '#9ef5a8', 7);
-      }
-    });
-    this.critters.push({
-      kind: 'frog',
-      col: 4,
-      img: frogImg,
-      baseX: 284,
-      baseY: 128,
-      x: 284,
-      y: 128,
-      phase: 0,
-      speed: 0,
-      animRate: 1.4,
-      orbitRx: 0,
-      orbitRy: 0,
-      rippleTimer: 0,
-      zipTimer: 0,
-      targetX: 284,
-      targetY: 128,
-    });
+      this.critters.push(duckCritter);
 
-    // 1 cute white pond duckling (col 5) paddling in open northern-center teal water (clear of rock at 344,164!)
-    const duckStartX = POND_CX + 26;
-    const duckStartY = POND_CY - 10;
-    const duckImg = this.add
-      .image(duckStartX, duckStartY, 'critters_sheet', 5)
-      .setOrigin(0.5, 0.75)
-      .setDepth(duckStartY + 2)
-      .setInteractive({ useHandCursor: true });
-    const duckCritter: WildlifeCritter = {
-      kind: 'duck',
-      col: 5,
-      img: duckImg,
-      baseX: POND_CX + 2,
-      baseY: POND_CY - 12,
-      x: duckStartX,
-      y: duckStartY,
-      phase: 0.4,
-      speed: 0.42,
-      animRate: 3.2,
-      orbitRx: 34,
-      orbitRy: 11,
-      rippleTimer: 0.6,
-      zipTimer: 0,
-      targetX: POND_CX,
-      targetY: POND_CY - 12,
-    };
-    duckImg.on('pointerup', () => {
-      if (this.photoModeActive || this.modals.isOpen()) return;
-      sound.koiSplash();
-      this.ripples.push({ x: duckCritter.x, y: duckCritter.y + 3, r: 2, maxR: 16, alpha: 0.85 });
-      this.shakeProp(duckImg, 1);
-      spawnParticleBurst(this, duckCritter.x, duckCritter.y - 8, 0, 3, 0xff9ec4, 16, 200);
-      if (this.tryPropCooldown('pond_duck', 6)) {
-        store.addCoins(2);
-        sound.coin();
-        const lbl = store.state.settings.lang === 'vi' ? 'Cạp cạp! +2g' : 'Quack! +2g';
-        spawnFloatingText(this, duckCritter.x, duckCritter.y - 14, lbl, '#fff4b8', 7);
+      // SE Tide Cove paddling Mother Duck (col 5) + 2 tiny Yellow Baby Ducklings trailing behind her!
+      const coveDuckPhase = 0.6;
+      const coveDuckBaseX = COVE_CX - 2;
+      const coveDuckBaseY = COVE_CY - 4;
+      const coveDuckX = coveDuckBaseX + Math.cos(coveDuckPhase) * 30;
+      const coveDuckY = coveDuckBaseY + Math.sin(coveDuckPhase) * 12;
+      const coveDuckImg = this.add
+        .image(Math.round(coveDuckX), Math.round(coveDuckY), 'critters_sheet', 5)
+        .setOrigin(0.5, 0.75)
+        .setDepth(Math.round(coveDuckY) + 2)
+        .setInteractive({ useHandCursor: true });
+      const coveDuck: WildlifeCritter = {
+        kind: 'duck',
+        sheet: 'critters_sheet',
+        rowStride: 6,
+        col: 5,
+        img: coveDuckImg,
+        baseX: coveDuckBaseX,
+        baseY: coveDuckBaseY,
+        x: coveDuckX,
+        y: coveDuckY,
+        phase: coveDuckPhase,
+        speed: 0.36,
+        animRate: 3.0,
+        orbitRx: 30,
+        orbitRy: 12,
+        rippleTimer: 0.7,
+        zipTimer: 0,
+        targetX: coveDuckBaseX,
+        targetY: coveDuckBaseY,
+      };
+      coveDuckImg.on('pointerup', () => {
+        if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag) return;
+        sound.koiSplash();
+        this.ripples.push({ x: coveDuck.x, y: coveDuck.y + 3, r: 2, maxR: 16, alpha: 0.85 });
+        this.shakeProp(coveDuckImg, 1);
+        spawnParticleBurst(this, coveDuck.x, coveDuck.y - 8, 0, 3, 0xff9ec4, 16, Math.round(coveDuck.y) + 8);
+        if (this.tryPropCooldown('cove_duck', 6)) {
+          store.addCoins(2);
+          sound.coin();
+          const lbl = store.state.settings.lang === 'vi' ? 'Cạp cạp! +2g' : 'Quack! +2g';
+          spawnFloatingText(this, coveDuck.x, coveDuck.y - 14, lbl, '#fff4b8', 7);
+        }
+      });
+      this.critters.push(coveDuck);
+
+      if (hasExtra) {
+        ([0.46, 0.90] as const).forEach((lag, idx) => {
+          const p = coveDuckPhase - lag;
+          const dx = coveDuckBaseX + Math.cos(p) * 30;
+          const dy = coveDuckBaseY + Math.sin(p) * 12;
+          const dImg = this.add
+            .image(Math.round(dx), Math.round(dy), 'critters_extra', 0)
+            .setOrigin(0.5, 0.76)
+            .setDepth(Math.round(dy) + 1)
+            .setInteractive({ useHandCursor: true });
+          const duckling: WildlifeCritter = {
+            kind: 'duckling',
+            sheet: 'critters_extra',
+            rowStride: 4,
+            col: 0,
+            img: dImg,
+            baseX: coveDuckBaseX,
+            baseY: coveDuckBaseY,
+            x: dx,
+            y: dy,
+            phase: lag, // trailing angular offset behind Mother Duck
+            speed: 0.36,
+            animRate: 4.4,
+            orbitRx: 30,
+            orbitRy: 12,
+            rippleTimer: 0.9 + idx * 0.4,
+            zipTimer: 0,
+            targetX: dx,
+            targetY: dy,
+            followCritter: coveDuck,
+          };
+          dImg.on('pointerup', () => {
+            if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag) return;
+            sound.koiSplash();
+            this.ripples.push({ x: duckling.x, y: duckling.y + 3, r: 1.5, maxR: 12, alpha: 0.78 });
+            this.shakeProp(dImg, 1);
+            spawnParticleBurst(this, duckling.x, duckling.y - 6, 0, 2, 0xffe478, 14, Math.round(duckling.y) + 8);
+            if (this.tryPropCooldown(`cove_duckling_${idx}`, 6)) {
+              store.addCoins(2);
+              sound.coin();
+              const lbl = store.state.settings.lang === 'vi' ? 'Chíp chíp! +2g' : 'Peep! +2g';
+              spawnFloatingText(this, duckling.x, duckling.y - 12, lbl, '#fff099', 7);
+            }
+          });
+          this.critters.push(duckling);
+        });
       }
-    });
-    this.critters.push(duckCritter);
+    }
+
+    if (hasExtra) {
+      // NE Blossom Orchard: 2 hovering Golden Bumblebees (col 3, frames [3, 7])
+      const bees: readonly [number, number, number, number][] = [
+        [592, 130, 22, 10],
+        [822, 148, 24, 12],
+      ];
+      bees.forEach(([bx, by, rx, ry], idx) => {
+        const bImg = this.add
+          .image(bx, by, 'critters_extra', 3)
+          .setDepth(585)
+          .setInteractive({ useHandCursor: true });
+        const bee: WildlifeCritter = {
+          kind: 'bee',
+          sheet: 'critters_extra',
+          rowStride: 4,
+          col: 3,
+          img: bImg,
+          baseX: bx,
+          baseY: by,
+          x: bx,
+          y: by,
+          phase: idx * 2.4,
+          speed: 1.55 + idx * 0.25,
+          animRate: 18,
+          orbitRx: rx,
+          orbitRy: ry,
+          rippleTimer: 0,
+          zipTimer: 0,
+          targetX: bx,
+          targetY: by,
+        };
+        bImg.on('pointerup', () => {
+          if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag) return;
+          sound.uiHover();
+          this.shakeProp(bImg, 1);
+          spawnParticleBurst(this, bee.x, bee.y - 4, 2, 4, 0xffe678, 16, 590);
+          if (this.tryPropCooldown(`orchard_bee_${idx}`, 6)) {
+            store.addCoins(2);
+            sound.coin();
+            const lbl = store.state.settings.lang === 'vi' ? 'Vo ve! +2g' : 'Bzzz! +2g';
+            spawnFloatingText(this, bee.x, bee.y - 12, lbl, '#ffe985', 7);
+          }
+        });
+        this.critters.push(bee);
+      });
+
+      // SW Cottage Hill: 2 animated Red Woodland Squirrels (col 2, frames [2, 6]) scurrying near trunks
+      const squirrels: readonly [number, number, number, number][] = [
+        [118, 386, 26, 12],
+        [364, 392, 26, 12],
+      ];
+      squirrels.forEach(([sx, sy, rx, ry], idx) => {
+        const sImg = this.add
+          .image(sx, sy, 'critters_extra', 2)
+          .setOrigin(0.5, 0.85)
+          .setDepth(sy)
+          .setInteractive({ useHandCursor: true });
+        const sq: WildlifeCritter = {
+          kind: 'squirrel',
+          sheet: 'critters_extra',
+          rowStride: 4,
+          col: 2,
+          img: sImg,
+          baseX: sx,
+          baseY: sy,
+          x: sx,
+          y: sy,
+          phase: idx * 1.8,
+          speed: 44,
+          animRate: 10,
+          orbitRx: rx,
+          orbitRy: ry,
+          rippleTimer: 0,
+          zipTimer: 1.0 + idx * 0.8,
+          targetX: sx + (idx === 0 ? 18 : -18),
+          targetY: sy + 4,
+        };
+        const triggerSq = () => {
+          if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag) return;
+          sound.grassRustle();
+          this.tweens.killTweensOf(sImg);
+          sImg.setFrame(6);
+          this.tweens.add({
+            targets: sImg,
+            y: Math.round(sq.y - 10),
+            duration: 120,
+            yoyo: true,
+            ease: 'Quad.Out',
+          });
+          spawnParticleBurst(this, sq.x, sq.y - 8, 1, 4, 0xe89b4c, 18, Math.round(sq.y) + 6);
+          if (this.tryPropCooldown(`sw_squirrel_${idx}`, 7)) {
+            store.addCoins(3);
+            sound.coin();
+            const lbl = store.state.settings.lang === 'vi' ? 'Sóc nâu +3g!' : 'Chitter! +3g';
+            spawnFloatingText(this, sq.x, sq.y - 18, lbl, '#ffd285', 7);
+          }
+        };
+        sImg.on('pointerup', triggerSq);
+        this.interactiveProps.push({ x: sx, y: sy, trigger: triggerSq });
+        this.critters.push(sq);
+      });
+
+      // SE Tide Cove: 2 scuttling Shoreline Coral Crabs (col 1, frames [1, 5]) on sandy/mossy rim (clear of coveBadge!)
+      const crabs: readonly [number, number, number, number][] = [
+        [COVE_CX - 44, COVE_CY + 48, 14, 2],
+        [COVE_CX + 56, COVE_CY + 46, 12, 3],
+      ];
+      crabs.forEach(([cx, cy, rx, ry], idx) => {
+        const cImg = this.add
+          .image(cx, cy, 'critters_extra', 1)
+          .setOrigin(0.5, 0.82)
+          .setDepth(cy)
+          .setInteractive({ useHandCursor: true });
+        const crab: WildlifeCritter = {
+          kind: 'crab',
+          sheet: 'critters_extra',
+          rowStride: 4,
+          col: 1,
+          img: cImg,
+          baseX: cx,
+          baseY: cy,
+          x: cx,
+          y: cy,
+          phase: idx * 2.3,
+          speed: 0.95 + idx * 0.25,
+          animRate: 5.5,
+          orbitRx: rx,
+          orbitRy: ry,
+          rippleTimer: 0,
+          zipTimer: 0,
+          targetX: cx,
+          targetY: cy,
+        };
+        const triggerCrab = () => {
+          if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag) return;
+          sound.uiClick();
+          this.tweens.killTweensOf(cImg);
+          cImg.setFrame(5);
+          this.tweens.add({
+            targets: cImg,
+            y: Math.round(crab.y - 9),
+            duration: 110,
+            yoyo: true,
+            ease: 'Quad.Out',
+          });
+          spawnParticleBurst(this, crab.x, crab.y - 6, 3, 4, 0xffa88f, 16, Math.round(crab.y) + 6);
+          if (this.tryPropCooldown(`se_crab_${idx}`, 7)) {
+            store.addCoins(3);
+            sound.coin();
+            const lbl = store.state.settings.lang === 'vi' ? 'Càng kẹp! +3g' : 'Snip! +3g';
+            spawnFloatingText(this, crab.x, crab.y - 16, lbl, '#ffb59c', 7);
+          }
+        };
+        cImg.on('pointerup', triggerCrab);
+        this.interactiveProps.push({ x: cx, y: cy, trigger: triggerCrab });
+        this.critters.push(crab);
+      });
+    }
   }
 
   private flushButterfly(x: number, y: number): void {
     if (!this.textures.exists('critters_sheet')) {
-      spawnParticleBurst(this, x, y, 4, 4, 0xffd6e8, 22, 340);
+      spawnParticleBurst(this, x, y, 4, 4, 0xffd6e8, 22, 586);
       return;
     }
     const bonusCount = this.critters.filter((c) => c.ttl !== undefined).length;
     if (bonusCount >= 5) return;
     const col = Math.floor(Math.random() * 3); // 0 gold, 1 sakura, 2 sky
-    const img = this.add.image(Math.round(x), Math.round(y), 'critters_sheet', col).setDepth(346);
+    const img = this.add.image(Math.round(x), Math.round(y), 'critters_sheet', col).setDepth(586);
     this.critters.push({
       kind: 'butterfly',
+      sheet: 'critters_sheet',
+      rowStride: 6,
       col,
       img,
-      baseX: Phaser.Math.Clamp(x + (Math.random() - 0.5) * 48, 36, 444),
-      baseY: Phaser.Math.Clamp(y - 12, 46, 206),
+      baseX: Phaser.Math.Clamp(x + (Math.random() - 0.5) * 48, 36, SANCTUARY_W - 36),
+      baseY: Phaser.Math.Clamp(y - 12, 46, SANCTUARY_H - 46),
       x,
       y,
       phase: Math.random() * Math.PI * 2,
@@ -1430,7 +2601,16 @@ export class GardenScene extends Phaser.Scene {
         c.img.setPosition(Math.round(c.x), Math.round(c.y));
         if (Math.abs(c.x - prevX) > 0.05) c.img.setFlipX(c.x < prevX);
         const flap = Math.floor(tSec * c.animRate + c.phase * 3) % 2;
-        c.img.setFrame(c.col + (flap === 1 ? 6 : 0));
+        c.img.setFrame(c.col + (flap === 1 ? c.rowStride : 0));
+      } else if (c.kind === 'bee') {
+        const prevX = c.x;
+        const angle = tSec * c.speed + c.phase;
+        c.x = c.baseX + Math.sin(angle) * c.orbitRx;
+        c.y = c.baseY + Math.sin(angle * 2) * c.orbitRy + Math.sin(tSec * 14 + c.phase) * 1.2;
+        c.img.setPosition(Math.round(c.x), Math.round(c.y));
+        if (Math.abs(c.x - prevX) > 0.04) c.img.setFlipX(c.x < prevX);
+        const flap = Math.floor(tSec * c.animRate + c.phase) % 2;
+        c.img.setFrame(c.col + (flap === 1 ? c.rowStride : 0));
       } else if (c.kind === 'dragonfly') {
         c.zipTimer -= dt;
         const dx = c.targetX - c.x;
@@ -1449,11 +2629,10 @@ export class GardenScene extends Phaser.Scene {
         const hoverY = Math.sin(tSec * 9 + c.phase) * 1.5;
         c.img.setPosition(Math.round(c.x), Math.round(c.y + hoverY));
         const flap = Math.floor(tSec * c.animRate) % 2;
-        c.img.setFrame(c.col + (flap === 1 ? 6 : 0));
+        c.img.setFrame(c.col + (flap === 1 ? c.rowStride : 0));
       } else if (c.kind === 'frog') {
-        // Occasional cute ribbit/blink idle frame toggle when resting on lily pad
         if (!this.tweens.isTweening(c.img)) {
-          const blink = Math.sin(tSec * 1.3 + 0.5) > 0.88 ? 6 : 0;
+          const blink = Math.sin(tSec * 1.3 + 0.5) > 0.88 ? c.rowStride : 0;
           c.img.setFrame(c.col + blink);
         }
       } else if (c.kind === 'duck') {
@@ -1466,13 +2645,73 @@ export class GardenScene extends Phaser.Scene {
         c.img.setDepth(Math.round(c.y) + 2);
         if (Math.abs(c.x - prevX) > 0.02) c.img.setFlipX(c.x < prevX);
         const paddle = Math.floor(tSec * c.animRate) % 2;
-        c.img.setFrame(c.col + (paddle === 1 ? 6 : 0));
+        c.img.setFrame(c.col + (paddle === 1 ? c.rowStride : 0));
 
         c.rippleTimer -= dt;
-        if (c.rippleTimer <= 0 && this.ripples.length < 18) {
+        if (c.rippleTimer <= 0 && this.ripples.length < 28) {
           c.rippleTimer = 0.85;
           this.ripples.push({ x: c.x, y: c.y + 4, r: 1.5, maxR: 10, alpha: 0.48 });
         }
+      } else if (c.kind === 'duckling' && c.followCritter) {
+        const leader = c.followCritter;
+        const prevX = c.x;
+        const p = leader.phase - c.phase;
+        c.x = leader.baseX + Math.cos(p) * leader.orbitRx;
+        c.y = leader.baseY + Math.sin(p) * leader.orbitRy;
+        const bob = Math.sin(tSec * 4.5 + p * 2) * 0.9;
+        c.img.setPosition(Math.round(c.x), Math.round(c.y + bob));
+        c.img.setDepth(Math.round(c.y) + 1);
+        if (Math.abs(c.x - prevX) > 0.02) c.img.setFlipX(c.x < prevX);
+        const paddle = Math.floor(tSec * c.animRate + c.phase * 2) % 2;
+        c.img.setFrame(c.col + (paddle === 1 ? c.rowStride : 0));
+
+        c.rippleTimer -= dt;
+        if (c.rippleTimer <= 0 && this.ripples.length < 28) {
+          c.rippleTimer = 1.25;
+          this.ripples.push({ x: c.x, y: c.y + 3, r: 1.2, maxR: 7.5, alpha: 0.4 });
+        }
+      } else if (c.kind === 'crab') {
+        const angle = tSec * c.speed + c.phase;
+        c.x = c.baseX + Math.sin(angle) * c.orbitRx;
+        c.y = c.baseY + Math.cos(angle * 0.7) * c.orbitRy;
+        if (!this.tweens.isTweening(c.img)) {
+          c.img.setPosition(Math.round(c.x), Math.round(c.y));
+          const snip = Math.floor(tSec * c.animRate + c.phase) % 2;
+          c.img.setFrame(c.col + (snip === 1 ? c.rowStride : 0));
+        } else {
+          c.img.x = Math.round(c.x);
+        }
+        c.img.setDepth(Math.round(c.y));
+      } else if (c.kind === 'squirrel') {
+        c.zipTimer -= dt;
+        const dx = c.targetX - c.x;
+        const dy = c.targetY - c.y;
+        const dist = Math.hypot(dx, dy);
+        let moving = false;
+        if (dist > 2.5) {
+          moving = true;
+          const step = Math.min(dist, c.speed * dt);
+          c.x += (dx / dist) * step;
+          c.y += (dy / dist) * step;
+          c.img.setFlipX(dx < 0);
+        } else if (c.zipTimer <= 0) {
+          c.zipTimer = 1.6 + Math.random() * 2.2;
+          c.targetX = c.baseX + (Math.random() - 0.5) * c.orbitRx * 2;
+          c.targetY = c.baseY + (Math.random() - 0.5) * c.orbitRy * 2;
+        }
+        if (!this.tweens.isTweening(c.img)) {
+          const scurryHop = moving ? (Math.floor(tSec * 12 + c.phase) % 2 === 0 ? -1.4 : 0) : 0;
+          c.img.setPosition(Math.round(c.x), Math.round(c.y + scurryHop));
+          const frameToggle = moving
+            ? Math.floor(tSec * c.animRate + c.phase) % 2
+            : Math.sin(tSec * 2.1 + c.phase) > 0.86
+              ? 1
+              : 0;
+          c.img.setFrame(c.col + (frameToggle === 1 ? c.rowStride : 0));
+        } else {
+          c.img.x = Math.round(c.x);
+        }
+        c.img.setDepth(Math.round(c.y));
       }
     }
   }
@@ -1486,8 +2725,8 @@ export class GardenScene extends Phaser.Scene {
     for (const entry of store.state.placedDecor) {
       const def = DECOR_MAP[entry.id as DecorId];
       if (!def) continue;
-      const dx = Phaser.Math.Clamp(entry.x, 26, 454);
-      const dy = Phaser.Math.Clamp(entry.y, 58, 222);
+      const dx = Phaser.Math.Clamp(entry.x, DECOR_MIN_X, DECOR_MAX_X);
+      const dy = Phaser.Math.Clamp(entry.y, DECOR_MIN_Y, DECOR_MAX_Y);
 
       const container = this.add.container(Math.round(dx), Math.round(dy)).setDepth(Math.round(dy));
       const shadow = this.add.ellipse(0, 1, 24, 8, 0x160f1c, 0.36);
@@ -1495,12 +2734,24 @@ export class GardenScene extends Phaser.Scene {
 
       let glow: Phaser.GameObjects.Arc | undefined;
       if (def.hasGlow) {
-        const glowCol = def.id === 'campfire' ? 0xff9b42 : def.id === 'fish_shrine' ? 0xffe478 : 0xffcc66;
-        glow = this.add.circle(0, -11, def.id === 'campfire' ? 24 : 18, glowCol, 0.22);
+        const glowCol =
+          def.id === 'campfire'
+            ? 0xff9b42
+            : def.id === 'fish_shrine'
+              ? 0xffe478
+              : def.id === 'stepping_lamp'
+                ? 0xffd26a
+                : 0xffcc66;
+        const glowR = def.id === 'campfire' ? 24 : def.id === 'stepping_lamp' ? 16 : 18;
+        glow = this.add.circle(0, def.id === 'stepping_lamp' ? -10 : -11, glowR, glowCol, 0.22);
         container.add(glow);
       }
 
-      const sprite = this.add.image(0, 0, 'decor_sheet', def.frame).setOrigin(0.5, 0.91);
+      const texKey = def.sheet === 'decor_2' && this.textures.exists('decor_2') ? 'decor_2' : 'decor_sheet';
+      const sprite = this.add
+        .image(0, 0, texKey, def.frame)
+        .setOrigin(0.5, 0.91)
+        .setFlipX(Boolean(entry.flipX));
       container.add(sprite);
 
       const hit = this.add
@@ -1519,19 +2770,19 @@ export class GardenScene extends Phaser.Scene {
       };
 
       let moved = false;
-      hit.on('dragstart', () => {
-        if (this.photoModeActive || this.modals.isOpen()) return;
+      hit.on('dragstart', (ptr: Phaser.Input.Pointer) => {
+        if (this.photoModeActive || this.modals.isOpen() || ptr.rightButtonDown()) return;
         moved = false;
         this.draggingDecor = true;
         this.panPointerId = null;
         this.panDidDrag = false;
         container.setScale(1.08);
       });
-      hit.on('drag', (_ptr: Phaser.Input.Pointer, dragX: number, dragY: number) => {
-        if (this.photoModeActive || this.modals.isOpen()) return;
-        const nx = Phaser.Math.Clamp(container.x + dragX, 26, 454);
-        const ny = Phaser.Math.Clamp(container.y + dragY + 14, 58, 222);
-        if (!this.isInsidePond(nx, ny, 8)) {
+      hit.on('drag', (ptr: Phaser.Input.Pointer, dragX: number, dragY: number) => {
+        if (this.photoModeActive || this.modals.isOpen() || ptr.rightButtonDown() || !this.draggingDecor) return;
+        const nx = Phaser.Math.Clamp(container.x + dragX, DECOR_MIN_X, DECOR_MAX_X);
+        const ny = Phaser.Math.Clamp(container.y + dragY + 14, DECOR_MIN_Y, DECOR_MAX_Y);
+        if (!this.isBlockedByWater(nx, ny, 8) && !this.isInsideCottageFootprint(nx, ny, 6)) {
           node.x = nx;
           node.y = ny;
           container.setPosition(Math.round(nx), Math.round(ny));
@@ -1540,6 +2791,7 @@ export class GardenScene extends Phaser.Scene {
         }
       });
       hit.on('dragend', () => {
+        if (!this.draggingDecor) return;
         this.draggingDecor = false;
         container.setScale(1);
         if (moved) {
@@ -1548,21 +2800,55 @@ export class GardenScene extends Phaser.Scene {
           spawnParticleBurst(this, node.x, node.y - 6, 6, 3, 0xf2e4c9, 12, Math.round(node.y) + 2);
         }
       });
-      hit.on('pointerup', () => {
+      hit.on('pointerup', (ptr: Phaser.Input.Pointer) => {
         if (this.photoModeActive || this.modals.isOpen() || moved) return;
         const lang = store.state.settings.lang;
+
+        // Right-click flips any placed decor horizontally with elastic squash pop!
+        if (ptr.rightButtonReleased() || ptr.button === 2) {
+          const flipped = store.toggleDecorFlip(def.id);
+          if (flipped !== null) {
+            sprite.setFlipX(flipped);
+            sound.uiClick();
+            this.tweens.killTweensOf(sprite);
+            sprite.setScale(0.76, 1.18);
+            this.tweens.add({ targets: sprite, scaleX: 1, scaleY: 1, duration: 220, ease: 'Elastic.Out' });
+            spawnParticleBurst(this, node.x, node.y - 12, 6, 3, 0xfff0cc, 14, Math.round(node.y) + 4);
+            spawnFloatingText(this, node.x, node.y - 26, t(lang, 'flipDecor'), '#ffe89c', 6);
+          }
+          return;
+        }
+
         sound.uiClick();
         this.tweens.killTweensOf(sprite);
         sprite.setScale(1.16, 0.86);
         this.tweens.add({ targets: sprite, scaleX: 1, scaleY: 1, duration: 220, ease: 'Back.Out' });
 
-        if (def.id === 'lantern' && node.glow) {
+        if ((def.id === 'lantern' || def.id === 'stepping_lamp') && node.glow) {
           node.glowOff = !node.glowOff;
           node.glow.setVisible(!node.glowOff);
           const lbl = node.glowOff
             ? lang === 'vi' ? 'Đèn TẮT' : 'Lantern OFF'
             : lang === 'vi' ? 'Đèn BẬT' : 'Lantern ON';
           spawnFloatingText(this, node.x, node.y - 24, lbl, node.glowOff ? '#c7bfcf' : '#ffe680', 6);
+          return;
+        }
+
+        if (def.id === 'wind_chime') {
+          this.shakeProp(sprite, 1);
+          sound.comboChime(6 + Math.floor(Math.random() * 2), true);
+          spawnParticleBurst(this, node.x, node.y - 18, 2, 5, 0xc4f2ff, 18, Math.round(node.y) + 4);
+          return;
+        }
+
+        if (def.id === 'mini_windmill') {
+          this.shakeProp(sprite, 1);
+          spawnParticleBurst(this, node.x, node.y - 20, 6, 4, 0xfff4d6, 20, Math.round(node.y) + 4);
+          return;
+        }
+
+        if (def.id === 'catnip_patch') {
+          spawnParticleBurst(this, node.x, node.y - 14, 2, 6, 0x9ef5b8, 20, Math.round(node.y) + 4);
           return;
         }
 
@@ -1620,9 +2906,9 @@ export class GardenScene extends Phaser.Scene {
       if (!data) return;
       let actor = this.actors.find((a) => a.breedId === breedId);
       if (!actor) {
-        // Spawn Mochi right near the interactive tall grass edge so player sees grass sway immediately!
-        const spawnX = i === 0 ? 128 : 165 + ((i * 42) % 100);
-        const spawnY = i === 0 ? 148 : 96 + ((i * 29) % 110);
+        // Spawn Mochi right inside the NW interactive tall grass patch (matching GARDEN_ZONES[0])!
+        const spawnX = i === 0 ? GARDEN_ZONES[0].spawnX : 165 + ((i * 42) % 100);
+        const spawnY = i === 0 ? GARDEN_ZONES[0].spawnY : 96 + ((i * 29) % 110);
         const rig = createCatRig(this, spawnX, spawnY, data, 1.05);
 
         const hit = this.add.rectangle(0, -14, 26, 28, 0, 0).setInteractive({ useHandCursor: true });
@@ -1632,12 +2918,12 @@ export class GardenScene extends Phaser.Scene {
           .image(spawnX, spawnY - 36, 'emotes_sheet', 0)
           .setOrigin(0.5, 1)
           .setVisible(false)
-          .setDepth(360);
+          .setDepth(605);
         const zzzTxt = makePixelText(this, spawnX + 6, spawnY - 22, 'zZz', {
           color: '#d6ecff',
           originX: 0,
           originY: 0.5,
-          depth: 350,
+          depth: 600,
         }).setVisible(false);
 
         actor = {
@@ -1681,7 +2967,7 @@ export class GardenScene extends Phaser.Scene {
     sound.meow();
     const res = store.pet(actor.breedId);
     this.dismissPetMeTag();
-    spawnParticleBurst(this, actor.x, actor.y - 18, 0, 4, 0xff7da8, 22, 420);
+    spawnParticleBurst(this, actor.x, actor.y - 18, 0, 4, 0xff7da8, 22, Math.round(actor.y) + 24);
     const breed = CAT_BREED_MAP[actor.breedId];
     const name = store.state.settings.lang === 'vi' ? breed.nameVi : breed.name;
     spawnFloatingText(
@@ -1695,12 +2981,16 @@ export class GardenScene extends Phaser.Scene {
   }
 
   private buildAtmosphere(): void {
-    // Drifting woodland oak leaves
-    for (let i = 0; i < 9; i++) {
+    // Drifting woodland oak leaves & NE sakura petals across the full 960x540 sanctuary
+    for (let i = 0; i < 24; i++) {
+      const lx = Math.random() * SANCTUARY_W;
+      const ly = Math.random() * SANCTUARY_H;
+      const inOrchard = lx >= VIEW_W && ly < VIEW_H;
+      const isPetal = inOrchard ? i % 3 !== 0 : i % 4 === 0;
       const img = this.add
-        .image(Math.random() * 480, Math.random() * 240, 'particles', i % 4 === 0 ? 4 : 1)
-        .setDepth(380)
-        .setTint(i % 4 === 0 ? 0xf7b9ce : i % 2 === 0 ? 0xa5bf54 : 0xdba04b)
+        .image(lx, ly, 'particles', isPetal ? 4 : 1)
+        .setDepth(620)
+        .setTint(isPetal ? 0xf7b9ce : i % 2 === 0 ? 0xa5bf54 : 0xdba04b)
         .setAlpha(0.85);
       this.leaves.push({
         img,
@@ -1710,24 +3000,34 @@ export class GardenScene extends Phaser.Scene {
       });
     }
 
-    // Glowing dusk/night fireflies & warm pollen motes
-    for (let i = 0; i < 14; i++) {
-      const bx = 24 + Math.random() * 432;
-      const by = 46 + Math.random() * 176;
-      const rect = this.add.rectangle(bx, by, 2, 2, 0xfff08a, 0.8).setDepth(385);
-      this.fireflies.push({ gfx: rect, baseX: bx, baseY: by, phase: Math.random() * Math.PI * 2 });
+    // Glowing dusk/night fireflies & warm pollen motes evenly distributed across all 4 zones (9 per zone!)
+    for (let z = 0; z < GARDEN_ZONES.length; z++) {
+      const zb = GARDEN_ZONES[z].bounds;
+      for (let i = 0; i < 9; i++) {
+        const bx = zb.x + 24 + Math.random() * (zb.w - 48);
+        const by = zb.y + 42 + Math.random() * (zb.h - 86);
+        const rect = this.add.rectangle(bx, by, 2, 2, 0xfff08a, 0.8).setDepth(630);
+        this.fireflies.push({ gfx: rect, baseX: bx, baseY: by, phase: Math.random() * Math.PI * 2 });
+      }
     }
 
-    // Dynamic Weather Layer (drizzle creates real pond ripples!)
+    // Dynamic Weather Layer on screen-space `uiCam` (`depth: 851`, below vignette `852` & HUD `900`)
+    // so rain, petals, oak breeze & sunbeams cover ALL 4 zones at 1x, 1.5x & 2x zoom!
     const initialWeather = store.state.settings.weather;
     this.weatherLayer = new WeatherLayer(this, {
-      depth: 388,
+      depth: 851,
       maxY: 238,
       initialWeather,
       mood: store.state.settings.skyMood === 'auto' ? 'sunset' : store.state.settings.skyMood,
       onDropHit: (rx, ry) => {
-        if (this.isInsidePond(rx, ry, -4) && this.ripples.length < 18) {
-          this.ripples.push({ x: rx, y: ry, r: 1.5, maxR: 9 + Math.random() * 6, alpha: 0.72 });
+        if (!this.cameras?.main || this.ripples.length >= 28) return;
+        const wp = this.cameras.main.getWorldPoint(rx, ry);
+        if (
+          this.isInsidePond(wp.x, wp.y, -4) ||
+          this.isInsideCove(wp.x, wp.y, -4) ||
+          this.isInsideBrook(wp.x, wp.y, -3)
+        ) {
+          this.ripples.push({ x: wp.x, y: wp.y, r: 1.5, maxR: 9 + Math.random() * 6, alpha: 0.72 });
         }
       },
     });
@@ -1736,22 +3036,27 @@ export class GardenScene extends Phaser.Scene {
     // WebGL GLSL PostFX (warm sunset / cool night color grade + soft vignette; safe Canvas fallback)
     this.atmoFx = store.state.settings.shadersEnabled ? attachAtmospherePostFX(this) : null;
 
-    // Ambient sky mood tint + soft frame edge vignette (subtle backup when shader is off)
-    this.moodOverlay = this.add.rectangle(240, 135, 480, 270, 0xff9e5e, 0.08).setDepth(390);
+    // Ambient sky mood tint spanning the full 960x540 sanctuary + soft viewport edge vignette
+    this.moodOverlay = this.add
+      .rectangle(SANCTUARY_W / 2, SANCTUARY_H / 2, SANCTUARY_W, SANCTUARY_H, 0xff9e5e, 0.08)
+      .setDepth(780);
     const vig = this.add.graphics().setDepth(852);
     vig.fillStyle(0x130d19, this.atmoFx ? 0.1 : 0.24);
-    vig.fillRect(0, 0, 480, 8);
-    vig.fillRect(0, 224, 480, 46);
-    vig.fillRect(0, 0, 8, 270);
-    vig.fillRect(472, 0, 8, 270);
+    vig.fillRect(0, 0, VIEW_W, 8);
+    vig.fillRect(0, 224, VIEW_W, 46);
+    vig.fillRect(0, 0, 8, VIEW_H);
+    vig.fillRect(VIEW_W - 8, 0, 8, VIEW_H);
     this.hudLayer.push(vig);
     this.updateSkyTint(0);
   }
 
   private triggerLeapingKoi(): void {
-    const startX = POND_CX + (Math.random() - 0.5) * 68;
-    const startY = POND_CY + (Math.random() - 0.5) * 24;
-    const dir = startX > POND_CX ? -1 : 1;
+    const inCove = this.currentZone === 'cove';
+    const cx = inCove ? COVE_CX : POND_CX;
+    const cy = inCove ? COVE_CY : POND_CY;
+    const startX = cx + (Math.random() - 0.5) * 68;
+    const startY = cy + (Math.random() - 0.5) * 24;
+    const dir = startX > cx ? -1 : 1;
     const endX = startX + dir * (22 + Math.random() * 14);
     const fishFrame = Math.random() < 0.72 ? 7 : 11; // Imperial Koi or rare Golden Sardine glint!
 
@@ -1799,6 +3104,7 @@ export class GardenScene extends Phaser.Scene {
     this.weatherLayer?.setMood(active);
     this.weatherLayer?.setWeather(store.state.settings.weather);
     sound.setRainAmbience(store.state.settings.weather === 'drizzle');
+    this.syncCottageVisuals(tSec, active);
 
     if (this.atmoFx && store.state.settings.shadersEnabled) {
       updateAtmosphereUniforms(this.atmoFx, active, mist);
@@ -1995,10 +3301,10 @@ export class GardenScene extends Phaser.Scene {
       }),
     );
 
-    // Sprint 9 P2 Fix #2: Dark semi-transparent ribbon behind bottom garden hint for crisp 2x readability!
+    // Dark semi-transparent ribbon behind bottom garden hint (left-centered at x=180 -> max right ~322, well clear of Zone pill at 360!)
     this.hintRibbon = track(this.add.graphics().setDepth(899));
     this.hintTxt = track(
-      makePixelText(this, 224, 230, t(lang, 'petHint'), {
+      makePixelText(this, 180, 230, t(lang, 'petHint'), {
         color: '#f4e6c8',
         originX: 0.5,
         originY: 0.5,
@@ -2007,7 +3313,37 @@ export class GardenScene extends Phaser.Scene {
       }).setAlpha(0.95),
     );
 
-    // Compact bottom-right zoom toggle badge (1× / 1.5× / 2× — enlarged 34x24 touch zone, clear of dock!)
+    // Compact Sanctuary Zone Quick-Jump Pill (x=360..436, 4px gap before zoom pill at 440..472; fits EN & VI at native 13px!)
+    this.zoneBtn = track(
+      makeWoodButton(this, {
+        x: 398,
+        y: 229,
+        w: 76,
+        h: 14,
+        label: '',
+        fillHex: 0x2f4d3b,
+        hoverHex: 0x3f694f,
+        borderHex: 0xc29b68,
+        depth: 906,
+        onClick: () => {
+          sound.uiClick();
+          const next = nextGardenZone(this.currentZone);
+          this.jumpToZone(next.id, false);
+        },
+      }),
+    );
+    this.expandButtonHitbox(this.zoneBtn, 76, 24, 2);
+    this.zoneBtnTxt = track(
+      makePixelText(this, 398, 228, sanitizePixelText(this.getZonePillLabel(this.currentZone, lang)), {
+        color: '#fff2c6',
+        originX: 0.5,
+        originY: 0.5,
+        align: 'center',
+        depth: 907,
+      }),
+    );
+
+    // Compact bottom-right zoom toggle badge (1× / 1.5× / 2× — enlarged 34x24 touch zone, clear of dock & zone pill!)
     const zoomBtn = track(
       makeWoodButton(this, {
         x: 456,
@@ -2086,7 +3422,7 @@ export class GardenScene extends Phaser.Scene {
     const hero = this.actors.find((a) => a.isHero);
     const hx = Math.round(hero?.x ?? 160);
     const hy = Math.round((hero?.y ?? 150) - 36);
-    const tag = this.add.container(hx, hy).setDepth(360);
+    const tag = this.add.container(hx, hy).setDepth(610);
     const bg = this.add.graphics();
     bg.fillStyle(0x1c1420, 0.92);
     bg.fillRect(-26, -8, 52, 14);
@@ -2188,6 +3524,8 @@ export class GardenScene extends Phaser.Scene {
     overlay.add(frame);
 
     // Nostalgic warm bottom-left Polaroid stamp (crisp pixel_sm_plain dark espresso ink on cream!)
+    const zoneDef = GARDEN_ZONES.find((z) => z.id === this.currentZone) ?? GARDEN_ZONES[0];
+    const zoneLbl = t(lang, zoneDef.i18nKey);
     const moodLbl = this.getMoodLabel(lang);
     const weatherLbl = getWeatherLabel(store.state.settings.weather, lang).toUpperCase();
     overlay.add(
@@ -2199,7 +3537,7 @@ export class GardenScene extends Phaser.Scene {
       }),
     );
     overlay.add(
-      makePixelText(this, 16, 262, `${moodLbl} • ${weatherLbl}`, {
+      makePixelText(this, 16, 262, `${zoneLbl} • ${moodLbl} • ${weatherLbl}`, {
         font: 'pixel_sm_plain',
         color: 0x6f513d,
         originX: 0,
@@ -2310,10 +3648,10 @@ export class GardenScene extends Phaser.Scene {
     this.squadTxt.setText(`${store.state.ownedCats.length}/${CAT_BREEDS.length}`);
 
     this.hintTxt.setText(t(lang, 'petHint'));
-    fitPixelText(this.hintTxt, 404);
+    fitPixelText(this.hintTxt, 320);
     if (this.hintRibbon?.active) {
       const hw = Math.round(this.hintTxt.getTextBounds(false).local.width);
-      const rw = Math.min(420, hw + 14);
+      const rw = Math.min(336, hw + 14);
       const rx = Math.round(this.hintTxt.x - rw / 2);
       this.hintRibbon.clear();
       this.hintRibbon.fillStyle(0x18101c, 0.55);
@@ -2322,6 +3660,9 @@ export class GardenScene extends Phaser.Scene {
       this.hintRibbon.fillRect(rx - 1, 225, 1, 11);
       this.hintRibbon.fillRect(rx + rw, 225, 1, 11);
     }
+
+    this.updateZoneBadge(this.currentZone);
+    this.syncZonePillVisibility();
 
     if (this.weatherBtnTxt?.active) {
       this.weatherBtnTxt.setText(getWeatherLabel(store.state.settings.weather, lang).toUpperCase());
@@ -2335,11 +3676,84 @@ export class GardenScene extends Phaser.Scene {
     this.syncTouchControlsVisibility();
   }
 
+  private drawSanctuaryFx(tSec: number, dt: number): void {
+    // 1. SE Whispering Pines rustic stone campfire: warm circular aura + flickering pixel flames + embers
+    const cg = this.campfireGfx;
+    if (cg?.active) {
+      cg.clear();
+      const isNight = this.lastActiveMood === 'night';
+      const flicker = 0.88 + 0.12 * Math.sin(tSec * 9.5);
+      const gMult = (isNight ? 1.35 : this.lastActiveMood === 'sunset' ? 0.95 : 0.62) * flicker;
+      cg.fillStyle(0xff8a2b, 0.08 * gMult);
+      cg.fillCircle(CAMPFIRE_X, CAMPFIRE_Y - 5, 28);
+      cg.fillStyle(0xffaa44, 0.13 * gMult);
+      cg.fillCircle(CAMPFIRE_X, CAMPFIRE_Y - 5, 17);
+      cg.fillStyle(0xffdf7a, 0.15 * gMult);
+      cg.fillCircle(CAMPFIRE_X, CAMPFIRE_Y - 5, 9);
+
+      const sway = Math.round(Math.sin(tSec * 11) * 1.1);
+      const tall = Math.round(Math.sin(tSec * 14 + 0.8) * 1.4);
+      cg.fillStyle(0xd94826, 0.95);
+      cg.fillRect(CAMPFIRE_X - 4, CAMPFIRE_Y - 6, 8, 6);
+      cg.fillRect(CAMPFIRE_X - 3 + sway, CAMPFIRE_Y - 9 - tall, 6, 4 + tall);
+      cg.fillStyle(0xff9b38, 0.98);
+      cg.fillRect(CAMPFIRE_X - 3, CAMPFIRE_Y - 5, 6, 4);
+      cg.fillRect(CAMPFIRE_X - 2 + sway, CAMPFIRE_Y - 8 - tall, 4, 4 + tall);
+      cg.fillStyle(0xfff099, 1);
+      cg.fillRect(CAMPFIRE_X - 1, CAMPFIRE_Y - 4, 2, 3);
+      cg.fillRect(CAMPFIRE_X - 1 + sway, CAMPFIRE_Y - 6, 2, 2);
+
+      this.campEmberTimer -= dt;
+      if (this.campEmberTimer <= 0) {
+        this.campEmberTimer = 0.42 + Math.random() * 0.45;
+        spawnParticleBurst(
+          this,
+          CAMPFIRE_X + (Math.random() - 0.5) * 6,
+          CAMPFIRE_Y - 10,
+          7,
+          1,
+          Math.random() < 0.5 ? 0xffae4a : 0xffe478,
+          11,
+          CAMPFIRE_Y + 4,
+        );
+      }
+    }
+
+    // 2. SW Cozy Cat Cottage chimney rising circular smoke puffs
+    const isLit = this.cottageLitOverride ?? this.lastActiveMood === 'night';
+    this.smokeTimer -= dt;
+    if (this.smokeTimer <= 0) {
+      this.smokeTimer = isLit ? 0.52 + Math.random() * 0.35 : 0.95 + Math.random() * 0.55;
+      this.spawnSmokePuff(COTTAGE_X + 20 + (Math.random() - 0.5) * 2, COTTAGE_Y - 56, false);
+    }
+
+    const sg = this.sanctuaryFxGfx;
+    if (!sg?.active) return;
+    sg.clear();
+    for (let i = this.smokePuffs.length - 1; i >= 0; i--) {
+      const p = this.smokePuffs[i];
+      p.age += dt;
+      if (p.age >= p.life) {
+        this.smokePuffs.splice(i, 1);
+        continue;
+      }
+      const frac = p.age / p.life;
+      p.x += (p.vx + Math.sin(tSec * 2.2 + i) * 3.5) * dt;
+      p.y += p.vy * dt;
+      const rad = Phaser.Math.Linear(p.r, p.maxR, frac);
+      const a = p.alpha * (1 - frac) * (frac < 0.15 ? frac / 0.15 : 1);
+      if (a > 0.01) {
+        sg.fillStyle(p.color, a);
+        sg.fillCircle(Math.round(p.x), Math.round(p.y), Math.max(1, Math.round(rad)));
+      }
+    }
+  }
+
   private drawAnimatedPond(tSec: number, dt: number): void {
     const g = this.pondWaterGfx;
     g.clear();
 
-    const mood = store.state.settings.skyMood;
+    const mood = this.lastActiveMood;
     const isNight = mood === 'night';
     const isSunset = mood === 'sunset';
 
@@ -2350,103 +3764,248 @@ export class GardenScene extends Phaser.Scene {
     const shallowCol = isNight ? 0x2e607a : 0x438e9e;
     const reflCol = isSunset ? 0xf5c892 : isNight ? 0x7398c2 : 0x99d6db;
 
-    // Fill stepped pixel scanlines inside organic pond shape
-    for (let y = POND_CY - POND_RY + 2; y <= POND_CY + POND_RY - 2; y += 2) {
-      const dy = (y - POND_CY) / (POND_RY - 2);
-      if (Math.abs(dy) >= 1) continue;
-      const halfSpan = Math.sqrt(1 - dy * dy) * (POND_RX - 3);
-      const waveL = Math.round(Math.sin(y * 0.14 + 0.5) * 4);
-      const waveR = Math.round(Math.cos(y * 0.12 - 0.3) * 4);
-      const lx = Math.round(POND_CX - halfSpan + waveL);
-      const rx = Math.round(POND_CX + halfSpan + waveR);
-      const w = rx - lx;
-      if (w <= 4) continue;
+    const wv = this.cameras?.main?.worldView;
+    const visL = (wv ? wv.left : 0) - 32;
+    const visR = (wv ? wv.right : SANCTUARY_W) + 32;
+    const visT = (wv ? wv.top : 0) - 32;
+    const visB = (wv ? wv.bottom : SANCTUARY_H) + 32;
 
-      // Subtle emerald-to-teal outer shallow shelf hugging recessed bank
-      g.fillStyle(shelfCol, 1);
-      g.fillRect(lx, y, w, 2);
+    // 1. NW Mochi's Meadow Koi Pond (classic Ref #4 look preserved!)
+    if (POND_CX + POND_RX >= visL && POND_CX - POND_RX <= visR && POND_CY + POND_RY >= visT && POND_CY - POND_RY <= visB) {
+      for (let y = POND_CY - POND_RY + 2; y <= POND_CY + POND_RY - 2; y += 2) {
+        const dy = (y - POND_CY) / (POND_RY - 2);
+        if (Math.abs(dy) >= 1) continue;
+        const halfSpan = Math.sqrt(1 - dy * dy) * (POND_RX - 3);
+        const waveL = Math.round(Math.sin(y * 0.14 + 0.5) * 4);
+        const waveR = Math.round(Math.cos(y * 0.12 - 0.3) * 4);
+        const lx = Math.round(POND_CX - halfSpan + waveL);
+        const rx = Math.round(POND_CX + halfSpan + waveR);
+        const w = rx - lx;
+        if (w <= 4) continue;
 
-      // Base mid teal inset inside the emerald rim shelf
-      const shelfInset = Math.abs(dy) > 0.78 ? 2 : 6;
-      if (w > shelfInset * 2 + 2) {
-        g.fillStyle(midCol, 1);
-        g.fillRect(lx + shelfInset, y, w - shelfInset * 2, 2);
-      }
+        g.fillStyle(shelfCol, 1);
+        g.fillRect(lx, y, w, 2);
 
-      // Northern shore overhanging tree reflection shadow band
-      if (y < POND_CY - 22) {
-        const sx = Math.round(Math.sin(tSec * 2.4 + y * 0.35) * 2);
-        g.fillStyle(deepCol, 0.85);
-        g.fillRect(lx + 2, y, Math.max(0, w - 4 + sx), 2);
-      }
+        const shelfInset = Math.abs(dy) > 0.78 ? 2 : 6;
+        if (w > shelfInset * 2 + 2) {
+          g.fillStyle(midCol, 1);
+          g.fillRect(lx + shelfInset, y, w - shelfInset * 2, 2);
+        }
 
-      // Shallow lighter teal pool center (Ref #4 look!)
-      if (y > POND_CY - 24 && y < POND_CY + 30) {
-        const innerOff = Math.round(Math.sin(tSec * 2.1 + y * 0.25) * 2);
-        const ix = Math.round(lx + w * 0.18 + innerOff);
-        const iw = Math.round(w * 0.62);
-        g.fillStyle(shallowCol, 0.9);
-        g.fillRect(ix, y, iw, 2);
-      }
+        if (y < POND_CY - 22) {
+          const sx = Math.round(Math.sin(tSec * 2.4 + y * 0.35) * 2);
+          g.fillStyle(deepCol, 0.85);
+          g.fillRect(lx + 2, y, Math.max(0, w - 4 + sx), 2);
+        }
 
-      // Dark tree canopy reflection blob on lower-left pond quadrant (exact Ref #4 touch!)
-      if (y > POND_CY + 2 && y < POND_CY + 28) {
-        const shift = Math.round(Math.sin(tSec * 2.8 + y * 0.45) * 2);
-        const cx = POND_CX - 34 + shift;
-        const cw = Math.round(40 - Math.abs(y - (POND_CY + 15)) * 2.2);
-        if (cw > 6) {
-          g.fillStyle(deepCol, 0.72);
-          g.fillRect(cx - cw / 2, y, cw, 2);
+        if (y > POND_CY - 24 && y < POND_CY + 30) {
+          const innerOff = Math.round(Math.sin(tSec * 2.1 + y * 0.25) * 2);
+          const ix = Math.round(lx + w * 0.18 + innerOff);
+          const iw = Math.round(w * 0.62);
+          g.fillStyle(shallowCol, 0.9);
+          g.fillRect(ix, y, iw, 2);
+        }
+
+        if (y > POND_CY + 2 && y < POND_CY + 28) {
+          const shift = Math.round(Math.sin(tSec * 2.8 + y * 0.45) * 2);
+          const cx = POND_CX - 34 + shift;
+          const cw = Math.round(40 - Math.abs(y - (POND_CY + 15)) * 2.2);
+          if (cw > 6) {
+            g.fillStyle(deepCol, 0.72);
+            g.fillRect(cx - cw / 2, y, cw, 2);
+          }
+        }
+
+        if (y > POND_CY + 28 && Math.floor(tSec * 3 + y) % 3 === 0) {
+          g.fillStyle(0xdcf5f0, 0.55);
+          g.fillRect(lx + 6, y, Math.min(18, w - 12), 1);
         }
       }
 
-      // Lapping bright edge highlight dashes along south rim
-      if (y > POND_CY + 28 && (Math.floor(tSec * 3 + y) % 3 === 0)) {
-        g.fillStyle(0xdcf5f0, 0.55);
-        g.fillRect(lx + 6, y, Math.min(18, w - 12), 1);
+      g.fillStyle(reflCol, isSunset ? 0.52 : 0.4);
+      for (let i = 0; i < 6; i++) {
+        const ry = POND_CY - 12 + i * 7;
+        const sx = POND_CX + 6 + Math.round(Math.sin(tSec * 2.5 + i * 1.1) * 7);
+        const sw = 10 + (i % 3) * 6;
+        g.fillRect(sx, ry, sw, 2);
+      }
+
+      g.fillStyle(0xffffff, 0.75);
+      for (let i = 0; i < 4; i++) {
+        const pulse = Math.sin(tSec * 3.7 + i * 2.1);
+        if (pulse > 0.35) {
+          g.fillRect(Math.round(POND_CX - 28 + i * 24), Math.round(POND_CY - 8 + (i % 2) * 22), 4, 1);
+        }
+      }
+
+      for (const f of this.pondFishShadows) {
+        f.angle += f.speed * dt;
+        const fx = Math.round(POND_CX + Math.cos(f.angle) * f.rx * 0.72);
+        const fy = Math.round(POND_CY + Math.sin(f.angle) * f.ry * 0.65);
+        g.fillStyle(f.color, 0.55);
+        g.fillRect(fx - 3, fy - 1, 6, 3);
+        const tx = f.speed > 0 ? fx - 5 : fx + 3;
+        g.fillRect(tx, fy + (Math.sin(tSec * 8 + f.angle) > 0 ? -1 : 1), 2, 1);
       }
     }
 
-    // Scanline-shifted shimmering sky reflection streaks
-    g.fillStyle(reflCol, isSunset ? 0.52 : 0.4);
-    for (let i = 0; i < 6; i++) {
-      const ry = POND_CY - 12 + i * 7;
-      const sx = POND_CX + 6 + Math.round(Math.sin(tSec * 2.5 + i * 1.1) * 7);
-      const sw = 10 + (i % 3) * 6;
-      g.fillRect(sx, ry, sw, 2);
-    }
+    // 2. NE Blossom Orchard meandering shallow teal brook + flowing wave shimmer & drifting petals!
+    if (776 >= visL && 680 <= visR && 268 >= visT && 0 <= visB) {
+      const brookBright = isNight ? 0x356e87 : 0x52a8b2;
+      for (let y = 0; y <= 264; y += 2) {
+        const taper = y > 240 ? Math.max(0, 1 - (y - 240) / 28) : 1;
+        const hw = Math.round(this.brookHalfWidth(y) * taper) - 2;
+        if (hw <= 2) continue;
+        const bcx = Math.round(this.brookCenterX(y));
+        const lx = bcx - hw;
+        const w = hw * 2;
 
-    // Ambient tiny pixel sparkle dots
-    g.fillStyle(0xffffff, 0.75);
-    for (let i = 0; i < 4; i++) {
-      const pulse = Math.sin(tSec * 3.7 + i * 2.1);
-      if (pulse > 0.35) {
-        g.fillRect(Math.round(POND_CX - 28 + i * 24), Math.round(POND_CY - 8 + (i % 2) * 22), 4, 1);
+        g.fillStyle(shelfCol, 1);
+        g.fillRect(lx, y, w, 2);
+        if (w > 8) {
+          g.fillStyle(midCol, 1);
+          g.fillRect(lx + 4, y, w - 8, 2);
+        }
+        if (w > 16) {
+          const drift = Math.round(Math.sin(tSec * 2.4 - y * 0.14) * 2);
+          g.fillStyle(shallowCol, 0.88);
+          g.fillRect(bcx - Math.floor(w * 0.28) + drift, y, Math.floor(w * 0.56), 2);
+        }
+        // Subtle shadow directly beneath the arched wooden bridge
+        if (y >= BRIDGE_Y - 12 && y <= BRIDGE_Y + 4) {
+          g.fillStyle(deepCol, 0.55);
+          g.fillRect(lx + 2, y, Math.max(2, w - 4), 2);
+        }
+        // Animated flowing current shimmer bands moving gently downstream
+        const flowPhase = (y - tSec * 14) % 28;
+        if (flowPhase >= 0 && flowPhase < 2 && w > 12) {
+          const sx = bcx - Math.floor(w * 0.22) + Math.round(Math.sin(y * 0.2 + tSec * 2) * 3);
+          g.fillStyle(brookBright, 0.85);
+          g.fillRect(sx, y, Math.min(10, Math.floor(w * 0.42)), 1);
+          g.fillStyle(reflCol, 0.48);
+          g.fillRect(sx + 2, y, Math.min(5, Math.floor(w * 0.22)), 1);
+        }
+      }
+      // Tiny pink sakura petals drifting smoothly down the orchard brook
+      for (const bp of this.brookPetals) {
+        bp.y += bp.speed * dt;
+        if (bp.y > 246) bp.y = 8;
+        const px = Math.round(this.brookCenterX(bp.y) + bp.offX + Math.sin(tSec * 1.8 + bp.phase) * 3);
+        const py = Math.round(bp.y);
+        if (py < BRIDGE_Y - 14 || py > BRIDGE_Y + 4) {
+          g.fillStyle(bp.color, 0.85);
+          g.fillRect(px, py, 2, 1);
+        }
       }
     }
 
-    // Swimming subtle koi shadows
-    for (const f of this.pondFishShadows) {
-      f.angle += f.speed * dt;
-      const fx = Math.round(POND_CX + Math.cos(f.angle) * f.rx * 0.72);
-      const fy = Math.round(POND_CY + Math.sin(f.angle) * f.ry * 0.65);
-      g.fillStyle(f.color, 0.55);
-      g.fillRect(fx - 3, fy - 1, 6, 3);
-      const tx = f.speed > 0 ? fx - 5 : fx + 3;
-      g.fillRect(tx, fy + (Math.sin(tSec * 8 + f.angle) > 0 ? -1 : 1), 2, 1);
+    // 3. SE Whispering Pines shallow emerald-turquoise Tide-Pool Cove!
+    if (COVE_CX + COVE_RX >= visL && COVE_CX - COVE_RX <= visR && COVE_CY + COVE_RY >= visT && COVE_CY - COVE_RY <= visB) {
+      const coveDeep = isNight ? 0x122f40 : 0x1b566a;
+      const coveMid = isNight ? 0x1e4d63 : 0x297c88;
+      const coveShelf = isNight ? 0x265f6e : 0x459f96;
+      const coveShallow = isNight ? 0x316d82 : 0x52b0ab;
+
+      for (let y = COVE_CY - COVE_RY + 2; y <= COVE_CY + COVE_RY - 2; y += 2) {
+        const dy = (y - COVE_CY) / (COVE_RY - 2);
+        if (Math.abs(dy) >= 1) continue;
+        const halfSpan = Math.sqrt(1 - dy * dy) * (COVE_RX - 3);
+        const waveL = Math.round(Math.sin(y * 0.13 - 0.6) * 4);
+        const waveR = Math.round(Math.cos(y * 0.11 + 0.5) * 4);
+        const lx = Math.round(COVE_CX - halfSpan + waveL);
+        const rx = Math.round(COVE_CX + halfSpan + waveR);
+        const w = rx - lx;
+        if (w <= 4) continue;
+
+        g.fillStyle(coveShelf, 1);
+        g.fillRect(lx, y, w, 2);
+
+        const shelfInset = Math.abs(dy) > 0.74 ? 3 : 8;
+        if (w > shelfInset * 2 + 2) {
+          g.fillStyle(coveMid, 1);
+          g.fillRect(lx + shelfInset, y, w - shelfInset * 2, 2);
+        }
+
+        if (y < COVE_CY - 20) {
+          const sx = Math.round(Math.sin(tSec * 2.2 + y * 0.3) * 2);
+          g.fillStyle(coveDeep, 0.82);
+          g.fillRect(lx + 3, y, Math.max(0, w - 6 + sx), 2);
+        }
+
+        if (y > COVE_CY - 22 && y < COVE_CY + 28) {
+          const innerOff = Math.round(Math.sin(tSec * 1.9 + y * 0.24) * 2);
+          const ix = Math.round(lx + w * 0.18 + innerOff);
+          const iw = Math.round(w * 0.62);
+          g.fillStyle(coveShallow, 0.88);
+          g.fillRect(ix, y, iw, 2);
+        }
+
+        // Lapping bright sea-foam arcs along sandy southern beach edge
+        if (y > COVE_CY + 26 && Math.floor(tSec * 3.4 + y * 0.5) % 3 === 0) {
+          const fOff = Math.round(Math.sin(tSec * 2.6 + y) * 3);
+          g.fillStyle(0xe8fbf7, 0.65);
+          g.fillRect(lx + 8 + fOff, y, Math.min(24, w - 16), 1);
+        }
+      }
+
+      g.fillStyle(reflCol, isSunset ? 0.5 : 0.38);
+      for (let i = 0; i < 6; i++) {
+        const ry = COVE_CY - 14 + i * 7;
+        const sx = COVE_CX - 16 + Math.round(Math.sin(tSec * 2.3 + i * 1.25) * 8);
+        const sw = 12 + (i % 3) * 6;
+        g.fillRect(sx, ry, sw, 2);
+      }
+
+      g.fillStyle(0xffffff, 0.78);
+      for (let i = 0; i < 5; i++) {
+        const pulse = Math.sin(tSec * 3.5 + i * 1.9);
+        if (pulse > 0.32) {
+          g.fillRect(Math.round(COVE_CX - 36 + i * 20), Math.round(COVE_CY - 10 + (i % 2) * 24), 4, 1);
+        }
+      }
+
+      for (const f of this.coveFishShadows) {
+        f.angle += f.speed * dt;
+        const fx = Math.round(COVE_CX + Math.cos(f.angle) * f.rx * 0.72);
+        const fy = Math.round(COVE_CY + Math.sin(f.angle) * f.ry * 0.65);
+        g.fillStyle(f.color, 0.55);
+        g.fillRect(fx - 3, fy - 1, 6, 3);
+        const tx = f.speed > 0 ? fx - 5 : fx + 3;
+        g.fillRect(tx, fy + (Math.sin(tSec * 8 + f.angle) > 0 ? -1 : 1), 2, 1);
+      }
     }
 
-    // Expanding pixel ring ripples
+    // Expanding pixel ring ripples across NW Pond, NE Brook & SE Tide Cove
     this.rippleTimer -= dt;
-    if (this.rippleTimer <= 0) {
-      this.rippleTimer = 1.4 + Math.random() * 1.8;
-      this.ripples.push({
-        x: POND_CX + (Math.random() - 0.5) * 96,
-        y: POND_CY + (Math.random() - 0.5) * 44,
-        r: 2,
-        maxR: 12 + Math.random() * 8,
-        alpha: 0.72,
-      });
+    if (this.rippleTimer <= 0 && this.ripples.length < 28) {
+      this.rippleTimer = 0.95 + Math.random() * 1.2;
+      const roll = Math.random();
+      if (roll < 0.4) {
+        this.ripples.push({
+          x: POND_CX + (Math.random() - 0.5) * 96,
+          y: POND_CY + (Math.random() - 0.5) * 44,
+          r: 2,
+          maxR: 12 + Math.random() * 8,
+          alpha: 0.72,
+        });
+      } else if (roll < 0.8) {
+        this.ripples.push({
+          x: COVE_CX + (Math.random() - 0.5) * 102,
+          y: COVE_CY + (Math.random() - 0.5) * 46,
+          r: 2,
+          maxR: 13 + Math.random() * 8,
+          alpha: 0.72,
+        });
+      } else {
+        const by = 40 + Math.random() * 188;
+        this.ripples.push({
+          x: this.brookCenterX(by) + (Math.random() - 0.5) * 14,
+          y: by,
+          r: 1.5,
+          maxR: 8 + Math.random() * 4,
+          alpha: 0.62,
+        });
+      }
     }
 
     for (let i = this.ripples.length - 1; i >= 0; i--) {
@@ -2455,6 +4014,9 @@ export class GardenScene extends Phaser.Scene {
       rp.alpha = Math.max(0, 1 - rp.r / rp.maxR) * 0.72;
       if (rp.r >= rp.maxR) {
         this.ripples.splice(i, 1);
+        continue;
+      }
+      if (rp.x + rp.maxR < visL || rp.x - rp.maxR > visR || rp.y + rp.maxR < visT || rp.y - rp.maxR > visB) {
         continue;
       }
       g.lineStyle(1, 0xdff7f2, rp.alpha);
@@ -2478,11 +4040,13 @@ export class GardenScene extends Phaser.Scene {
     const dt = Math.min(delta / 1000, 0.05);
     const tSec = time / 1000;
 
-    this.drawAnimatedPond(tSec, dt);
     this.updateSkyTint(tSec);
+    this.drawAnimatedPond(tSec, dt);
+    this.drawSanctuaryFx(tSec, dt);
 
     const pushers: GrassPusher[] = [];
     const modalOpen = this.modals.isOpen();
+    this.syncZonePillVisibility();
 
     // Detect keyboard movement early so virtual joystick auto-hides cleanly in 'auto' mode
     const kbX =
@@ -2548,12 +4112,12 @@ export class GardenScene extends Phaser.Scene {
             this.showEmote(a, 4, 3.0);
             a.aiTimer = 3.5 + Math.random() * 3.5;
           } else if (roll < 0.56 && this.decorNodes.length > 0) {
-            // Cozy Cat-Decor interaction AI!
+            // Cozy Cat-Decor interaction AI across all 4 sanctuary zones!
             const pick = this.decorNodes[Math.floor(Math.random() * this.decorNodes.length)];
             const def = DECOR_MAP[pick.id];
             a.sleeping = false;
-            a.targetX = Phaser.Math.Clamp(pick.x + (Math.random() < 0.5 ? -16 : 16), 24, 456);
-            a.targetY = Phaser.Math.Clamp(pick.y + 6, 52, 222);
+            a.targetX = Phaser.Math.Clamp(pick.x + (Math.random() < 0.5 ? -16 : 16), 24, SANCTUARY_W - 24);
+            a.targetY = Phaser.Math.Clamp(pick.y + 6, 48, SANCTUARY_H - 30);
             const em = def.interaction === 'nap' ? 4 : def.interaction === 'warm' ? 0 : def.interaction === 'play' ? 3 : 2;
             this.showEmote(a, em, 2.4);
             a.aiTimer = 4.0 + Math.random() * 3.0;
@@ -2564,9 +4128,9 @@ export class GardenScene extends Phaser.Scene {
             a.aiTimer = 1.6 + Math.random() * 2.2;
           } else {
             a.sleeping = false;
-            const tx = 48 + Math.random() * 365;
-            const ty = 64 + Math.random() * 148;
-            if (!this.isInsidePond(tx, ty, 12)) {
+            const tx = Phaser.Math.Clamp(a.x + (Math.random() - 0.5) * 180, 44, SANCTUARY_W - 44);
+            const ty = Phaser.Math.Clamp(a.y + (Math.random() - 0.5) * 120, 56, SANCTUARY_H - 42);
+            if (!this.isBlockedByWater(tx, ty, 12) && !this.isInsideCottageFootprint(tx, ty, 8)) {
               a.targetX = tx;
               a.targetY = ty;
             }
@@ -2592,9 +4156,9 @@ export class GardenScene extends Phaser.Scene {
         }
       }
 
-      const nextX = Phaser.Math.Clamp(a.x + a.vx * dt, 20, 460);
-      const nextY = Phaser.Math.Clamp(a.y + a.vy * dt, 46, 224);
-      if (!this.isInsidePond(nextX, nextY, 4)) {
+      const nextX = Phaser.Math.Clamp(a.x + a.vx * dt, 20, SANCTUARY_W - 20);
+      const nextY = Phaser.Math.Clamp(a.y + a.vy * dt, 42, SANCTUARY_H - 28);
+      if (!this.isBlockedByWater(nextX, nextY, 4) && !this.isInsideCottageFootprint(nextX, nextY, 2)) {
         a.x = nextX;
         a.y = nextY;
       } else {
@@ -2616,6 +4180,7 @@ export class GardenScene extends Phaser.Scene {
         a.rig.setFrame(5);
         a.zzzTxt.setVisible(true);
         a.zzzTxt.setPosition(Math.round(a.x + 8), Math.round(a.y - 18 + Math.sin(tSec * 2.5) * 2));
+        a.zzzTxt.setDepth(Math.min(612, Math.round(a.y) + 75));
       } else {
         a.zzzTxt.setVisible(false);
         if (speed > 4) {
@@ -2655,19 +4220,19 @@ export class GardenScene extends Phaser.Scene {
           }
           sound.levelUp();
           this.showEmote(a, 0, 2.5);
-          spawnParticleBurst(this, hitSecret.x, hitSecret.y - 8, 0, 7, 0xff9ec2, 26, 400);
+          spawnParticleBurst(this, hitSecret.x, hitSecret.y - 8, 0, 7, 0xff9ec2, 26, Math.round(hitSecret.y) + 20);
           spawnFloatingText(this, hitSecret.x, hitSecret.y - 20, `${t(lang, 'secretCatnip')} +♥`, '#9ef5a8', 7);
         } else if (hitSecret.kind === 'beetle') {
           store.collectGrassSecret(hitSecret.value, 2);
           sound.coin();
           this.showEmote(a, 5, 2.5);
-          spawnParticleBurst(this, hitSecret.x, hitSecret.y - 8, 2, 6, 0x8ef2ff, 24, 400);
+          spawnParticleBurst(this, hitSecret.x, hitSecret.y - 8, 2, 6, 0x8ef2ff, 24, Math.round(hitSecret.y) + 20);
           spawnFloatingText(this, hitSecret.x, hitSecret.y - 20, `${t(lang, 'secretBug')} +${hitSecret.value}g`, '#8ef2ff', 7);
         } else {
           store.collectGrassSecret(hitSecret.value, 1);
           sound.coin();
           this.showEmote(a, 3, 2.2);
-          spawnParticleBurst(this, hitSecret.x, hitSecret.y - 8, 5, 5, 0xffe45e, 24, 400);
+          spawnParticleBurst(this, hitSecret.x, hitSecret.y - 8, 5, 5, 0xffe45e, 24, Math.round(hitSecret.y) + 20);
           spawnFloatingText(this, hitSecret.x, hitSecret.y - 20, `${t(lang, 'secretCoin')} +${hitSecret.value}g`, '#ffd54a', 7);
         }
       }
@@ -2704,37 +4269,63 @@ export class GardenScene extends Phaser.Scene {
     );
     if (rustles > 0) store.recordGrassRustle(rustles);
 
-    // Update placed decor warm glow flicker, campfire embers & sakura petals!
-    const isNight = store.state.settings.skyMood === 'night';
+    // Gentle wind-amplified sway on biome species trees
+    for (const st of this.swayTrees) {
+      if (st.img.active && !this.tweens.isTweening(st.img)) {
+        st.img.setAngle(Math.sin(tSec * 1.2 + st.phase) * st.amp * windMult);
+      }
+    }
+
+    // Update placed decor warm glow flicker, campfire embers, sakura petals & expansion FX!
+    const isNight = this.lastActiveMood === 'night';
     for (const dn of this.decorNodes) {
       const def = DECOR_MAP[dn.id];
       if (dn.glow && !dn.glowOff) {
-        const baseA = isNight ? 0.36 : store.state.settings.skyMood === 'sunset' ? 0.22 : 0.1;
+        const baseA = isNight ? 0.36 : this.lastActiveMood === 'sunset' ? 0.22 : 0.1;
         dn.glow.setAlpha(baseA + Math.sin(tSec * 5.2 + dn.x) * 0.05);
       }
-      if (def.hasEmbers || def.hasPetals) {
+      if ((def.id === 'mini_windmill' || def.id === 'wind_chime' || def.id === 'koi_banner') && !this.tweens.isTweening(dn.sprite)) {
+        const rate = def.id === 'mini_windmill' ? 2.8 : 2.1;
+        const amp = def.id === 'mini_windmill' ? 3.2 : 2.4;
+        dn.sprite.setAngle(Math.sin(tSec * rate + dn.x * 0.1) * amp * Math.min(1.6, windMult));
+      }
+      if (def.hasEmbers || def.hasPetals || def.id === 'catnip_patch') {
         dn.fxTimer -= dt;
         if (dn.fxTimer <= 0) {
-          dn.fxTimer = def.hasEmbers ? 0.55 + Math.random() * 0.5 : 1.1 + Math.random() * 0.8;
-          spawnParticleBurst(
-            this,
-            dn.x + (Math.random() - 0.5) * 10,
-            dn.y - (def.hasPetals ? 22 : 14),
-            def.hasEmbers ? 7 : 4,
-            1,
-            def.hasEmbers ? 0xffae4a : 0xffc0d8,
-            10,
-            Math.round(dn.y) + 2,
-          );
+          if (def.id === 'catnip_patch') {
+            dn.fxTimer = 1.6 + Math.random() * 1.2;
+            spawnParticleBurst(
+              this,
+              dn.x + (Math.random() - 0.5) * 14,
+              dn.y - 12,
+              2,
+              1,
+              0x9ef5b8,
+              8,
+              Math.round(dn.y) + 2,
+            );
+          } else {
+            dn.fxTimer = def.hasEmbers ? 0.55 + Math.random() * 0.5 : 1.1 + Math.random() * 0.8;
+            spawnParticleBurst(
+              this,
+              dn.x + (Math.random() - 0.5) * 10,
+              dn.y - (def.hasPetals ? 22 : 14),
+              def.hasEmbers ? 7 : 4,
+              1,
+              def.hasEmbers ? 0xffae4a : 0xffc0d8,
+              10,
+              Math.round(dn.y) + 2,
+            );
+          }
         }
       }
     }
 
-    // Update & render twinkling hidden secrets inside tall grass tufts!
+    // Update & render twinkling hidden secrets inside tall grass tufts across all 4 zones!
     stepGrassSecrets(this.grassSecrets, dt);
     this.secretSpawnTimer -= dt;
-    if (this.secretSpawnTimer <= 0 && this.grassSecrets.length < 2) {
-      this.secretSpawnTimer = 6.5 + Math.random() * 4.5;
+    if (this.secretSpawnTimer <= 0 && this.grassSecrets.length < 4) {
+      this.secretSpawnTimer = 5.5 + Math.random() * 4.0;
       const spawned = spawnGrassSecret(this.nextSecretId++, this.grassTufts, this.grassSecrets);
       if (spawned) this.grassSecrets.push(spawned);
     }
@@ -2768,19 +4359,19 @@ export class GardenScene extends Phaser.Scene {
       spr.setPosition(Math.round(tuft.x + tuft.lean * 0.35), Math.round(tuft.y));
     }
 
-    // Drifting leaves & fireflies
+    // Drifting leaves & fireflies across the full 960x540 sanctuary
     for (const lf of this.leaves) {
       lf.img.x += (lf.vx + Math.sin(tSec * 2 + lf.phase) * 7) * dt;
       lf.img.y += lf.vy * dt;
       lf.img.angle = Math.sin(tSec * 3.4 + lf.phase) * 24;
-      if (lf.img.x > 490) lf.img.x = -10;
-      if (lf.img.y > 245) {
+      if (lf.img.x > SANCTUARY_W + 10) lf.img.x = -10;
+      if (lf.img.y > SANCTUARY_H + 8) {
         lf.img.y = -8;
-        lf.img.x = Math.random() * 440;
+        lf.img.x = Math.random() * SANCTUARY_W;
       }
     }
 
-    const ffVis = store.state.settings.skyMood === 'day' ? 0.22 : store.state.settings.skyMood === 'night' ? 0.95 : 0.65;
+    const ffVis = this.lastActiveMood === 'day' ? 0.22 : this.lastActiveMood === 'night' ? 0.95 : 0.65;
     for (const ff of this.fireflies) {
       ff.gfx.setPosition(
         Math.round(ff.baseX + Math.sin(tSec * 1.1 + ff.phase) * 10),
@@ -2842,27 +4433,64 @@ export class GardenScene extends Phaser.Scene {
       this.panDidDrag = false;
     }
 
-    // Frame-rate-independent smooth camera zoom, damped single-finger pan & hero focus tracking
+    // Frame-rate-independent smooth camera zoom, damped single-finger pan (at 1x/1.5x/2x) & deadzone follow!
     const camSmooth = 1 - Math.exp(-8 * dt);
     if (Math.abs(this.targetZoom - this.zoomLevel) > 0.002) {
       this.zoomLevel += (this.targetZoom - this.zoomLevel) * camSmooth;
     } else {
       this.zoomLevel = this.targetZoom;
     }
-    if (this.targetZoom <= 1) {
-      this.panOverride = false;
-    }
+
     const heroActor = this.actors.find((a) => a.isHero);
-    const goalX =
-      this.targetZoom > 1 ? (this.panOverride ? this.panGoalX : (heroActor?.x ?? 240)) : 240;
-    const goalY =
-      this.targetZoom > 1 ? (this.panOverride ? this.panGoalY : (heroActor?.y ?? 135) - 10) : 135;
+    const heroMoving = Boolean(
+      heroActor && (Math.hypot(heroActor.vx, heroActor.vy) > 1 || heroActor.targetX !== null),
+    );
+    if (!this.panOverride && heroActor && heroMoving) {
+      const deadX = this.targetZoom > 1 ? 30 : 48;
+      const deadY = this.targetZoom > 1 ? 18 : 26;
+      const nudged = computeDeadzoneFollow(
+        this.followGoalX,
+        this.followGoalY,
+        heroActor.x,
+        heroActor.y - 8,
+        deadX,
+        deadY,
+      );
+      const clampedGoal = computeZoomScroll(
+        nudged.x,
+        nudged.y,
+        this.targetZoom,
+        VIEW_W,
+        VIEW_H,
+        SANCTUARY_W,
+        SANCTUARY_H,
+      );
+      this.followGoalX = clampedGoal.scrollX + VIEW_W * 0.5;
+      this.followGoalY = clampedGoal.scrollY + VIEW_H * 0.5;
+    }
+
+    const goalX = this.panOverride ? this.panGoalX : this.followGoalX;
+    const goalY = this.panOverride ? this.panGoalY : this.followGoalY;
     const focusSmooth = this.panOverride ? 1 - Math.exp(-16 * dt) : camSmooth;
     this.camFocusX += (goalX - this.camFocusX) * focusSmooth;
     this.camFocusY += (goalY - this.camFocusY) * focusSmooth;
 
     this.cameras.main.setZoom(this.zoomLevel);
-    const { scrollX, scrollY } = computeZoomScroll(this.camFocusX, this.camFocusY, this.zoomLevel);
+    const { scrollX, scrollY } = computeZoomScroll(
+      this.camFocusX,
+      this.camFocusY,
+      this.zoomLevel,
+      VIEW_W,
+      VIEW_H,
+      SANCTUARY_W,
+      SANCTUARY_H,
+    );
     this.cameras.main.setScroll(scrollX, scrollY);
+
+    // Keep Zone Quick-Jump HUD pill in sync as player walks or pans across zone boundaries
+    const seenZone = getZoneAtPoint(scrollX + VIEW_W * 0.5, scrollY + VIEW_H * 0.5);
+    if (seenZone !== this.currentZone) {
+      this.updateZoneBadge(seenZone);
+    }
   }
 }

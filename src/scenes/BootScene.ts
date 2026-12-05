@@ -62,9 +62,13 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('boss_portraits', './assets/sprites/boss_portraits_sheet.png', { frameWidth: 32, frameHeight: 32 });
     this.load.image('portrait_mochi_crown', './assets/sprites/portrait_mochi_crown.png');
     this.load.spritesheet('decor_sheet', './assets/sprites/decor_sheet.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('decor_2', './assets/sprites/decor_sheet_2.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('trees_sheet', './assets/sprites/trees_sheet.png', { frameWidth: 48, frameHeight: 64 });
+    this.load.spritesheet('structures_sheet', './assets/sprites/structures_sheet.png', { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('emotes_sheet', './assets/sprites/emotes_sheet.png', { frameWidth: 16, frameHeight: 16 });
     this.load.spritesheet('props_extra', './assets/sprites/props_extra.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('critters_sheet', './assets/sprites/critters_sheet.png', { frameWidth: 16, frameHeight: 16 });
+    this.load.spritesheet('critters_extra', './assets/sprites/critters_extra.png', { frameWidth: 16, frameHeight: 16 });
 
     this.load.image('tree_oak', './assets/sprites/tree_oak.png');
     this.load.image('bush_moss', './assets/sprites/bush_moss.png');

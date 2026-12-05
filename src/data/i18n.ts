@@ -158,6 +158,24 @@ const EN = {
   touchOff: 'OFF',
   petAction: 'PET ♥',
   catchAction: 'NET ★',
+  // Sanctuary zones & decor catalog categories
+  zoneMeadow: 'MEADOW',
+  zoneCottage: 'COTTAGE',
+  zoneOrchard: 'ORCHARD',
+  zoneCove: 'PINE COVE',
+  zoneCreek: 'CREEK',
+  catAll: 'ALL',
+  catCozy: 'COZY',
+  catNature: 'NATURE',
+  catWater: 'WATER',
+  catFun: 'FUN',
+  flipDecor: 'FLIP',
+  cottageToast: 'Cozy kettle whistles! +8g',
+  bridgeToast: 'Wooden planks creak happily!',
+  archToast: 'Petals bless your paws! +5g',
+  cottageGreet: 'Warm tea & purrs! +5g',
+  onsenGreet: 'Steamy onsen paws! +4♥',
+  archGreet: 'Lucky blossom wish! +3g',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -320,6 +338,24 @@ const VI: Record<I18nKey, string> = {
   touchOff: 'TẮT',
   petAction: 'NỰNG ♥',
   catchAction: 'VỢT ★',
+  // Sanctuary zones & decor catalog categories
+  zoneMeadow: 'BÃI CỎ',
+  zoneCottage: 'NHÀ MÈO',
+  zoneOrchard: 'VƯỜN HOA',
+  zoneCove: 'VỊNH THÔNG',
+  zoneCreek: 'BẾN SUỐI',
+  catAll: 'TẤT CẢ',
+  catCozy: 'ẤM CÚNG',
+  catNature: 'CÂY HOA',
+  catWater: 'BÊN AO',
+  catFun: 'VUI NHỘN',
+  flipDecor: 'LẬT',
+  cottageToast: 'Ấm trà reo ấm áp! +8g',
+  bridgeToast: 'Cầu gỗ kêu cót két vui tai!',
+  archToast: 'Hoa đào ban lộc cho mèo! +5g',
+  cottageGreet: 'Trà ấm & tiếng gừ! +5g',
+  onsenGreet: 'Tắm suối nóng êm chân! +4♥',
+  archGreet: 'Điều ước hoa nở! +3g',
 };
 
 export function t(lang: Lang, key: I18nKey): string {

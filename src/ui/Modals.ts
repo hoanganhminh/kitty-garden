@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { ACHIEVEMENTS } from '../data/achievements.ts';
 import { CAT_BREEDS, CAT_BREED_MAP, type CatBreedId } from '../data/cats.ts';
 import { HATS, TRAILS, WEAPONS } from '../data/cosmetics.ts';
-import { DECOR_CATALOG } from '../data/decor.ts';
+import { DECOR_CATALOG, type DecorCategory } from '../data/decor.ts';
 import { FISH_CATALOG, FISH_MAP, RARITY_COLOR } from '../data/fish.ts';
 import { t } from '../data/i18n.ts';
 import { sound } from '../audio/SoundEngine.ts';
@@ -21,6 +21,7 @@ import {
   makeNineSlicePanel,
   makePixelText,
   makeWoodButton,
+  sanitizePixelText,
 } from './PixelUi.ts';
 
 export type ModalKind = 'wardrobe' | 'cats' | 'decor' | 'fishdex' | 'achievements' | 'settings';
@@ -31,6 +32,8 @@ export class ModalController {
   private activeKind: ModalKind | null = null;
   private wardrobeTab: 'hat' | 'weapon' | 'trail' = 'hat';
   private wardrobePage = 0;
+  private decorCategory: 'all' | DecorCategory = 'all';
+  private decorPage = 0;
   private catsPage = 0;
   private fishPage = 0;
   private achPage = 0;
@@ -193,32 +196,144 @@ export class ModalController {
   private renderDecor(root: Phaser.GameObjects.Container, x: number, y: number): void {
     const s = this.scene;
     const lang = store.state.settings.lang;
+    const ownedCount = store.state.ownedDecor.length;
     const placedCount = store.state.placedDecor.length;
 
+    const filtered =
+      this.decorCategory === 'all'
+        ? DECOR_CATALOG
+        : DECOR_CATALOG.filter((d) => d.category === this.decorCategory);
+    const ITEMS_PER_PAGE = 8;
+    const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
+    this.decorPage = Phaser.Math.Clamp(this.decorPage, 0, totalPages - 1);
+    const pageItems = filtered.slice(this.decorPage * ITEMS_PER_PAGE, (this.decorPage + 1) * ITEMS_PER_PAGE);
+
+    // Top sub-bar: 5 even-width category filter pills (>=7px inner padding/side in EN & VI, size 13, letterSpacing 0)
+    const barY = y + 7;
+    const filterPills: {
+      id: 'all' | DecorCategory;
+      label: string;
+      cx: number;
+      w: number;
+      fill: number;
+      hover: number;
+    }[] = [
+      { id: 'all', label: t(lang, 'catAll'), cx: x + 26, w: 52, fill: 0x3f7a4c, hover: 0x529960 },
+      { id: 'cozy', label: t(lang, 'catCozy'), cx: x + 85, w: 58, fill: 0x8c562e, hover: 0xa86b3a },
+      { id: 'nature', label: t(lang, 'catNature'), cx: x + 147, w: 58, fill: 0x3a6f47, hover: 0x4c8d5c },
+      { id: 'water', label: t(lang, 'catWater'), cx: x + 206, w: 52, fill: 0x2f6378, hover: 0x3f809b },
+      { id: 'fun', label: t(lang, 'catFun'), cx: x + 267, w: 62, fill: 0x754566, hover: 0x91577f },
+    ];
+    for (const fp of filterPills) {
+      const isAct = this.decorCategory === fp.id;
+      root.add(
+        makeWoodButton(s, {
+          x: fp.cx,
+          y: barY,
+          w: fp.w,
+          h: 16,
+          label: fp.label,
+          fontSize: 6,
+          fillHex: isAct ? fp.fill : 0x4a322c,
+          hoverHex: isAct ? fp.hover : 0x634338,
+          borderHex: isAct ? 0xf5c242 : 0x8c5a37,
+          textColor: isAct ? '#fff8e2' : '#e6d7be',
+          onClick: () => {
+            if (this.decorCategory !== fp.id || this.decorPage !== 0) {
+              this.decorCategory = fp.id;
+              this.decorPage = 0;
+              this.render();
+            }
+          },
+        }),
+      );
+    }
+
+    // Crisp right-aligned ◀ 1/3 ▶ pager (x+335..x+403, drop shadow flush at x+404)
+    const canPage = totalPages > 1;
     root.add(
-      fitPixelText(
-        makePixelText(
-          s,
-          x + 2,
-          y + 6,
-          `${t(lang, 'decor')}: ${store.state.ownedDecor.length}/${DECOR_CATALOG.length}  •  ${t(lang, 'placed')}: ${placedCount}  •  ${t(lang, 'decorHint')}`,
-          { color: '#ffe28a', originX: 0, originY: 0.5 },
-        ),
-        400,
-        9,
-      ),
+      makeWoodButton(s, {
+        x: x + 345,
+        y: barY,
+        w: 20,
+        h: 16,
+        label: '◀',
+        fontSize: 6,
+        fillHex: canPage ? 0x5c3a28 : 0x382a2a,
+        hoverHex: canPage ? 0x7d5034 : 0x382a2a,
+        borderHex: canPage ? 0xb57c49 : 0x5e4a44,
+        textColor: canPage ? '#fff5db' : '#8c7d78',
+        onClick: () => {
+          if (!canPage) return;
+          this.decorPage = (this.decorPage - 1 + totalPages) % totalPages;
+          this.render();
+        },
+      }),
+    );
+    root.add(
+      makePixelText(s, x + 369, barY, `${this.decorPage + 1}/${totalPages}`, {
+        font: 'pixel_sm_outline',
+        size: 13,
+        color: canPage ? '#ffe794' : '#b8a894',
+        originX: 0.5,
+        originY: 0.5,
+        letterSpacing: 0,
+      }),
+    );
+    root.add(
+      makeWoodButton(s, {
+        x: x + 393,
+        y: barY,
+        w: 20,
+        h: 16,
+        label: '▶',
+        fontSize: 6,
+        fillHex: canPage ? 0x5c3a28 : 0x382a2a,
+        hoverHex: canPage ? 0x7d5034 : 0x382a2a,
+        borderHex: canPage ? 0xb57c49 : 0x5e4a44,
+        textColor: canPage ? '#fff5db' : '#8c7d78',
+        onClick: () => {
+          if (!canPage) return;
+          this.decorPage = (this.decorPage + 1) % totalPages;
+          this.render();
+        },
+      }),
     );
 
+    // Bottom flavor & summary ribbon (updates dynamically when hovering any decor card; max VI quote 332px <= 404px)
+    const ribG = s.add.graphics();
+    ribG.fillStyle(0x1a111c, 0.78);
+    ribG.fillRect(x, y + 162, 404, 14);
+    ribG.fillStyle(0x6e4a35, 0.85);
+    ribG.fillRect(x, y + 162, 404, 1);
+    root.add(ribG);
+
+    const defaultRibbon = sanitizePixelText(
+      `${t(lang, 'decor')}: ${ownedCount}/${DECOR_CATALOG.length} • ${t(lang, 'placed')}: ${placedCount} • ${t(lang, 'decorHint')}`,
+    );
+    const ribbonTxt = makePixelText(s, x + 202, y + 169, defaultRibbon, {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#ffe28a',
+      originX: 0.5,
+      originY: 0.5,
+      letterSpacing: 0,
+    });
+    root.add(ribbonTxt);
+
+    // 2 cols × 4 rows grid (8 items/page => 3 exact pages for all 24 decorations!)
     const cols = 2;
-    const cw = 198;
-    const ch = 36;
-    DECOR_CATALOG.forEach((d, idx) => {
+    const cw = 200;
+    const ch = 33;
+    pageItems.forEach((d, idx) => {
       const col = idx % cols;
       const row = Math.floor(idx / cols);
-      const cx = x + col * (cw + 8);
-      const cy = y + 16 + row * (ch + 4);
+      const cx = x + col * (cw + 4);
+      const cy = y + 19 + row * (ch + 3);
       const owned = store.state.ownedDecor.includes(d.id);
-      const isPlaced = store.state.placedDecor.some((p) => p.id === d.id);
+      const placedEntry = store.state.placedDecor.find((p) => p.id === d.id);
+      const isPlaced = placedEntry !== undefined;
+      const isFlipped = Boolean(placedEntry?.flipX);
       const canBuy = store.state.coins >= d.cost;
 
       const cg = s.add.graphics();
@@ -226,68 +341,143 @@ export class ModalController {
       cg.fillRect(cx, cy, cw, ch);
       cg.fillStyle(isPlaced ? 0x35533b : owned ? 0x3f2f35 : 0x261d24, 1);
       cg.fillRect(cx + 1, cy + 1, cw - 2, ch - 2);
+      // Subtle recessed preview slot for razor-sharp 1:1 32×32 decor sprite
+      cg.fillStyle(0x160f1a, 0.36);
+      cg.fillRect(cx + 2, cy + 1, 31, ch - 2);
       if (isPlaced) {
         cg.lineStyle(1, 0xf5c242, 0.95);
         cg.strokeRect(cx + 0.5, cy + 0.5, cw - 1, ch - 1);
       }
       root.add(cg);
 
-      const spr = s.add.image(cx + 19, cy + 18, 'decor_sheet', d.frame).setScale(0.95);
-      if (!owned) spr.setTint(0x7c7080);
-      root.add(spr);
+      // BootScene loads original 8 under 'decor_sheet' (fallback 'decor') and expansion 16 under 'decor_2'
+      const sheetKey =
+        d.sheet === 'decor_2'
+          ? 'decor_2'
+          : s.textures.exists('decor_sheet')
+            ? 'decor_sheet'
+            : 'decor';
+      if (s.textures.exists(sheetKey)) {
+        const spr = s.add.image(cx + 18, cy + 17, sheetKey, d.frame).setScale(1).setFlipX(isFlipped);
+        if (!owned) spr.setTint(0x7c7080);
+        root.add(spr);
+      }
+
+      // Hover zone across preview + text (stops cleanly before action buttons so clicks never collide)
+      const hoverW = owned && placedEntry ? 122 : 145;
+      const hoverZone = s.add
+        .rectangle(cx + 1 + hoverW / 2, cy + Math.floor(ch / 2), hoverW, ch - 2, 0x000000, 0)
+        .setInteractive();
+      hoverZone.on('pointerover', () => {
+        if (!ribbonTxt.active) return;
+        ribbonTxt.setText(sanitizePixelText(`“${lang === 'vi' ? d.flavorVi : d.flavor}”`)).setTint(0xfff0c8);
+      });
+      hoverZone.on('pointerout', () => {
+        if (!ribbonTxt.active) return;
+        ribbonTxt.setText(defaultRibbon).setTint(0xffe28a);
+      });
+      root.add(hoverZone);
 
       root.add(
-        fitPixelText(
-          makePixelText(s, cx + 38, cy + 10, lang === 'vi' ? d.nameVi : d.name, {
-            color: isPlaced ? '#ffe794' : '#fff2d8',
-            originX: 0,
-            originY: 0.5,
-          }),
-          104,
-          9,
-        ),
-      );
-      root.add(
-        fitPixelText(
-          makePixelText(
-            s,
-            cx + 38,
-            cy + 24,
-            `+${d.moodBonus} ♥ • ${d.interaction.toUpperCase()}${d.hasGlow ? ' ✨' : ''}`,
-            { color: '#c4e3b8', originX: 0, originY: 0.5 },
-          ),
-          104,
-          9,
-        ),
-      );
-
-      const btnLabel = isPlaced ? t(lang, 'hide') : owned ? t(lang, 'place') : `${d.cost}g`;
-      root.add(
-        makeWoodButton(s, {
-          x: cx + cw - 28,
-          y: cy + 18,
-          w: 48,
-          h: 19,
-          label: btnLabel,
-          fontSize: 6,
-          fillHex: isPlaced ? 0x5c4b3a : owned ? 0x3b7854 : canBuy ? 0x8f6624 : 0x3e3236,
-          hoverHex: isPlaced ? 0x7a624a : owned ? 0x4d996d : canBuy ? 0xb5812e : 0x3e3236,
-          borderHex: isPlaced || canBuy ? 0xf5c242 : 0x6b514a,
-          onClick: () => {
-            const res = store.buyOrToggleDecor(d.id, d.cost, d.slotX, d.slotY);
-            if (res.ok) {
-              if (res.bought) {
-                sound.coin();
-                spawnParticleBurst(s, cx + 19, cy + 18, 2, 7, 0xffe478, 28, 2500);
-              } else {
-                sound.uiClick();
-              }
-              this.onMutate?.();
-              this.render();
-            }
-          },
+        makePixelText(s, cx + 35, cy + 9, lang === 'vi' ? d.nameVi : d.name, {
+          font: 'pixel_sm_outline',
+          size: 13,
+          color: isPlaced ? '#ffe794' : '#fff2d8',
+          originX: 0,
+          originY: 0.5,
+          letterSpacing: 0,
         }),
       );
+      root.add(
+        makePixelText(
+          s,
+          cx + 35,
+          cy + 23,
+          `+${d.moodBonus} ♥ • ${d.interaction.toUpperCase()}${d.hasGlow ? ' ✨' : ''}`,
+          {
+            font: 'pixel_sm_outline',
+            size: 13,
+            color: '#c4e3b8',
+            originX: 0,
+            originY: 0.5,
+            letterSpacing: 0,
+          },
+        ),
+      );
+
+      if (owned && placedEntry) {
+        // Side-by-side even-pixel FLIP/LẬT + HIDE/CẤT buttons (h=18 fits full 13px VI diacritics cleanly!)
+        root.add(
+          makeWoodButton(s, {
+            x: cx + 142,
+            y: cy + 16,
+            w: 34,
+            h: 18,
+            label: t(lang, 'flipDecor'),
+            fontSize: 6,
+            fillHex: isFlipped ? 0x2e6e7a : 0x3b4859,
+            hoverHex: isFlipped ? 0x3c8c9c : 0x4f6178,
+            borderHex: isFlipped ? 0x9ce2f2 : 0x88adc2,
+            textColor: isFlipped ? '#ffe994' : '#e6f4fa',
+            onClick: () => {
+              if (store.toggleDecorFlip(d.id) !== null) {
+                sound.uiClick();
+                this.onMutate?.();
+                this.render();
+              }
+            },
+          }),
+        );
+        root.add(
+          makeWoodButton(s, {
+            x: cx + 179,
+            y: cy + 16,
+            w: 34,
+            h: 18,
+            label: t(lang, 'hide'),
+            fontSize: 6,
+            fillHex: 0x5c4b3a,
+            hoverHex: 0x7a624a,
+            borderHex: 0xf5c242,
+            onClick: () => {
+              const res = store.buyOrToggleDecor(d.id, d.cost, d.slotX, d.slotY);
+              if (res.ok) {
+                sound.uiClick();
+                this.onMutate?.();
+                this.render();
+              }
+            },
+          }),
+        );
+      } else {
+        const btnLabel = isPlaced ? t(lang, 'hide') : owned ? t(lang, 'place') : `${d.cost}g`;
+        root.add(
+          makeWoodButton(s, {
+            x: cx + 172,
+            y: cy + 16,
+            w: 48,
+            h: 18,
+            label: btnLabel,
+            fontSize: 6,
+            fillHex: isPlaced ? 0x5c4b3a : owned ? 0x3b7854 : canBuy ? 0x8f6624 : 0x3e3236,
+            hoverHex: isPlaced ? 0x7a624a : owned ? 0x4d996d : canBuy ? 0xb5812e : 0x3e3236,
+            borderHex: isPlaced || owned || canBuy ? 0xf5c242 : 0x6b514a,
+            onClick: () => {
+              const res = store.buyOrToggleDecor(d.id, d.cost, d.slotX, d.slotY);
+              if (res.ok) {
+                if (res.bought) {
+                  sound.coin();
+                  spawnParticleBurst(s, cx + 18, cy + 17, 2, 7, 0xffe478, 28, 2500);
+                } else {
+                  sound.uiClick();
+                }
+                this.onMutate?.();
+                this.render();
+              }
+            },
+          }),
+        );
+      }
     });
   }
 
@@ -1489,10 +1679,10 @@ export class ModalController {
     divG.fillRect(x + 6, y + 129, 392, 1);
     root.add(divG);
 
-    // Story Replay row: PROLOGUE | CH.2 | CH.3 | CH.4 | ENDING (generous widths => native 13px, letterSpacing: 0!)
+    // Story Replay row: PROLOGUE | CH.2 | CH.3 | CH.4 | ENDING (STORY:=33px, TRUYỆN:=38px -> 21px/16px gap before x+60!)
     const sy = y + 140;
     root.add(
-      makePixelText(s, x + 8, sy, `${t(lang, 'story')}:`, {
+      makePixelText(s, x + 6, sy, `${t(lang, 'story')}:`, {
         font: 'pixel_sm_outline',
         size: 13,
         color: '#ffd57a',

@@ -6,7 +6,7 @@ import { ACHIEVEMENTS } from '../src/data/achievements.ts';
 import { BENTO_CATALOG } from '../src/data/bento.ts';
 import { CAT_BREEDS } from '../src/data/cats.ts';
 import { HATS, HAT_MAP, TRAILS, WEAPONS, WEAPON_MAP } from '../src/data/cosmetics.ts';
-import { DECOR_CATALOG } from '../src/data/decor.ts';
+import { DECOR_CATALOG, DECOR_FRAME_MAP, DECOR_MAP, type DecorCategory } from '../src/data/decor.ts';
 import { BAITS, FISH_CATALOG, FISH_MAP, FISHING_SPOTS, RODS } from '../src/data/fish.ts';
 import { t, type I18nKey } from '../src/data/i18n.ts';
 import { CHAPTERS, ENEMIES, STAGES } from '../src/data/stages.ts';
@@ -24,9 +24,17 @@ import {
 import { evaluateAchievements } from '../src/systems/achievements.ts';
 import { stepBoids, type Boid } from '../src/systems/boids.ts';
 import {
+  GARDEN_ZONES,
+  SANCTUARY_H,
+  SANCTUARY_W,
+  VIEW_H,
+  VIEW_W,
   ZOOM_LEVELS,
   canTriggerInteract,
+  computeDeadzoneFollow,
   computeZoomScroll,
+  getZoneAtPoint,
+  nextGardenZone,
   nextZoomLevel,
   stepZoomByWheel,
 } from '../src/systems/cameraZoom.ts';
@@ -68,6 +76,10 @@ import {
   stepReelMiniGame,
 } from '../src/systems/fishingSim.ts';
 import {
+  DECOR_MAX_X,
+  DECOR_MAX_Y,
+  DECOR_MIN_X,
+  DECOR_MIN_Y,
   addCaughtFish,
   applyFireflyResult,
   applyTreasureLoot,
@@ -84,6 +96,7 @@ import {
   petCat,
   recruitCat,
   sellAllFish,
+  togglePlacedDecorFlip,
   xpNeededForLevel,
 } from '../src/systems/gameState.ts';
 import { createGrassTuft, stepGrassTufts } from '../src/systems/grassPhysics.ts';
@@ -586,9 +599,9 @@ describe('Tall Grass Secrets', () => {
 });
 
 describe('Garden Decor Catalog & Sprint 3 Achievements', () => {
-  it('validates 8 decor items with unique frames 0..7, EN/VI text, and spots outside pond ellipse', () => {
-    expect(DECOR_CATALOG).toHaveLength(8);
-    const frames = new Set<number>();
+  it('validates 24 decor items with unique sheet:frame indices, EN/VI text, and spots outside pond ellipse', () => {
+    expect(DECOR_CATALOG).toHaveLength(24);
+    const sheetFrames = new Set<string>();
     const pondCx = 332;
     const pondCy = 148;
     const pondRx = 82;
@@ -597,8 +610,9 @@ describe('Garden Decor Catalog & Sprint 3 Achievements', () => {
     for (const d of DECOR_CATALOG) {
       expect(Number.isInteger(d.frame)).toBe(true);
       expect(d.frame).toBeGreaterThanOrEqual(0);
-      expect(d.frame).toBeLessThanOrEqual(7);
-      frames.add(d.frame);
+      const maxFrame = d.sheet === 'decor' ? 7 : 15;
+      expect(d.frame, `decor ${d.id} frame <= ${maxFrame}`).toBeLessThanOrEqual(maxFrame);
+      sheetFrames.add(`${d.sheet}:${d.frame}`);
 
       expect(d.name.trim().length, `decor ${d.id} name`).toBeGreaterThan(0);
       expect(d.nameVi.trim().length, `decor ${d.id} nameVi`).toBeGreaterThan(0);
@@ -609,7 +623,7 @@ describe('Garden Decor Catalog & Sprint 3 Achievements', () => {
         Math.pow((d.slotX - pondCx) / pondRx, 2) + Math.pow((d.slotY - pondCy) / pondRy, 2);
       expect(normDistSq, `decor ${d.id} outside pond`).toBeGreaterThan(1);
     }
-    expect(frames.size).toBe(8);
+    expect(sheetFrames.size).toBe(24);
   });
 
   it('buys, toggles, moves decor and unlocks decor_cozy, grass_explorer, and firefly_ace', () => {
@@ -1630,6 +1644,202 @@ describe('Sprint 12 Bespoke Biomes, Chapter Story Arcs & Boss Banter', () => {
       const full = join(rootDir, rel);
       expect(existsSync(full), `missing asset: ${rel}`).toBe(true);
       expect(statSync(full).size, `empty asset: ${rel}`).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('Sprint 13 4-Zone Woodland Sanctuary, Camera & 24-Item Decor Expansion', () => {
+  const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+  it('covers exact frames 0..7 on decor and 0..15 on decor_2 with valid categories, maps & 0 missing BMFont glyphs', () => {
+    const validCategories = new Set<DecorCategory>(['cozy', 'nature', 'water', 'fun']);
+    const sheet1 = DECOR_CATALOG.filter((d) => d.sheet === 'decor');
+    const sheet2 = DECOR_CATALOG.filter((d) => d.sheet === 'decor_2');
+
+    expect(DECOR_CATALOG).toHaveLength(24);
+    expect(sheet1).toHaveLength(8);
+    expect(sheet2).toHaveLength(16);
+    expect(sheet1.map((d) => d.frame).sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(sheet2.map((d) => d.frame).sort((a, b) => a - b)).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+    ]);
+
+    expect(Object.keys(DECOR_MAP)).toHaveLength(24);
+    expect(Object.keys(DECOR_FRAME_MAP)).toHaveLength(24);
+
+    // Load BMFont glyph IDs from all 3 bitmap fonts
+    const fontFiles = ['pixel_sm_outline.xml', 'pixel_sm_plain.xml', 'pixel_lg_outline.xml'] as const;
+    const fontSets = fontFiles.map((fileName) => {
+      const xml = readFileSync(join(rootDir, 'public', 'assets', 'fonts', fileName), 'utf8');
+      const ids = new Set<number>();
+      for (const m of xml.matchAll(/<char\s+id="(\d+)"/g)) {
+        ids.add(Number(m[1]));
+      }
+      return { fileName, ids };
+    });
+
+    const missing: string[] = [];
+    for (const d of DECOR_CATALOG) {
+      expect(validCategories.has(d.category), `decor ${d.id} category`).toBe(true);
+      expect(DECOR_MAP[d.id]).toBe(d);
+      expect(DECOR_FRAME_MAP[d.id]).toEqual({ sheet: d.sheet, frame: d.frame });
+
+      for (const field of [d.name, d.nameVi, d.flavor, d.flavorVi]) {
+        for (const ch of field.normalize('NFC')) {
+          const cp = ch.codePointAt(0)!;
+          if (cp === 10 || cp === 13 || cp === 9 || cp > 0xffff) continue;
+          for (const font of fontSets) {
+            if (!font.ids.has(cp)) {
+              missing.push(`${font.fileName}:${d.id}:${ch}(U+${cp.toString(16).toUpperCase().padStart(4, '0')})`);
+            }
+          }
+        }
+      }
+    }
+    expect(missing, 'missing BMFont glyphs in DECOR_CATALOG').toEqual([]);
+  });
+
+  it('defines 960x540 sanctuary dimensions, 4 unique GARDEN_ZONES, quadrant lookup & zone cycling', () => {
+    expect(SANCTUARY_W).toBe(960);
+    expect(SANCTUARY_H).toBe(540);
+    expect(GARDEN_ZONES).toHaveLength(4);
+
+    const ids = GARDEN_ZONES.map((z) => z.id);
+    expect(new Set(ids).size).toBe(4);
+    expect(ids).toEqual(['meadow', 'orchard', 'cottage', 'cove']);
+
+    // Quadrant lookup & boundaries
+    expect(getZoneAtPoint(0, 0)).toBe('meadow');
+    expect(getZoneAtPoint(240, 135)).toBe('meadow');
+    expect(getZoneAtPoint(479, 269)).toBe('meadow');
+    expect(getZoneAtPoint(480, 0)).toBe('orchard');
+    expect(getZoneAtPoint(720, 135)).toBe('orchard');
+    expect(getZoneAtPoint(959, 269)).toBe('orchard');
+    expect(getZoneAtPoint(0, 270)).toBe('cottage');
+    expect(getZoneAtPoint(240, 405)).toBe('cottage');
+    expect(getZoneAtPoint(479, 539)).toBe('cottage');
+    expect(getZoneAtPoint(480, 270)).toBe('cove');
+    expect(getZoneAtPoint(720, 405)).toBe('cove');
+    expect(getZoneAtPoint(959, 539)).toBe('cove');
+
+    // Cycling all 4 zones returns to meadow
+    const z1 = nextGardenZone('meadow');
+    const z2 = nextGardenZone(z1.id);
+    const z3 = nextGardenZone(z2.id);
+    const z4 = nextGardenZone(z3.id);
+    expect([z1.id, z2.id, z3.id, z4.id]).toEqual(['orchard', 'cottage', 'cove', 'meadow']);
+  });
+
+  it('clamps computeZoomScroll inside [0, 960] x [0, 540] at zoom = 1, 1.5, 2 with zero -0', () => {
+    const samplePoints = [
+      [-500, -500],
+      [0, 0],
+      [240, 135],
+      [480, 270],
+      [720, 405],
+      [960, 540],
+      [1500, 1200],
+    ] as const;
+
+    for (const zoom of [1, 1.5, 2]) {
+      const visW = VIEW_W / zoom;
+      const visH = VIEW_H / zoom;
+      for (const [fx, fy] of samplePoints) {
+        const res = computeZoomScroll(fx, fy, zoom, VIEW_W, VIEW_H, SANCTUARY_W, SANCTUARY_H);
+        expect(Object.is(res.scrollX, -0), `scrollX -0 at zoom=${zoom}`).toBe(false);
+        expect(Object.is(res.scrollY, -0), `scrollY -0 at zoom=${zoom}`).toBe(false);
+
+        const centerX = res.scrollX + VIEW_W * 0.5;
+        const centerY = res.scrollY + VIEW_H * 0.5;
+        const left = centerX - visW * 0.5;
+        const right = centerX + visW * 0.5;
+        const top = centerY - visH * 0.5;
+        const bottom = centerY + visH * 0.5;
+        expect(left, `left>=0 z=${zoom} f=(${fx},${fy})`).toBeGreaterThanOrEqual(-1e-6);
+        expect(right, `right<=960 z=${zoom} f=(${fx},${fy})`).toBeLessThanOrEqual(SANCTUARY_W + 1e-6);
+        expect(top, `top>=0 z=${zoom} f=(${fx},${fy})`).toBeGreaterThanOrEqual(-1e-6);
+        expect(bottom, `bottom<=540 z=${zoom} f=(${fx},${fy})`).toBeLessThanOrEqual(SANCTUARY_H + 1e-6);
+      }
+    }
+
+    // Exact corner scroll verification at zoom = 1
+    expect(computeZoomScroll(0, 0, 1, VIEW_W, VIEW_H, SANCTUARY_W, SANCTUARY_H)).toEqual({
+      scrollX: 0,
+      scrollY: 0,
+    });
+    expect(computeZoomScroll(960, 540, 1, VIEW_W, VIEW_H, SANCTUARY_W, SANCTUARY_H)).toEqual({
+      scrollX: 480,
+      scrollY: 270,
+    });
+  });
+
+  it('keeps computeDeadzoneFollow still inside deadzone and tracks smoothly outside deadzone', () => {
+    // Strictly inside and on deadzone borders (default deadX=48, deadY=26)
+    expect(computeDeadzoneFollow(240, 135, 240, 135)).toEqual({ x: 240, y: 135 });
+    expect(computeDeadzoneFollow(240, 135, 270, 150)).toEqual({ x: 240, y: 135 });
+    expect(computeDeadzoneFollow(240, 135, 288, 161)).toEqual({ x: 240, y: 135 });
+    expect(computeDeadzoneFollow(240, 135, 192, 109)).toEqual({ x: 240, y: 135 });
+
+    // Outside deadzone tracks by exact excess distance
+    expect(computeDeadzoneFollow(240, 135, 310, 135)).toEqual({ x: 262, y: 135 });
+    expect(computeDeadzoneFollow(240, 135, 170, 135)).toEqual({ x: 218, y: 135 });
+    expect(computeDeadzoneFollow(240, 135, 240, 180)).toEqual({ x: 240, y: 154 });
+    expect(computeDeadzoneFollow(240, 135, 240, 80)).toEqual({ x: 240, y: 106 });
+
+    // Custom deadzone & no -0
+    const zero = computeDeadzoneFollow(-0, -0, 5, -5, 10, 10);
+    expect(Object.is(zero.x, -0)).toBe(false);
+    expect(Object.is(zero.y, -0)).toBe(false);
+    expect(zero).toEqual({ x: 0, y: 0 });
+  });
+
+  it('toggles placed decor flipX and preserves flipX & clamps coordinates [24..936]x[36..504] on deserialize', () => {
+    expect(DECOR_MIN_X).toBe(24);
+    expect(DECOR_MAX_X).toBe(936);
+    expect(DECOR_MIN_Y).toBe(36);
+    expect(DECOR_MAX_Y).toBe(504);
+
+    const s = createInitialGameState();
+    expect(togglePlacedDecorFlip(s, 'nonexistent_decor')).toBeNull();
+
+    s.coins = 500;
+    buyOrToggleDecor(s, 'hammock', 65, 620, 390);
+    expect(s.placedDecor.find((p) => p.id === 'hammock')?.flipX).toBeUndefined();
+
+    // Toggle undefined/false -> true -> false
+    expect(togglePlacedDecorFlip(s, 'hammock')).toBe(true);
+    expect(s.placedDecor.find((p) => p.id === 'hammock')?.flipX).toBe(true);
+    expect(togglePlacedDecorFlip(s, 'hammock')).toBe(false);
+    expect(s.placedDecor.find((p) => p.id === 'hammock')?.flipX).toBe(false);
+    expect(togglePlacedDecorFlip(s, 'hammock')).toBe(true);
+
+    // Deserialize preserves flipX (true/false/omitted) and clamps out-of-bounds coordinates
+    const payload = JSON.stringify({
+      placedDecor: [
+        { id: 'hammock', x: -50, y: 10, flipX: true },
+        { id: 'birdbath', x: 1200, y: 900, flipX: false },
+        { id: 'mini_windmill', x: 700.4, y: 410.6 },
+      ],
+    });
+    const restored = deserializeState(payload);
+    expect(restored.placedDecor).toEqual([
+      { id: 'hammock', x: 24, y: 36, flipX: true },
+      { id: 'birdbath', x: 936, y: 504, flipX: false },
+      { id: 'mini_windmill', x: 700, y: 411 },
+    ]);
+  });
+
+  it('verifies all 4 Sprint 13 binary-alpha pixel sprite sheets exist on disk and are non-empty', () => {
+    const sheets = [
+      'trees_sheet.png',
+      'structures_sheet.png',
+      'decor_sheet_2.png',
+      'critters_extra.png',
+    ] as const;
+    for (const file of sheets) {
+      const full = join(rootDir, 'public', 'assets', 'sprites', file);
+      expect(existsSync(full), `missing sprite sheet: ${file}`).toBe(true);
+      expect(statSync(full).size, `empty sprite sheet: ${file}`).toBeGreaterThan(0);
     }
   });
 });

@@ -102,6 +102,28 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "03_garden.png"))
             print("Saved 03_garden.png")
 
+            # Capture remaining 3 sanctuary quadrants (Orchard, Cottage Hill w/ lit windows, Tide Cove) then reset to Meadow
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.jumpZone && window.__kittyDebug.jumpZone('orchard')")
+            page.wait_for_timeout(280)
+            page.screenshot(path=str(OUT_DIR / "20_garden_orchard.png"))
+            print("Saved 20_garden_orchard.png")
+
+            page.evaluate(
+                "window.__kittyDebug && window.__kittyDebug.toggleCottageLit && window.__kittyDebug.toggleCottageLit(true);"
+                "window.__kittyDebug && window.__kittyDebug.jumpZone && window.__kittyDebug.jumpZone('cottage')"
+            )
+            page.wait_for_timeout(280)
+            page.screenshot(path=str(OUT_DIR / "21_garden_cottage.png"))
+            print("Saved 21_garden_cottage.png")
+
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.jumpZone && window.__kittyDebug.jumpZone('cove')")
+            page.wait_for_timeout(280)
+            page.screenshot(path=str(OUT_DIR / "22_garden_cove.png"))
+            print("Saved 22_garden_cove.png")
+
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.jumpZone && window.__kittyDebug.jumpZone('meadow')")
+            page.wait_for_timeout(220)
+
             # Garden 2x camera zoom capture (verify crisp world zoom + fixed 1:1 HUD on uiCam!)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.setZoom && window.__kittyDebug.setZoom(2)")
             page.wait_for_timeout(280)
@@ -131,11 +153,17 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "04_wardrobe.png"))
             print("Saved 04_wardrobe.png")
 
-            # Open Decor shop modal
+            # Open Decor shop modal (page 1/3)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.openModal('decor')")
             page.wait_for_timeout(350)
             page.screenshot(path=str(OUT_DIR / "04b_decor.png"))
             print("Saved 04b_decor.png")
+
+            # Click right pager ▶ button in Decor modal (virtual px=28, x=38, x+393=431, y=54+7=61 -> viewport 862, 122)
+            page.mouse.click(862, 122)
+            page.wait_for_timeout(260)
+            page.screenshot(path=str(OUT_DIR / "04c_decor_page2.png"))
+            print("Saved 04c_decor_page2.png")
 
             # Open Daily Quests modal tab
             page.evaluate("window.__kittyDebug && window.__kittyDebug.openQuests && window.__kittyDebug.openQuests()")
@@ -304,7 +332,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 25 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 29 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 
