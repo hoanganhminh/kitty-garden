@@ -4,11 +4,14 @@ import { TRAIL_MAP } from '../data/cosmetics.ts';
 import { t } from '../data/i18n.ts';
 import { sound } from '../audio/SoundEngine.ts';
 import { spawnFloatingText, spawnParticleBurst } from '../fx/FloatingText.ts';
+import { attachAtmospherePostFX, updateAtmosphereUniforms, type CozyAtmospherePostFX } from '../fx/PixelShaders.ts';
 import { playSceneEnterTransition, transitionToScene, type TransitionStyle } from '../fx/PixelTransition.ts';
+import { WeatherLayer } from '../fx/WeatherLayer.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
 import { totalBagFishCount } from '../systems/gameState.ts';
 import { createGrassTuft, stepGrassTufts, type GrassPusher, type GrassTuftState } from '../systems/grassPhysics.ts';
 import { store } from '../systems/store.ts';
+import { getWeatherLabel, getWeatherMist, getWeatherWindMultiplier, nextWeather, type WeatherKind } from '../systems/weather.ts';
 import { ModalController, type ModalKind } from '../ui/Modals.ts';
 import { bindAchievementToast, createCatRig, drawWoodPanel, makeWoodButton, pixelTextStyle, type CatAvatarRig } from '../ui/PixelUi.ts';
 
@@ -55,6 +58,9 @@ export class GardenScene extends Phaser.Scene {
   private leaves: { img: Phaser.GameObjects.Image; vx: number; vy: number; phase: number }[] = [];
   private fireflies: { gfx: Phaser.GameObjects.Rectangle; baseX: number; baseY: number; phase: number }[] = [];
   private moodOverlay!: Phaser.GameObjects.Rectangle;
+  private atmoFx: CozyAtmospherePostFX | null = null;
+  private weatherLayer!: WeatherLayer;
+  private koiLeapTimer = 3.2;
   private modals!: ModalController;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -62,6 +68,8 @@ export class GardenScene extends Phaser.Scene {
   private fishTxt!: Phaser.GameObjects.Text;
   private squadTxt!: Phaser.GameObjects.Text;
   private hintTxt!: Phaser.GameObjects.Text;
+  private weatherBtnTxt!: Phaser.GameObjects.Text;
+  private moodBtnTxt!: Phaser.GameObjects.Text;
   private pondFishShadows: { angle: number; rx: number; ry: number; speed: number; color: number }[] = [];
   private unsubStore?: () => void;
 
@@ -103,7 +111,10 @@ export class GardenScene extends Phaser.Scene {
     });
 
     this.unsubStore = store.subscribe(() => this.refreshHud());
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.unsubStore?.());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.unsubStore?.();
+      sound.setRainAmbience(false);
+    });
     bindAchievementToast(this, (fn) => store.onAchievement(fn), () => store.state.settings.lang);
 
     this.cursors = this.input.keyboard!.createCursorKeys();
@@ -143,6 +154,16 @@ export class GardenScene extends Phaser.Scene {
       go: (sceneKey: string, payload?: object) => this.scene.start(sceneKey, payload),
       openModal: (m: ModalKind) => this.modals.open(m),
       closeModal: () => this.modals.close(),
+      setWeather: (w: WeatherKind) => {
+        store.updateSettings({ weather: w });
+        this.weatherLayer.setWeather(w);
+        sound.setRainAmbience(w === 'drizzle');
+      },
+      setLang: (lang: 'en' | 'vi') => {
+        store.updateSettings({ lang });
+        this.scene.restart();
+      },
+      leapKoi: () => this.triggerLeapingKoi(),
       petHero: () => {
         const h = this.actors.find((a) => a.isHero);
         if (h) this.handlePetCat(h);
@@ -271,7 +292,7 @@ export class GardenScene extends Phaser.Scene {
     this.add.image(240, 135, key).setDepth(0);
 
     // Subtle interactive Castle Road signpost at right exit
-    const gateSign = this.add.container(448, 108).setDepth(108);
+    const gateSign = this.add.container(440, 108).setDepth(108);
     const sg = this.add.graphics();
     sg.fillStyle(0x1c1420, 1);
     sg.fillRect(-2, -16, 4, 18);
@@ -279,7 +300,7 @@ export class GardenScene extends Phaser.Scene {
     sg.fillRect(-1, -15, 2, 16);
     drawWoodPanel(sg, -22, -26, 44, 14, 0x7a4d2f, 0xc78f54, 1);
     gateSign.add(sg);
-    gateSign.add(this.add.text(0, -19, 'CASTLE ▶', pixelTextStyle(5, '#ffe794', 2)).setOrigin(0.5));
+    gateSign.add(this.add.text(0, -19, t(store.state.settings.lang, 'castleSign'), pixelTextStyle(5, '#ffe794', 2)).setOrigin(0.5));
     const gateHit = this.add.rectangle(0, -12, 48, 28, 0, 0).setInteractive({ useHandCursor: true });
     gateHit.on('pointerup', () => {
       if (this.modals.isOpen()) return;
@@ -325,10 +346,10 @@ export class GardenScene extends Phaser.Scene {
 
     // Subtle floating "FISH" hover cue beside pond
     const badge = this.add
-      .text(POND_CX, POND_CY + POND_RY + 8, '🎣 CLICK POND TO FISH', pixelTextStyle(5, '#c7f0f2', 2))
+      .text(POND_CX, POND_CY + POND_RY + 8, t(store.state.settings.lang, 'clickPondHint'), pixelTextStyle(5, '#c7f0f2', 2))
       .setOrigin(0.5)
       .setDepth(18)
-      .setAlpha(0.82);
+      .setAlpha(0.86);
     this.tweens.add({ targets: badge, alpha: 0.45, duration: 1400, yoyo: true, repeat: -1 });
   }
 
@@ -522,15 +543,71 @@ export class GardenScene extends Phaser.Scene {
       this.fireflies.push({ gfx: rect, baseX: bx, baseY: by, phase: Math.random() * Math.PI * 2 });
     }
 
-    // Ambient sky mood tint + soft frame edge vignette
-    this.moodOverlay = this.add.rectangle(240, 135, 480, 270, 0xff9e5e, 0.1).setDepth(390);
+    // Dynamic Weather Layer (drizzle creates real pond ripples!)
+    const initialWeather = store.state.settings.weather;
+    this.weatherLayer = new WeatherLayer(this, {
+      depth: 388,
+      maxY: 238,
+      initialWeather,
+      mood: store.state.settings.skyMood === 'auto' ? 'sunset' : store.state.settings.skyMood,
+      onDropHit: (rx, ry) => {
+        if (this.isInsidePond(rx, ry, -4) && this.ripples.length < 18) {
+          this.ripples.push({ x: rx, y: ry, r: 1.5, maxR: 9 + Math.random() * 6, alpha: 0.72 });
+        }
+      },
+    });
+    sound.setRainAmbience(initialWeather === 'drizzle');
+
+    // WebGL GLSL PostFX (warm sunset / cool night color grade + soft vignette; safe Canvas fallback)
+    this.atmoFx = store.state.settings.shadersEnabled ? attachAtmospherePostFX(this) : null;
+
+    // Ambient sky mood tint + soft frame edge vignette (subtle backup when shader is off)
+    this.moodOverlay = this.add.rectangle(240, 135, 480, 270, 0xff9e5e, 0.08).setDepth(390);
     const vig = this.add.graphics().setDepth(392);
-    vig.fillStyle(0x130d19, 0.24);
-    vig.fillRect(0, 0, 480, 10);
+    vig.fillStyle(0x130d19, this.atmoFx ? 0.1 : 0.24);
+    vig.fillRect(0, 0, 480, 8);
     vig.fillRect(0, 224, 480, 46);
-    vig.fillRect(0, 0, 10, 270);
-    vig.fillRect(470, 0, 10, 270);
+    vig.fillRect(0, 0, 8, 270);
+    vig.fillRect(472, 0, 8, 270);
     this.updateSkyTint(0);
+  }
+
+  private triggerLeapingKoi(): void {
+    const startX = POND_CX + (Math.random() - 0.5) * 68;
+    const startY = POND_CY + (Math.random() - 0.5) * 24;
+    const dir = startX > POND_CX ? -1 : 1;
+    const endX = startX + dir * (22 + Math.random() * 14);
+    const fishFrame = Math.random() < 0.72 ? 7 : 11; // Imperial Koi or rare Golden Sardine glint!
+
+    this.ripples.push({ x: startX, y: startY, r: 2, maxR: 16, alpha: 0.85 });
+    spawnParticleBurst(this, startX, startY - 2, 3, 3, 0xe8f9ff, 14, 16);
+    sound.koiSplash();
+
+    const koi = this.add
+      .image(Math.round(startX), Math.round(startY), 'fish_sheet', fishFrame)
+      .setScale(0.75)
+      .setFlipX(dir < 0)
+      .setDepth(Math.round(startY) + 4);
+
+    const arc = { p: 0 };
+    this.tweens.add({
+      targets: arc,
+      p: 1,
+      duration: 560,
+      ease: 'Sine.InOut',
+      onUpdate: () => {
+        if (!koi.active) return;
+        const px = Phaser.Math.Linear(startX, endX, arc.p);
+        const py = startY - Math.sin(arc.p * Math.PI) * 20;
+        koi.setPosition(Math.round(px), Math.round(py));
+        koi.setAngle(dir * ((arc.p - 0.5) * 75));
+      },
+      onComplete: () => {
+        koi.destroy();
+        this.ripples.push({ x: endX, y: startY, r: 2, maxR: 18, alpha: 0.9 });
+        spawnParticleBurst(this, endX, startY - 2, 3, 4, 0xe8f9ff, 16, 16);
+      },
+    });
   }
 
   private updateSkyTint(tSec: number): void {
@@ -541,6 +618,16 @@ export class GardenScene extends Phaser.Scene {
       active = phase < 1 ? 'day' : phase < 2 ? 'sunset' : 'night';
     } else {
       active = mood;
+    }
+    const mist = getWeatherMist(store.state.settings.weather);
+    this.weatherLayer?.setMood(active);
+    this.weatherLayer?.setWeather(store.state.settings.weather);
+    sound.setRainAmbience(store.state.settings.weather === 'drizzle');
+
+    if (this.atmoFx && store.state.settings.shadersEnabled) {
+      updateAtmosphereUniforms(this.atmoFx, active, mist);
+      this.moodOverlay.setFillStyle(active === 'night' ? 0x1a244f : 0xf27d52, active === 'night' ? 0.16 : 0.03);
+      return;
     }
     if (active === 'day') {
       this.moodOverlay.setFillStyle(0xfff4c4, 0.04);
@@ -567,13 +654,34 @@ export class GardenScene extends Phaser.Scene {
     this.add.image(144, 14, 'icons', 2).setDepth(905).setScale(0.78);
     this.squadTxt = this.add.text(154, 14, '1/7', pixelTextStyle(8, '#ffb8d0', 2)).setOrigin(0, 0.5).setDepth(905);
 
-    // Quick top-right buttons: Sky mood + Title
+    // Quick top-right buttons: Weather + Sky mood + Title (live-synced labels!)
+    makeWoodButton(this, {
+      x: 356,
+      y: 14,
+      w: 62,
+      h: 18,
+      label: '',
+      fontSize: 5,
+      fillHex: store.state.settings.weather === 'drizzle' ? 0x2f536e : 0x4e4332,
+      depth: 905,
+      onClick: () => {
+        const next = nextWeather(store.state.settings.weather);
+        store.updateSettings({ weather: next });
+        this.refreshHud();
+        this.updateSkyTint(this.time.now / 1000);
+      },
+    });
+    this.weatherBtnTxt = this.add
+      .text(356, 14, getWeatherLabel(store.state.settings.weather, lang).toUpperCase(), pixelTextStyle(5, '#fff5db', 1.5))
+      .setOrigin(0.5)
+      .setDepth(906);
+
     makeWoodButton(this, {
       x: 416,
       y: 14,
       w: 50,
       h: 18,
-      label: store.state.settings.skyMood.toUpperCase(),
+      label: '',
       fontSize: 5,
       iconFrame: 9,
       depth: 905,
@@ -582,9 +690,14 @@ export class GardenScene extends Phaser.Scene {
         const cur = store.state.settings.skyMood;
         const next = order[(order.indexOf(cur === 'auto' ? 'sunset' : cur) + 1) % order.length];
         store.updateSettings({ skyMood: next });
-        this.scene.restart();
+        this.refreshHud();
+        this.updateSkyTint(this.time.now / 1000);
       },
     });
+    this.moodBtnTxt = this.add
+      .text(422, 14, store.state.settings.skyMood.toUpperCase(), pixelTextStyle(5, '#fff5db', 1.5))
+      .setOrigin(0.5)
+      .setDepth(906);
     makeWoodButton(this, {
       x: 459,
       y: 14,
@@ -641,10 +754,13 @@ export class GardenScene extends Phaser.Scene {
 
   private refreshHud(): void {
     if (!this.coinTxt?.active) return;
+    const lang = store.state.settings.lang;
     this.coinTxt.setText(`${store.state.coins}g`);
     this.fishTxt.setText(`${totalBagFishCount(store.state)}`);
     this.squadTxt.setText(`${store.state.ownedCats.length}/7`);
-    this.hintTxt.setText(t(store.state.settings.lang, 'petHint'));
+    this.hintTxt.setText(t(lang, 'petHint'));
+    this.weatherBtnTxt?.setText(getWeatherLabel(store.state.settings.weather, lang).toUpperCase());
+    this.moodBtnTxt?.setText(store.state.settings.skyMood.toUpperCase());
   }
 
   private drawAnimatedPond(tSec: number, dt: number): void {
@@ -912,12 +1028,28 @@ export class GardenScene extends Phaser.Scene {
       pushers.push({ x: a.x, y: a.y, vx: a.vx, vy: a.vy, radius: 19 });
     }
 
-    // Step SpriteCook interactive Y-sorted tall grass!
-    const rustles = stepGrassTufts(this.grassTufts, pushers, tSec, dt, (tuft) => {
-      sound.grassRustle();
-      spawnParticleBurst(this, tuft.x, tuft.y - 8, 1, 1, 0x9ec259, 14, Math.round(tuft.y) + 2);
-    });
+    // Step SpriteCook interactive Y-sorted tall grass (amplified by dynamic weather wind!)
+    const windMult = getWeatherWindMultiplier(store.state.settings.weather);
+    const rustles = stepGrassTufts(
+      this.grassTufts,
+      pushers,
+      tSec,
+      dt,
+      (tuft) => {
+        sound.grassRustle();
+        spawnParticleBurst(this, tuft.x, tuft.y - 8, 1, 1, 0x9ec259, 14, Math.round(tuft.y) + 2);
+      },
+      windMult,
+    );
     if (rustles > 0) store.recordGrassRustle(rustles);
+
+    // Update dynamic pixel weather layer & ambient leaping pond koi
+    this.weatherLayer.update(tSec, dt);
+    this.koiLeapTimer -= dt;
+    if (this.koiLeapTimer <= 0) {
+      this.koiLeapTimer = 5.2 + Math.random() * 4.5;
+      this.triggerLeapingKoi();
+    }
 
     for (let i = 0; i < this.grassTufts.length; i++) {
       const tuft = this.grassTufts[i];

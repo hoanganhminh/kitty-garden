@@ -3,9 +3,11 @@ import { CAT_BREED_MAP, type CatBreedId } from '../data/cats.ts';
 import { TRAIL_MAP } from '../data/cosmetics.ts';
 import { t } from '../data/i18n.ts';
 import { ENEMIES, STAGES, type EnemyDef, type EnemyId, type StageDef } from '../data/stages.ts';
+import { BOSS_BANTER_CH1 } from '../data/story.ts';
 import { sound } from '../audio/SoundEngine.ts';
 import { ensureBayerSkyTexture } from '../fx/BayerSky.ts';
 import { spawnFloatingText, spawnParticleBurst } from '../fx/FloatingText.ts';
+import { attachAtmospherePostFX, updateAtmosphereUniforms } from '../fx/PixelShaders.ts';
 import { playSceneEnterTransition, transitionToScene, type TransitionStyle } from '../fx/PixelTransition.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
 import { calculateAttackDamage, calculateEnergyRate, calculateMaxEnergy, workerUpgradeCost } from '../systems/combatMath.ts';
@@ -151,6 +153,12 @@ export class BattleScene extends Phaser.Scene {
 
     // Pre-spawn a welcoming scout crow on the lane so the battlefield is immediately lively!
     this.spawnEnemy('crow', 340);
+
+    // Subtle warm sunset PostFX grading in WebGL (safe Canvas fallback)
+    if (store.state.settings.shadersEnabled) {
+      const fx = attachAtmospherePostFX(this);
+      updateAtmosphereUniforms(fx, this.stage.skyPreset === 'dusk' ? 'night' : 'sunset', 0);
+    }
 
     bindAchievementToast(this, (fn) => store.onAchievement(fn), () => store.state.settings.lang);
 
@@ -385,7 +393,7 @@ export class BattleScene extends Phaser.Scene {
       y: 230,
       w: 68,
       h: 19,
-      label: '⚔ SLASH',
+      label: t(lang, 'slash'),
       fontSize: 6,
       fillHex: 0x8f3a32,
       borderHex: 0xf5c242,
@@ -405,18 +413,20 @@ export class BattleScene extends Phaser.Scene {
       onClick: () => this.tryHeroSlash(true),
     }).setScrollFactor(0);
     this.specialTxt = this.add
-      .text(432, 252, '★ DASH [K]', pixelTextStyle(5, '#ffe794', 2))
+      .text(432, 252, t(lang, 'dash'), pixelTextStyle(5, '#ffe794', 2))
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(96);
 
-    // Subtle control hint above dock
+    // Clean dark translucent ribbon behind control hint so text stays super readable over bright grass!
+    const hintBg = this.add.graphics().setScrollFactor(0).setDepth(84);
+    hintBg.fillStyle(0x18101c, 0.72);
+    hintBg.fillRect(108, 202, 264, 11);
     this.add
-      .text(240, 206, t(lang, 'battleHint'), pixelTextStyle(5, '#fff0cc', 2))
+      .text(240, 207, t(lang, 'battleHint'), pixelTextStyle(5, '#fff3d6', 1.5))
       .setOrigin(0.5)
       .setScrollFactor(0)
-      .setDepth(85)
-      .setAlpha(0.88);
+      .setDepth(85);
   }
 
   private upgradeWorker(): void {
@@ -426,7 +436,7 @@ export class BattleScene extends Phaser.Scene {
     this.energy -= cost;
     this.workerLv++;
     sound.coin();
-    const label = this.workerLv >= 6 ? 'LV.MAX ⚡' : `LV.${this.workerLv} UPG ${workerUpgradeCost(this.workerLv)}⚡`;
+    const label = this.workerLv >= 6 ? t(store.state.settings.lang, 'energyMax') : `LV.${this.workerLv} UPG ${workerUpgradeCost(this.workerLv)}⚡`;
     this.workerBtnTxt.setText(label);
     spawnFloatingText(this, 68, 224, `ENERGY LV.${this.workerLv}!`, '#8be8ff', 7);
   }
@@ -528,8 +538,40 @@ export class BattleScene extends Phaser.Scene {
       sound.crowCaw();
       this.bossBarBox.setVisible(true);
       this.shake(3.2, 220);
-      spawnFloatingText(this, sx - 20, GROUND_Y - 48, '⚠ BARON CROW!', '#ffd54a', 11, 18, 1400);
+      this.showBossBanterPopup();
     }
+  }
+
+  private showBossBanterPopup(): void {
+    const lang = store.state.settings.lang;
+    const beat = BOSS_BANTER_CH1[0];
+    const reply = BOSS_BANTER_CH1[1];
+    if (!beat) return;
+
+    const popup = this.add.container(240, 74).setScrollFactor(0).setDepth(140);
+    const bg = this.add.graphics();
+    drawWoodPanel(bg, -162, -23, 324, 46, 0x291824, 0xf5c242, 0.96);
+    drawWoodPanel(bg, -156, -19, 38, 38, 0xf2e2c4, 0xb57c49, 1);
+    const port = this.add.image(-137, 0, 'portraits_sheet', beat.portraitFrame).setScale(1);
+    const spk = this.add.text(-111, -17, lang === 'vi' ? beat.speakerVi : beat.speaker, pixelTextStyle(7, beat.color, 1.5));
+    const txt = this.add.text(-111, -5, lang === 'vi' ? beat.textVi : beat.text, {
+      ...pixelTextStyle(6, '#fff4dc', 1.5),
+      wordWrap: { width: 264 },
+      lineSpacing: 1,
+    });
+    popup.add([bg, port, spk, txt]);
+
+    this.time.delayedCall(2200, () => {
+      if (!popup.active || !reply) return;
+      port.setFrame(reply.portraitFrame);
+      spk.setText(lang === 'vi' ? reply.speakerVi : reply.speaker).setColor(reply.color);
+      txt.setText(lang === 'vi' ? reply.textVi : reply.text);
+      sound.meow();
+      this.time.delayedCall(2200, () => {
+        if (!popup.active) return;
+        this.tweens.add({ targets: popup, alpha: 0, y: 58, duration: 240, onComplete: () => popup.destroy(true) });
+      });
+    });
   }
 
   private tryHeroSlash(isSpecial: boolean): void {
@@ -687,11 +729,12 @@ export class BattleScene extends Phaser.Scene {
     );
     box.add(
       this.add
-        .text(0, 8, `+${totalReward}g${firstClear ? ' (FIRST CLEAR!)' : ''}`, pixelTextStyle(9, '#ffd54a', 2))
+        .text(0, 8, `+${totalReward}g${firstClear ? ` (${t(lang, 'firstClear')})` : ''}`, pixelTextStyle(9, '#ffd54a', 2))
         .setOrigin(0.5),
     );
 
     const hasNext = won && this.stageIdx < STAGES.length - 1;
+    const isBaronClear = won && this.stage.id === 'ch1_3';
     box.add(
       makeWoodButton(this, {
         x: hasNext ? -64 : -50,
@@ -705,14 +748,28 @@ export class BattleScene extends Phaser.Scene {
       }),
     );
 
-    if (hasNext) {
+    if (isBaronClear) {
       box.add(
         makeWoodButton(this, {
           x: 42,
           y: 36,
           w: 112,
           h: 20,
-          label: lang === 'vi' ? 'MÀN TIẾP ▶' : 'NEXT STAGE ▶',
+          label: lang === 'vi' ? 'XEM KẾT CH.1 ▶' : 'CH.1 EPILOGUE ▶',
+          fontSize: 6,
+          fillHex: 0x8f6624,
+          borderHex: 0xf5c242,
+          onClick: () => transitionToScene(this, 'StoryScene', { mode: 'ch1_win', nextScene: 'GardenScene' }, 'iris'),
+        }),
+      );
+    } else if (hasNext) {
+      box.add(
+        makeWoodButton(this, {
+          x: 42,
+          y: 36,
+          w: 112,
+          h: 20,
+          label: t(lang, 'nextStage'),
           fontSize: 6,
           fillHex: 0x8f6624,
           borderHex: 0xf5c242,
@@ -726,7 +783,7 @@ export class BattleScene extends Phaser.Scene {
           y: 36,
           w: 84,
           h: 20,
-          label: lang === 'vi' ? 'CHƠI LẠI' : 'RETRY',
+          label: t(lang, 'retry'),
           fontSize: 6,
           fillHex: 0x8c3a32,
           borderHex: 0xf5c242,
@@ -775,7 +832,7 @@ export class BattleScene extends Phaser.Scene {
     const maxE = calculateMaxEnergy(this.workerLv);
     this.energy = Math.min(maxE, this.energy + calculateEnergyRate(this.workerLv) * dt);
     this.specialCd = Math.max(0, this.specialCd - dt);
-    this.specialTxt.setText(this.specialCd > 0 ? `DASH ${this.specialCd.toFixed(1)}s` : '★ DASH [K]');
+    this.specialTxt.setText(this.specialCd > 0 ? `DASH ${this.specialCd.toFixed(1)}s` : t(store.state.settings.lang, 'dash'));
 
     for (const k of Object.keys(this.cardCooldowns)) {
       this.cardCooldowns[k] = Math.max(0, this.cardCooldowns[k] - dt);
@@ -794,7 +851,7 @@ export class BattleScene extends Phaser.Scene {
       this.heroRespawnT -= dt;
       if (this.heroRespawnT <= 0) {
         this.spawnHeroUnit();
-        spawnFloatingText(this, ALLY_BASE_X + 68, GROUND_Y - 30, 'MOCHI IS BACK!', '#ffe794', 8);
+        spawnFloatingText(this, ALLY_BASE_X + 68, GROUND_Y - 30, t(store.state.settings.lang, 'mochiBack'), '#ffe794', 8);
       }
     }
 

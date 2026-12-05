@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { t } from '../data/i18n.ts';
-import { PROLOGUE_BEATS } from '../data/story.ts';
+import { PROLOGUE_BEATS, VICTORY_STORY_CH1, type StoryBeat } from '../data/story.ts';
 import { sound } from '../audio/SoundEngine.ts';
 import { playSceneEnterTransition, transitionToScene } from '../fx/PixelTransition.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
@@ -10,62 +10,82 @@ import { drawWoodPanel, makeWoodButton, pixelTextStyle } from '../ui/PixelUi.ts'
 export class StoryScene extends Phaser.Scene {
   private beatIdx = 0;
   private nextScene = 'GardenScene';
+  private beats: readonly StoryBeat[] = PROLOGUE_BEATS;
+  private mode: 'prologue' | 'ch1_win' = 'prologue';
   private artImg!: Phaser.GameObjects.Image;
+  private portraitImg!: Phaser.GameObjects.Image;
   private speakerTxt!: Phaser.GameObjects.Text;
   private bodyTxt!: Phaser.GameObjects.Text;
   private pageTxt!: Phaser.GameObjects.Text;
+  private fullText = '';
+  private revealIdx = 0;
+  private typeTimer?: Phaser.Time.TimerEvent;
 
   constructor() {
     super('StoryScene');
   }
 
-  init(data?: { nextScene?: string }): void {
+  init(data?: { nextScene?: string; mode?: 'prologue' | 'ch1_win' }): void {
     this.beatIdx = 0;
     this.nextScene = data?.nextScene ?? 'GardenScene';
+    this.mode = data?.mode ?? 'prologue';
+    this.beats = this.mode === 'ch1_win' ? VICTORY_STORY_CH1 : PROLOGUE_BEATS;
   }
 
   create(): void {
-    platform.setPresence('Prologue Story');
+    platform.setPresence(this.mode === 'ch1_win' ? 'Chapter 1 Epilogue' : 'Prologue Story');
     playSceneEnterTransition(this, 'bayer', 240);
     sound.playBgm('title');
 
-    this.artImg = this.add.image(240, 120, 'art_story_crow').setDisplaySize(480, 270);
+    this.artImg = this.add.image(240, 114, this.beats[0].artKey).setDisplaySize(480, 270);
 
     // Subtle letterbox bars for cozy storybook feel
     const bar = this.add.graphics().setDepth(10);
-    bar.fillStyle(0x160f1c, 0.92);
+    bar.fillStyle(0x160f1c, 0.94);
     bar.fillRect(0, 0, 480, 16);
-    bar.fillRect(0, 192, 480, 78);
+    bar.fillRect(0, 190, 480, 80);
 
     const lang = store.state.settings.lang;
+    const header =
+      this.mode === 'ch1_win'
+        ? lang === 'vi'
+          ? 'CHƯƠNG 1 HOÀN THÀNH: ĐUỔI ĐƯỢC NAM TƯỚC QUẠ!'
+          : 'CHAPTER 1 CLEAR: FEATHERS SCATTERED!'
+        : t(lang, 'prologueHeader');
     this.add
-      .text(12, 8, lang === 'vi' ? 'CHƯƠNG MỞ ĐẦU: VƯƠNG MIỆN CÁ MÒI' : 'PROLOGUE: THE GREAT SARDINE CROWN', pixelTextStyle(7, '#ffd57a', 2))
+      .text(12, 8, header, pixelTextStyle(7, '#ffd57a', 2))
       .setOrigin(0, 0.5)
       .setDepth(12);
 
     this.pageTxt = this.add
-      .text(468, 8, '1 / 4', pixelTextStyle(7, '#d8c5b4', 2))
+      .text(468, 8, `1 / ${this.beats.length}`, pixelTextStyle(7, '#d8c5b4', 2))
       .setOrigin(1, 0.5)
       .setDepth(12);
 
-    // Dialogue wooden frame
+    // Dialogue wooden frame + warm parchment portrait box!
     const panel = this.add.graphics().setDepth(15);
-    drawWoodPanel(panel, 14, 198, 452, 64, 0x2d1d26, 0xa86f42, 0.98);
+    drawWoodPanel(panel, 10, 194, 460, 70, 0x2d1d26, 0xa86f42, 0.98);
+    drawWoodPanel(panel, 17, 200, 58, 58, 0xf2e2c4, 0xc78f54, 1);
 
-    this.speakerTxt = this.add.text(28, 207, '', pixelTextStyle(9, '#ffd57a', 2)).setDepth(20);
+    this.portraitImg = this.add
+      .image(46, 229, 'portraits_sheet', 4)
+      .setScale(1.55)
+      .setDepth(20);
+
+    this.speakerTxt = this.add.text(84, 203, '', pixelTextStyle(9, '#ffd57a', 2)).setDepth(20);
     this.bodyTxt = this.add
-      .text(28, 222, '', {
-        ...pixelTextStyle(8, '#fff4dc', 2),
-        wordWrap: { width: 344 },
+      .text(84, 217, '', {
+        ...pixelTextStyle(8, '#fff4dc', 1.5),
+        wordWrap: { width: 298 },
         lineSpacing: 3,
       })
       .setDepth(20);
 
     makeWoodButton(this, {
-      x: 422,
-      y: 230,
-      w: 68,
-      h: 22,
+      x: 426,
+      y: 221,
+      w: 66,
+      h: 23,
       label: t(lang, 'next'),
       fillHex: 0x3f7a4c,
       hoverHex: 0x529960,
@@ -76,10 +96,10 @@ export class StoryScene extends Phaser.Scene {
     });
 
     makeWoodButton(this, {
-      x: 422,
-      y: 252,
-      w: 68,
-      h: 15,
+      x: 426,
+      y: 247,
+      w: 66,
+      h: 16,
       label: t(lang, 'skip'),
       fontSize: 6,
       depth: 25,
@@ -94,7 +114,7 @@ export class StoryScene extends Phaser.Scene {
 
   private renderBeat(): void {
     const lang = store.state.settings.lang;
-    const beat = PROLOGUE_BEATS[this.beatIdx];
+    const beat = this.beats[this.beatIdx];
     if (this.artImg.texture.key !== beat.artKey) {
       this.artImg.setTexture(beat.artKey);
       this.cameras.main.flash(180, 255, 240, 210, false);
@@ -108,18 +128,48 @@ export class StoryScene extends Phaser.Scene {
       ease: 'Sine.Out',
     });
 
+    // Expressive pixel portrait with cozy pop bounce!
+    this.portraitImg.setFrame(beat.portraitFrame ?? 4);
+    this.portraitImg.setScale(1.35);
+    this.tweens.killTweensOf(this.portraitImg);
+    this.tweens.add({
+      targets: this.portraitImg,
+      scale: 1.55,
+      duration: 220,
+      ease: 'Back.Out',
+    });
+
     this.speakerTxt.setText(lang === 'vi' ? beat.speakerVi : beat.speaker);
     this.speakerTxt.setColor(beat.color);
-    this.bodyTxt.setText(lang === 'vi' ? beat.textVi : beat.text);
-    this.pageTxt.setText(`${this.beatIdx + 1} / ${PROLOGUE_BEATS.length}`);
+    this.pageTxt.setText(`${this.beatIdx + 1} / ${this.beats.length}`);
+
+    this.fullText = lang === 'vi' ? beat.textVi : beat.text;
+    this.typeTimer?.remove(false);
+    // Show first line briskly via cozy typewriter effect
+    this.revealIdx = Math.min(this.fullText.length, 2);
+    this.bodyTxt.setText(this.fullText.slice(0, this.revealIdx));
+    this.typeTimer = this.time.addEvent({
+      delay: 16,
+      repeat: Math.max(0, Math.ceil((this.fullText.length - this.revealIdx) / 2)),
+      callback: () => {
+        this.revealIdx = Math.min(this.fullText.length, this.revealIdx + 2);
+        if (this.bodyTxt.active) this.bodyTxt.setText(this.fullText.slice(0, this.revealIdx));
+      },
+    });
 
     if (beat.speaker === 'Baron Crow') sound.crowCaw();
-    if (beat.speaker === 'Mochi') sound.meow();
+    else if (beat.speaker === 'Mochi' || beat.speaker === 'Sesame' || beat.speaker === 'Matcha') sound.meow();
   }
 
   private advance(): void {
+    if (this.revealIdx < this.fullText.length) {
+      this.typeTimer?.remove(false);
+      this.revealIdx = this.fullText.length;
+      this.bodyTxt.setText(this.fullText);
+      return;
+    }
     this.beatIdx++;
-    if (this.beatIdx >= PROLOGUE_BEATS.length) {
+    if (this.beatIdx >= this.beats.length) {
       this.finish();
       return;
     }
@@ -127,6 +177,7 @@ export class StoryScene extends Phaser.Scene {
   }
 
   private finish(): void {
+    this.typeTimer?.remove(false);
     store.markStorySeen();
     transitionToScene(this, this.nextScene, {}, 'iris');
   }

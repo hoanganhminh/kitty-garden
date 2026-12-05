@@ -9,6 +9,7 @@ import { spawnFloatingText, spawnParticleBurst } from '../fx/FloatingText.ts';
 import { transitionToScene } from '../fx/PixelTransition.ts';
 import { getCatCombatStats, totalBagFishCount, xpNeededForLevel, type SkyMood } from '../systems/gameState.ts';
 import { store } from '../systems/store.ts';
+import { getWeatherLabel, nextWeather } from '../systems/weather.ts';
 import { createCatRig, drawWoodPanel, makeWoodButton, pixelTextStyle } from './PixelUi.ts';
 
 export type ModalKind = 'wardrobe' | 'cats' | 'fishdex' | 'achievements' | 'settings';
@@ -214,16 +215,16 @@ export class ModalController {
       root.add(makeWoodButton(s, { x: x + 92, y: y + 154, w: 28, h: 18, label: '▶', fontSize: 8, onClick: () => cycle(1) }));
     } else {
       root.add(
-        s.add.text(x + 57, y + 154, lang === 'vi' ? 'Tuyển thêm ở ĐỘI MÈO' : 'Recruit more in CATS', pixelTextStyle(5, '#d5c9b0', 2)).setOrigin(0.5),
+        s.add.text(x + 57, y + 154, t(lang, 'recruitMore'), pixelTextStyle(5, '#d5c9b0', 2)).setOrigin(0.5),
       );
     }
 
     // Right slot sub-tabs
     const rx = x + 122;
     const slotTabs: { id: 'hat' | 'weapon' | 'trail'; label: string }[] = [
-      { id: 'hat', label: lang === 'vi' ? 'MŨ / GIÁP' : 'HATS & ARMOR' },
-      { id: 'weapon', label: lang === 'vi' ? 'VŨ KHÍ' : 'WEAPONS' },
-      { id: 'trail', label: lang === 'vi' ? 'HIỆU ỨNG' : 'AURA TRAILS' },
+      { id: 'hat', label: t(lang, 'hatsArmor') },
+      { id: 'weapon', label: t(lang, 'weapons') },
+      { id: 'trail', label: t(lang, 'auraTrails') },
     ];
     slotTabs.forEach((st, i) => {
       const act = this.wardrobeTab === st.id;
@@ -253,7 +254,7 @@ export class ModalController {
             cost: h.cost,
             owned: store.state.ownedHats.includes(h.id),
             equipped: cat.hatId === h.id,
-            sub: h.hpBonus || h.atkBonus ? `+${h.hpBonus}HP +${h.atkBonus}ATK` : 'Classic',
+            sub: h.hpBonus || h.atkBonus ? `+${h.hpBonus}HP +${h.atkBonus}ATK` : t(lang, 'classic'),
             sheet: 'hats_sheet' as const,
             frame: h.frame,
             tint: 0xffffff,
@@ -265,7 +266,7 @@ export class ModalController {
               cost: w.cost,
               owned: store.state.ownedWeapons.includes(w.id),
               equipped: cat.weaponId === w.id,
-              sub: w.atkBonus ? `+${w.atkBonus}ATK +${Math.round(w.critBonus * 100)}%C` : 'Gentle',
+              sub: w.atkBonus ? `+${w.atkBonus}ATK +${Math.round(w.critBonus * 100)}%C` : t(lang, 'gentle'),
               sheet: 'weapons_sheet' as const,
               frame: w.frame,
               tint: 0xffffff,
@@ -276,7 +277,7 @@ export class ModalController {
               cost: tr.cost,
               owned: store.state.ownedTrails.includes(tr.id),
               equipped: cat.trailId === tr.id,
-              sub: tr.particleFrame >= 0 ? 'Step FX' : 'Clean',
+              sub: tr.particleFrame >= 0 ? t(lang, 'stepFx') : t(lang, 'clean'),
               sheet: 'particles' as const,
               frame: Math.max(0, tr.particleFrame),
               tint: tr.tint,
@@ -632,17 +633,17 @@ export class ModalController {
     const lang = cfg.lang;
 
     const addRow = (rowIdx: number, label: string, valueText: string, onMinus?: () => void, onPlus?: () => void, onToggle?: () => void) => {
-      const ry = y + 14 + rowIdx * 24;
-      root.add(s.add.text(x + 24, ry, label, pixelTextStyle(8, '#fff4dc', 2)).setOrigin(0, 0.5));
+      const ry = y + 11 + rowIdx * 20;
+      root.add(s.add.text(x + 22, ry, label, pixelTextStyle(7, '#fff4dc', 2)).setOrigin(0, 0.5));
       if (onToggle) {
         root.add(
           makeWoodButton(s, {
             x: x + 280,
             y: ry,
-            w: 118,
-            h: 19,
+            w: 122,
+            h: 17,
             label: valueText,
-            fontSize: 7,
+            fontSize: 6,
             fillHex: 0x456b58,
             onClick: () => {
               onToggle();
@@ -654,27 +655,27 @@ export class ModalController {
       } else {
         root.add(
           makeWoodButton(s, {
-            x: x + 236,
+            x: x + 234,
             y: ry,
             w: 24,
-            h: 18,
+            h: 16,
             label: '-',
-            fontSize: 9,
+            fontSize: 8,
             onClick: () => {
               onMinus?.();
               this.render();
             },
           }),
         );
-        root.add(s.add.text(x + 280, ry, valueText, pixelTextStyle(8, '#ffd54a', 2)).setOrigin(0.5));
+        root.add(s.add.text(x + 280, ry, valueText, pixelTextStyle(7, '#ffd54a', 2)).setOrigin(0.5));
         root.add(
           makeWoodButton(s, {
-            x: x + 324,
+            x: x + 326,
             y: ry,
             w: 24,
-            h: 18,
+            h: 16,
             label: '+',
-            fontSize: 9,
+            fontSize: 8,
             onClick: () => {
               onPlus?.();
               this.render();
@@ -687,21 +688,21 @@ export class ModalController {
     addRow(
       0,
       t(lang, 'music'),
-      cfg.muted ? 'MUTED' : `${Math.round(cfg.bgmVolume * 100)}%`,
+      cfg.muted ? t(lang, 'muted') : `${Math.round(cfg.bgmVolume * 100)}%`,
       () => store.updateSettings({ muted: false, bgmVolume: Math.max(0, Math.round((cfg.bgmVolume - 0.15) * 100) / 100) }),
       () => store.updateSettings({ muted: false, bgmVolume: Math.min(1, Math.round((cfg.bgmVolume + 0.15) * 100) / 100) }),
     );
     addRow(
       1,
       t(lang, 'sfx'),
-      cfg.muted ? 'MUTED' : `${Math.round(cfg.sfxVolume * 100)}%`,
+      cfg.muted ? t(lang, 'muted') : `${Math.round(cfg.sfxVolume * 100)}%`,
       () => store.updateSettings({ muted: false, sfxVolume: Math.max(0, Math.round((cfg.sfxVolume - 0.15) * 100) / 100) }),
       () => store.updateSettings({ muted: false, sfxVolume: Math.min(1, Math.round((cfg.sfxVolume + 0.15) * 100) / 100) }),
     );
-    addRow(2, 'AUDIO', cfg.muted ? 'OFF (MUTED)' : 'ON', undefined, undefined, () =>
+    addRow(2, t(lang, 'audio'), cfg.muted ? t(lang, 'offMuted') : t(lang, 'on'), undefined, undefined, () =>
       store.updateSettings({ muted: !cfg.muted }),
     );
-    addRow(3, t(lang, 'shake'), cfg.screenShake ? 'ON' : 'OFF', undefined, undefined, () =>
+    addRow(3, t(lang, 'shake'), cfg.screenShake ? t(lang, 'on') : t(lang, 'off'), undefined, undefined, () =>
       store.updateSettings({ screenShake: !cfg.screenShake }),
     );
 
@@ -711,19 +712,30 @@ export class ModalController {
       store.updateSettings({ skyMood: next });
     });
 
-    addRow(5, t(lang, 'lang'), lang === 'vi' ? 'TIẾNG VIỆT' : 'ENGLISH', undefined, undefined, () => {
-      store.updateSettings({ lang: lang === 'en' ? 'vi' : 'en' });
+    addRow(5, t(lang, 'weather'), getWeatherLabel(cfg.weather, lang).toUpperCase(), undefined, undefined, () => {
+      store.updateSettings({ weather: nextWeather(cfg.weather) });
     });
+
+    addRow(
+      6,
+      `${t(lang, 'lang')} / FX`,
+      `${lang === 'vi' ? 'VI' : 'EN'} • GLSL ${cfg.shadersEnabled ? 'ON' : 'OFF'}`,
+      undefined,
+      undefined,
+      () => {
+        store.updateSettings({ lang: lang === 'en' ? 'vi' : 'en' });
+      },
+    );
 
     // Bottom action strip
     const by = y + 158;
     root.add(
       makeWoodButton(s, {
-        x: x + 68,
+        x: x + 56,
         y: by,
-        w: 98,
+        w: 94,
         h: 20,
-        label: lang === 'vi' ? 'XEM LẠI TRUYỆN' : 'REPLAY STORY',
+        label: t(lang, 'replayStory'),
         fontSize: 6,
         onClick: () => {
           this.close();
@@ -734,27 +746,44 @@ export class ModalController {
 
     root.add(
       makeWoodButton(s, {
-        x: x + 190,
+        x: x + 156,
         y: by,
-        w: 84,
+        w: 88,
         h: 20,
-        label: lang === 'vi' ? 'LƯU GAME' : 'SAVE NOW',
+        label: `GLSL: ${cfg.shadersEnabled ? 'ON' : 'OFF'}`,
         fontSize: 6,
-        fillHex: 0x3d734b,
+        fillHex: cfg.shadersEnabled ? 0x524b82 : 0x423a42,
         onClick: () => {
-          store.saveNow();
-          spawnFloatingText(s, x + 190, by - 14, t(lang, 'saved'), '#9ef0a6', 8);
+          store.updateSettings({ shadersEnabled: !cfg.shadersEnabled });
+          this.close();
+          s.scene.restart();
         },
       }),
     );
 
     root.add(
       makeWoodButton(s, {
-        x: x + 318,
+        x: x + 244,
         y: by,
-        w: 112,
+        w: 74,
         h: 20,
-        label: this.resetConfirm ? (lang === 'vi' ? 'BẤM LẠI ĐỂ XÓA!' : 'CONFIRM RESET!') : t(lang, 'resetSave'),
+        label: t(lang, 'saveNow'),
+        fontSize: 6,
+        fillHex: 0x3d734b,
+        onClick: () => {
+          store.saveNow();
+          spawnFloatingText(s, x + 244, by - 14, t(lang, 'saved'), '#9ef0a6', 8);
+        },
+      }),
+    );
+
+    root.add(
+      makeWoodButton(s, {
+        x: x + 340,
+        y: by,
+        w: 106,
+        h: 20,
+        label: this.resetConfirm ? t(lang, 'confirmReset') : t(lang, 'resetSave'),
         fontSize: 6,
         fillHex: this.resetConfirm ? 0xb82e35 : 0x733238,
         hoverHex: 0xc93b42,

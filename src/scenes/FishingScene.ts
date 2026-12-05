@@ -4,7 +4,9 @@ import { t } from '../data/i18n.ts';
 import { sound } from '../audio/SoundEngine.ts';
 import { ensureBayerSkyTexture } from '../fx/BayerSky.ts';
 import { spawnFloatingText, spawnParticleBurst } from '../fx/FloatingText.ts';
+import { attachFishingWaterPostFX } from '../fx/PixelShaders.ts';
 import { playSceneEnterTransition, transitionToScene, type TransitionStyle } from '../fx/PixelTransition.ts';
+import { WeatherLayer } from '../fx/WeatherLayer.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
 import { stepBoids, type Boid } from '../systems/boids.ts';
 import { createReelState, pickFishForSpot, rollFishWeight, stepReelMiniGame, type ReelState } from '../systems/fishingSim.ts';
@@ -52,6 +54,9 @@ export class FishingScene extends Phaser.Scene {
   private petals: { img: Phaser.GameObjects.Image; vx: number; vy: number; phase: number }[] = [];
   private ripples: { x: number; y: number; r: number; maxR: number }[] = [];
   private kelpStalks: { x: number; h: number; phase: number; dark: boolean }[] = [];
+  private weatherLayer!: WeatherLayer;
+  private uiCam!: Phaser.Cameras.Scene2D.Camera;
+  private uiObjects: Phaser.GameObjects.GameObject[] = [];
 
   constructor() {
     super('FishingScene');
@@ -131,15 +136,43 @@ export class FishingScene extends Phaser.Scene {
 
     this.lineGfx = this.add.graphics().setDepth(30);
     this.uiGfx = this.add.graphics().setDepth(45);
+    this.uiObjects = [this.uiGfx];
 
     this.alertTxt = this.add
       .text(240, WATER_Y - 22, '', pixelTextStyle(13, '#ffe45e', 3))
       .setOrigin(0.5)
       .setDepth(55)
       .setVisible(false);
+    this.uiObjects.push(this.alertTxt);
 
     this.buildHud();
     bindAchievementToast(this, (fn) => store.onAchievement(fn), () => store.state.settings.lang);
+
+    // Dynamic sky weather hitting the water line with surface ripples!
+    const wKind = this.spot.id === 'sakura' && store.state.settings.weather === 'clear' ? 'petals' : store.state.settings.weather;
+    this.weatherLayer = new WeatherLayer(this, {
+      depth: 29,
+      maxY: WATER_Y,
+      initialWeather: wKind,
+      mood: this.spot.skyPreset === 'day' ? 'day' : 'sunset',
+      onDropHit: (rx) => {
+        if (rx > 86 && this.ripples.length < 18) {
+          this.ripples.push({ x: rx, y: WATER_Y + 1, r: 1.5, maxR: 11 + Math.random() * 6 });
+        }
+      },
+    });
+    sound.setRainAmbience(wKind === 'drizzle');
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => sound.setRainAmbience(false));
+
+    // Separate crisp un-shaded UI camera so FishingWaterPostFX ripples ONLY water & world, NEVER the Reel Bar / HUD!
+    const worldSnapshot = this.children.list.filter((obj) => !this.uiObjects.includes(obj));
+    this.uiCam = this.cameras.add(0, 0, 480, 270, false, 'fishing_ui');
+    this.uiCam.ignore(worldSnapshot);
+    this.cameras.main.ignore(this.uiObjects);
+
+    if (store.state.settings.shadersEnabled) {
+      attachFishingWaterPostFX(this, WATER_Y / 270);
+    }
 
     this.spaceKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
     this.input.keyboard?.on('keydown-SPACE', () => this.onActionDown());
@@ -161,6 +194,7 @@ export class FishingScene extends Phaser.Scene {
         this.hookedFish = pickFishForSpot(this.spot.id, 0);
         this.reelState = createReelState(this.hookedFish.pullStrength);
         this.phase = 'reeling';
+        this.statusTxt.setText(t(store.state.settings.lang, 'reelHoldHint'));
       },
     };
   }
@@ -357,6 +391,7 @@ export class FishingScene extends Phaser.Scene {
       .text(240, 258, t(lang, 'castHint'), pixelTextStyle(6, '#fff4d8', 2))
       .setOrigin(0.5)
       .setDepth(95);
+    this.uiObjects.push(this.statusTxt);
   }
 
   private refreshHud(): void {
@@ -406,7 +441,7 @@ export class FishingScene extends Phaser.Scene {
     spawnParticleBurst(this, this.bobberX, WATER_Y, 3, 6, 0xe8f9ff, 26, 40);
     sound.waterPlop();
     const lang = store.state.settings.lang;
-    this.statusTxt.setText(lang === 'vi' ? 'GIỮ [SPACE] / CLICK để giữ vùng xanh trúng cá!' : 'HOLD [SPACE] or CLICK to keep the green bar on the fish!');
+    this.statusTxt.setText(t(lang, 'reelHoldHint'));
   }
 
   private showCatchPopup(fish: FishDef, weight: number, perfect: boolean, isNew: boolean, isRecord: boolean): void {
@@ -417,6 +452,7 @@ export class FishingScene extends Phaser.Scene {
     spawnParticleBurst(this, 240, 124, 2, isRare ? 12 : 7, isRare ? 0xffe45e : 0xaef5ff, 44, 150);
 
     const card = this.add.container(240, 134).setDepth(200);
+    this.cameras.main.ignore(card);
     this.catchCard = card;
 
     const g = this.add.graphics();
@@ -424,9 +460,9 @@ export class FishingScene extends Phaser.Scene {
     card.add(g);
 
     const tags: string[] = [];
-    if (isNew) tags.push(lang === 'vi' ? 'LOÀI MỚI!' : 'NEW SPECIES!');
+    if (isNew) tags.push(t(lang, 'newSpecies'));
     if (perfect) tags.push('★ PERFECT');
-    else if (isRecord && !isNew) tags.push('RECORD!');
+    else if (isRecord && !isNew) tags.push(t(lang, 'record'));
     card.add(
       this.add.text(0, -49, tags.length ? tags.join(' • ') : fish.rarity.toUpperCase(), pixelTextStyle(7, '#ffd54a', 2)).setOrigin(0.5),
     );
@@ -442,7 +478,11 @@ export class FishingScene extends Phaser.Scene {
         .text(0, 18, `${weight.toFixed(2)} kg  •  ${fish.sellValue}g  •  +${fish.xpValue} XP`, pixelTextStyle(7, '#e8f4f8', 2))
         .setOrigin(0.5),
     );
-    card.add(this.add.text(0, 29, fish.flavor, pixelTextStyle(5, '#b8cdd4', 2)).setOrigin(0.5));
+    card.add(
+      this.add
+        .text(0, 29, lang === 'vi' ? fish.flavorVi : fish.flavor, { ...pixelTextStyle(5, '#b8cdd4', 1.5), wordWrap: { width: 204 }, align: 'center' })
+        .setOrigin(0.5),
+    );
 
     const closeCard = () => {
       card.destroy(true);
@@ -459,7 +499,7 @@ export class FishingScene extends Phaser.Scene {
         y: 47,
         w: 94,
         h: 18,
-        label: lang === 'vi' ? 'CHO MÈO ĂN' : 'FEED CAT',
+        label: t(lang, 'feedCat'),
         fontSize: 6,
         fillHex: 0x3b7854,
         onClick: () => {
@@ -480,7 +520,7 @@ export class FishingScene extends Phaser.Scene {
         y: 47,
         w: 94,
         h: 18,
-        label: lang === 'vi' ? 'CẤT & CÂU TIẾP' : 'KEEP & CAST',
+        label: t(lang, 'keepCast'),
         fontSize: 6,
         fillHex: 0x2e6d82,
         borderHex: 0xf5c242,
@@ -615,7 +655,8 @@ export class FishingScene extends Phaser.Scene {
       }
     }
 
-    // 5. Drifting blossoms / sunlit sparkles
+    // 5. Drifting blossoms / sunlit sparkles + dynamic weather layer
+    this.weatherLayer.update(tSec, dt);
     for (const pt of this.petals) {
       pt.img.x += (pt.vx + Math.sin(tSec * 2 + pt.phase) * 8) * dt;
       pt.img.y += pt.vy * dt;
@@ -686,7 +727,7 @@ export class FishingScene extends Phaser.Scene {
         this.biteTimer = 1.55;
         sound.biteAlert();
         this.ripples.push({ x: this.bobberX, y: WATER_Y + 2, r: 2, maxR: 24 });
-        this.alertTxt.setText('!! BITE !!').setPosition(Math.round(this.bobberX), WATER_Y - 22).setVisible(true);
+        this.alertTxt.setText(t(store.state.settings.lang, 'biteAlert')).setPosition(Math.round(this.bobberX), WATER_Y - 22).setVisible(true);
       }
     } else if (this.phase === 'bite') {
       this.bobberY = WATER_Y + 7 + Math.sin(tSec * 28) * 2.5;
@@ -695,7 +736,7 @@ export class FishingScene extends Phaser.Scene {
       if (this.biteTimer <= 0) {
         this.phase = 'idle';
         this.alertTxt.setVisible(false);
-        spawnFloatingText(this, this.bobberX, WATER_Y - 12, 'SLIPPED...', '#ffadad', 7);
+        spawnFloatingText(this, this.bobberX, WATER_Y - 12, t(store.state.settings.lang, 'slipped'), '#ffadad', 7);
       }
     } else if (this.phase === 'reeling' && this.reelState && this.hookedFish) {
       stepReelMiniGame(this.reelState, isHolding, this.hookedFish.pullStrength, dt);
@@ -714,7 +755,7 @@ export class FishingScene extends Phaser.Scene {
       } else if (this.reelState.status === 'escaped') {
         this.phase = 'idle';
         this.catRig.setFrame(0);
-        spawnFloatingText(this, this.bobberX, WATER_Y - 14, 'GOT AWAY!', '#ff9b9b', 8);
+        spawnFloatingText(this, this.bobberX, WATER_Y - 14, t(store.state.settings.lang, 'gotAway'), '#ff9b9b', 8);
         this.statusTxt.setText(t(store.state.settings.lang, 'castHint'));
       }
     }

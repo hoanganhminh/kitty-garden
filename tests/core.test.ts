@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { HATS, TRAILS, WEAPONS } from '../src/data/cosmetics.ts';
+import { FISH_CATALOG } from '../src/data/fish.ts';
+import { t, type I18nKey } from '../src/data/i18n.ts';
+import { BOSS_BANTER_CH1, PROLOGUE_BEATS, VICTORY_STORY_CH1 } from '../src/data/story.ts';
 import { evaluateAchievements } from '../src/systems/achievements.ts';
 import { stepBoids, type Boid } from '../src/systems/boids.ts';
 import { calculateAttackDamage, calculateEnergyRate, calculateMaxEnergy, workerUpgradeCost } from '../src/systems/combatMath.ts';
@@ -16,6 +20,15 @@ import {
 } from '../src/systems/gameState.ts';
 import { createGrassTuft, stepGrassTufts } from '../src/systems/grassPhysics.ts';
 import { deserializeState, serializeState } from '../src/systems/saveSystem.ts';
+import {
+  WEATHER_ORDER,
+  createWeatherDrops,
+  getWeatherLabel,
+  getWeatherMist,
+  getWeatherWindMultiplier,
+  nextWeather,
+  stepWeatherDrops,
+} from '../src/systems/weather.ts';
 
 describe('GameState & Economy', () => {
   it('initializes with starter Mochi wearing knight helmet & sword', () => {
@@ -131,6 +144,161 @@ describe('Interactive Tall Grass Physics', () => {
     expect(rustles).toBe(1);
     expect(tuft.lean).toBeGreaterThan(0);
     expect(tuft.trample).toBeGreaterThan(0);
+  });
+
+  it('scales ambient grass sway lean with windMultiplier (breeze > clear)', () => {
+    const clearTuft = createGrassTuft(120, 140, 1);
+    const breezeTuft = createGrassTuft(120, 140, 1);
+    const clearWind = getWeatherWindMultiplier('clear');
+    const breezeWind = getWeatherWindMultiplier('breeze');
+    expect(breezeWind).toBeGreaterThan(clearWind);
+
+    let maxClearLean = 0;
+    let maxBreezeLean = 0;
+    const dt = 1 / 60;
+    for (let i = 0; i < 240; i++) {
+      const timeSec = i * dt;
+      stepGrassTufts([clearTuft], [], timeSec, dt, undefined, clearWind);
+      stepGrassTufts([breezeTuft], [], timeSec, dt, undefined, breezeWind);
+      maxClearLean = Math.max(maxClearLean, Math.abs(clearTuft.lean));
+      maxBreezeLean = Math.max(maxBreezeLean, Math.abs(breezeTuft.lean));
+    }
+
+    expect(maxClearLean).toBeGreaterThan(0.5);
+    expect(maxBreezeLean).toBeGreaterThan(maxClearLean * 1.5);
+  });
+});
+
+describe('Weather System', () => {
+  it('cycles through all weather modes in order and wraps back to clear', () => {
+    expect(WEATHER_ORDER).toEqual(['clear', 'breeze', 'petals', 'drizzle']);
+    expect(nextWeather('clear')).toBe('breeze');
+    expect(nextWeather('breeze')).toBe('petals');
+    expect(nextWeather('petals')).toBe('drizzle');
+    expect(nextWeather('drizzle')).toBe('clear');
+  });
+
+  it('returns wind multipliers, EN/VI labels, mist opacity, and drop counts', () => {
+    expect(getWeatherWindMultiplier('clear')).toBe(1.0);
+    expect(getWeatherWindMultiplier('breeze')).toBeGreaterThan(getWeatherWindMultiplier('petals'));
+    expect(getWeatherWindMultiplier('petals')).toBeGreaterThan(getWeatherWindMultiplier('drizzle'));
+    expect(getWeatherWindMultiplier('drizzle')).toBeGreaterThan(getWeatherWindMultiplier('clear'));
+
+    expect(getWeatherMist('clear')).toBe(0);
+    expect(getWeatherMist('breeze')).toBe(0);
+    expect(getWeatherMist('petals')).toBe(0);
+    expect(getWeatherMist('drizzle')).toBeGreaterThan(0);
+
+    const enLabels = new Set<string>();
+    const viLabels = new Set<string>();
+    for (const kind of WEATHER_ORDER) {
+      const en = getWeatherLabel(kind, 'en');
+      const vi = getWeatherLabel(kind, 'vi');
+      expect(en.trim().length).toBeGreaterThan(0);
+      expect(vi.trim().length).toBeGreaterThan(0);
+      enLabels.add(en);
+      viLabels.add(vi);
+    }
+    expect(enLabels.size).toBe(WEATHER_ORDER.length);
+    expect(viLabels.size).toBe(WEATHER_ORDER.length);
+
+    const rng = () => 0.5;
+    expect(createWeatherDrops('clear', 480, 270, rng)).toHaveLength(10);
+    expect(createWeatherDrops('breeze', 480, 270, rng)).toHaveLength(18);
+    expect(createWeatherDrops('petals', 480, 270, rng)).toHaveLength(22);
+    const drizzleDrops = createWeatherDrops('drizzle', 480, 270, rng);
+    expect(drizzleDrops).toHaveLength(52);
+    expect(drizzleDrops.every((d) => d.kind === 'drizzle')).toBe(true);
+  });
+
+  it('fires onSurfaceHit callbacks when drizzle drops land inside viewport bounds', () => {
+    let seed = 0.25;
+    const rng = () => {
+      seed = (seed * 9301 + 49297) % 233280;
+      return seed / 233280;
+    };
+    const width = 480;
+    const height = 270;
+    const drops = createWeatherDrops('drizzle', width, height, rng);
+    const hits: Array<{ x: number; y: number }> = [];
+
+    for (let i = 0; i < 40; i++) {
+      stepWeatherDrops(drops, 'drizzle', width, height, 0.05, (x, y) => hits.push({ x, y }), rng);
+    }
+
+    expect(hits.length).toBeGreaterThan(0);
+    for (const h of hits) {
+      expect(h.x).toBeGreaterThanOrEqual(0);
+      expect(h.x).toBeLessThanOrEqual(width);
+      expect(h.y).toBeGreaterThanOrEqual(0);
+      expect(h.y).toBeLessThanOrEqual(height);
+    }
+
+    // Non-drizzle modes should not fire raindrop surface hit callbacks
+    const petalDrops = createWeatherDrops('petals', width, height, rng);
+    let petalHits = 0;
+    for (let i = 0; i < 20; i++) {
+      stepWeatherDrops(petalDrops, 'petals', width, height, 0.05, () => petalHits++, rng);
+    }
+    expect(petalHits).toBe(0);
+  });
+});
+
+describe('Localization & Story Data', () => {
+  it('provides non-empty EN and VI translations for new UI, weather, and story keys', () => {
+    const sampleKeys: readonly I18nKey[] = [
+      'hatsArmor',
+      'weapons',
+      'auraTrails',
+      'biteAlert',
+      'reelHoldHint',
+      'newSpecies',
+      'bossIncoming',
+      'firstClear',
+      'weather',
+      'weatherClear',
+      'weatherBreeze',
+      'weatherPetals',
+      'weatherDrizzle',
+      'prologueHeader',
+      'storyTitle',
+      'pressContinue',
+      'replayStory',
+      'confirmReset',
+    ];
+    for (const k of sampleKeys) {
+      expect(t('en', k).trim().length).toBeGreaterThan(0);
+      expect(t('vi', k).trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('validates 6 prologue beats, boss banter, and chapter 1 epilogue portrait frames (0..7)', () => {
+    expect(PROLOGUE_BEATS).toHaveLength(6);
+    expect(BOSS_BANTER_CH1.length).toBeGreaterThanOrEqual(2);
+    expect(VICTORY_STORY_CH1.length).toBeGreaterThanOrEqual(2);
+
+    const allBeats = [...PROLOGUE_BEATS, ...BOSS_BANTER_CH1, ...VICTORY_STORY_CH1];
+    for (const beat of allBeats) {
+      expect(Number.isInteger(beat.portraitFrame)).toBe(true);
+      expect(beat.portraitFrame).toBeGreaterThanOrEqual(0);
+      expect(beat.portraitFrame).toBeLessThanOrEqual(7);
+      expect(beat.speaker.trim().length).toBeGreaterThan(0);
+      expect(beat.speakerVi.trim().length).toBeGreaterThan(0);
+      expect(beat.text.trim().length).toBeGreaterThan(0);
+      expect(beat.textVi.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('includes non-empty flavorVi and nameVi on every fish and cosmetic item', () => {
+    expect(FISH_CATALOG.length).toBeGreaterThan(0);
+    for (const fish of FISH_CATALOG) {
+      expect(fish.nameVi.trim().length, `fish ${fish.id} nameVi`).toBeGreaterThan(0);
+      expect(fish.flavorVi.trim().length, `fish ${fish.id} flavorVi`).toBeGreaterThan(0);
+    }
+    for (const item of [...HATS, ...WEAPONS, ...TRAILS]) {
+      expect(item.nameVi.trim().length, `cosmetic ${item.id} nameVi`).toBeGreaterThan(0);
+      expect(item.flavorVi.trim().length, `cosmetic ${item.id} flavorVi`).toBeGreaterThan(0);
+    }
   });
 });
 

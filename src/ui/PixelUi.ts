@@ -146,14 +146,24 @@ export function makeWoodButton(
   }
 
   const hit = scene.add.rectangle(0, 0, w, h, 0x000000, 0).setInteractive({ useHandCursor: true });
-  hit.on('pointerover', () => draw(hoverHex));
-  hit.on('pointerout', () => draw(fillHex));
+  hit.on('pointerover', () => {
+    draw(hoverHex);
+    sound.uiHover();
+    scene.tweens.killTweensOf(container);
+    container.setScale(1.03);
+  });
+  hit.on('pointerout', () => {
+    draw(fillHex);
+    container.setScale(1);
+  });
   hit.on('pointerdown', () => {
     sound.unlock();
     draw(hoverHex, true);
+    container.setScale(0.97);
   });
   hit.on('pointerup', () => {
     draw(hoverHex, false);
+    container.setScale(1);
     sound.uiClick();
     onClick();
   });
@@ -254,11 +264,12 @@ export function createCatRig(
 
 /**
  * Displays a cozy golden slide-down toast when an achievement unlocks.
+ * Automatically stays at depth 1500 (above world HUD 900, neatly behind open RPG modals at 2000!).
  */
 export function bindAchievementToast(scene: Phaser.Scene, subscribeFn: (fn: (def: { title: string; titleVi: string; rewardCoins: number }) => void) => () => void, getLang: () => 'en' | 'vi'): void {
   const unsub = subscribeFn((def) => {
     if (!scene.sys.isActive()) return;
-    const box = scene.add.container(358, -28).setDepth(9000).setScrollFactor(0);
+    const box = scene.add.container(358, -28).setDepth(1500).setScrollFactor(0);
     const g = scene.add.graphics();
     drawWoodPanel(g, -112, -13, 224, 26, 0x2e2030, 0xf5c242, 0.98);
     box.add(g);

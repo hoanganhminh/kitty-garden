@@ -74,43 +74,58 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "01_title.png"))
             print("Saved 01_title.png")
 
-            # Click PLAY -> StoryScene
+            # Click PLAY -> StoryScene (wait for beat 1 typewriter, advance to beat 2 Baron Crow + reveal full text)
             page.keyboard.press("Enter")
-            page.wait_for_timeout(900)
+            page.wait_for_timeout(2000)
+            # Advance from beat 1 (Narrator) to beat 2 (Baron Crow monocle portrait)
+            page.keyboard.press("Space")
+            page.wait_for_timeout(150)
+            # Finish Baron Crow's typewriter text instantaneously
+            page.keyboard.press("Space")
+            page.wait_for_timeout(320)
             page.screenshot(path=str(OUT_DIR / "02_story.png"))
             print("Saved 02_story.png")
 
-            # Advance through 4 prologue beats -> GardenScene
-            for _ in range(4):
-                page.keyboard.press("Space")
-                page.wait_for_timeout(180)
-            page.wait_for_timeout(900)
+            # Enter GardenScene reliably via SKIP button (virtual 426, 247 -> viewport 852, 494)
+            page.mouse.click(852, 494)
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.petHero)", timeout=10000)
+            page.wait_for_timeout(650)
 
-            # Walk Mochi slightly through the interactive tall grass & pet!
+            # Walk Mochi slightly through interactive tall grass, pet hero, and leap a koi!
             page.keyboard.down("KeyA")
             page.wait_for_timeout(450)
             page.keyboard.up("KeyA")
             page.evaluate("window.__kittyDebug && window.__kittyDebug.petHero()")
-            page.wait_for_timeout(280)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.leapKoi && window.__kittyDebug.leapKoi()")
+            page.wait_for_timeout(260)
             page.screenshot(path=str(OUT_DIR / "03_garden.png"))
             print("Saved 03_garden.png")
 
-            # Open Wardrobe modal
+            # Capture drizzle weather with slanted rain streaks, mist & pond ripples
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.setWeather('drizzle')")
+            page.wait_for_timeout(720)
+            page.screenshot(path=str(OUT_DIR / "03b_garden_drizzle.png"))
+            print("Saved 03b_garden_drizzle.png")
+
+            # Open Wardrobe modal (confirm achievement toast stays behind modal cleanly)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.setWeather('clear')")
             page.evaluate("window.__kittyDebug && window.__kittyDebug.openModal('wardrobe')")
             page.wait_for_timeout(350)
             page.screenshot(path=str(OUT_DIR / "04_wardrobe.png"))
             print("Saved 04_wardrobe.png")
 
-            # Switch to FishingScene (Sunset Cove cross-section + reel bar demo)
+            # Switch to FishingScene (Sunset Cove cross-section + GLSL FishingWaterPostFX + reel bar demo)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.go('FishingScene')")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.startReelDemo)", timeout=10000)
             page.wait_for_timeout(850)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.startReelDemo()")
             page.wait_for_timeout(350)
             page.screenshot(path=str(OUT_DIR / "05_fishing.png"))
             print("Saved 05_fishing.png")
 
-            # Switch to BattleScene (Castle Road parallax + Mochi Knight vs Crows + Baron Crow!)
+            # Switch to BattleScene (Stage 1-3 Castle Road parallax + Baron Crow boss banter popup!)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.go('BattleScene', { stageIdx: 2 })")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.spawnBoss)", timeout=10000)
             page.wait_for_timeout(850)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.spawnBoss()")
             page.wait_for_timeout(450)
@@ -133,7 +148,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 6 SCENES VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 7 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

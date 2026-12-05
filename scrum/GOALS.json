@@ -2,8 +2,8 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.1.0",
-  "currentSprint": 2,
+  "version": "0.2.0",
+  "currentSprint": 3,
   "totalSprintsPlanned": 7,
   "autoEvolveThreshold": 15,
   "goals": [
@@ -38,7 +38,7 @@
       "id": "GOAL-02",
       "sprint": 2,
       "name": "SpriteCook Shaders, Dynamic Weather, Portraits & VI/EN i18n",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "Custom WebGL GLSL pixel shaders with Canvas fallback",
         "Dynamic weather system (clear, breeze, petals, drizzle with ripples)",

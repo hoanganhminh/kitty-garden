@@ -52,6 +52,10 @@ export class SoundEngine {
   private stepIdx = 0;
   private timerId: number | null = null;
   private lastGrassMs = 0;
+  private lastHoverMs = 0;
+  private rainNode: AudioBufferSourceNode | null = null;
+  private rainGain: GainNode | null = null;
+  private rainActive = false;
   private settings: SettingsState = {
     masterVolume: 0.75,
     bgmVolume: 0.45,
@@ -59,12 +63,15 @@ export class SoundEngine {
     muted: false,
     screenShake: true,
     skyMood: 'sunset',
+    weather: 'breeze',
+    shadersEnabled: true,
     lang: 'en',
     autoBattle: false,
   };
 
   syncSettings(s: SettingsState): void {
     this.settings = { ...s };
+    this.updateRainGain();
   }
 
   unlock(): void {
@@ -78,8 +85,74 @@ export class SoundEngine {
       if (this.ctx.state === 'suspended') {
         void this.ctx.resume();
       }
+      if (this.rainActive && !this.rainNode) {
+        this.startRainNode();
+      }
     } catch {
       // Headless or blocked autoplay
+    }
+  }
+
+  setRainAmbience(active: boolean): void {
+    this.rainActive = active;
+    if (active) {
+      if (this.ctx && !this.rainNode) this.startRainNode();
+      this.updateRainGain();
+    } else if (this.rainGain && this.ctx) {
+      try {
+        this.rainGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.12);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  private startRainNode(): void {
+    if (!this.ctx || this.rainNode) return;
+    try {
+      const sr = this.ctx.sampleRate;
+      const len = sr * 2;
+      const buf = this.ctx.createBuffer(1, len, sr);
+      const data = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        const w = Math.random() * 2 - 1;
+        // Soft pink-ish filtered rain hiss
+        last = last * 0.72 + w * 0.28;
+        data[i] = last;
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 1150;
+
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0.0001;
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      src.start();
+      this.rainNode = src;
+      this.rainGain = gain;
+      this.updateRainGain();
+    } catch {
+      // ignore in headless browsers
+    }
+  }
+
+  private updateRainGain(): void {
+    if (!this.rainGain || !this.ctx) return;
+    const target =
+      this.rainActive && !this.settings.muted
+        ? Math.max(0.0001, this.settings.masterVolume * this.settings.bgmVolume * 0.16)
+        : 0.0001;
+    try {
+      this.rainGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.15);
+    } catch {
+      // ignore
     }
   }
 
@@ -179,6 +252,20 @@ export class SoundEngine {
   uiClick(): void {
     const g = this.sfxGain();
     this.tone(540, 0.06, 'triangle', g * 0.18, 0.004, 720);
+  }
+
+  uiHover(): void {
+    const now = performance.now();
+    if (now - this.lastHoverMs < 70) return;
+    this.lastHoverMs = now;
+    const g = this.sfxGain();
+    this.tone(680, 0.03, 'sine', g * 0.05, 0.002, 760);
+  }
+
+  koiSplash(): void {
+    const g = this.sfxGain();
+    this.tone(310, 0.08, 'sine', g * 0.11, 0.004, 520);
+    this.noise(0.08, 1500, g * 0.06, 1.1);
   }
 
   coin(): void {

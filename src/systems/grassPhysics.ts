@@ -40,6 +40,7 @@ export function stepGrassTufts(
   timeSec: number,
   dt: number,
   onRustle?: (tuft: GrassTuftState) => void,
+  windMultiplier = 1,
 ): number {
   const safeDt = Math.min(Math.max(dt, 0), 0.05);
   const stiffness = 62;
@@ -49,8 +50,9 @@ export function stepGrassTufts(
   for (let i = 0; i < tufts.length; i++) {
     const g = tufts[i];
     const wind =
-      Math.sin(timeSec * 2.1 + g.phase) * 1.45 +
-      Math.sin(timeSec * 4.6 + g.x * 0.13) * 0.4;
+      (Math.sin(timeSec * (2.1 * (0.75 + windMultiplier * 0.25)) + g.phase) * 1.45 +
+        Math.sin(timeSec * 4.6 + g.x * 0.13) * 0.4) *
+      windMultiplier;
 
     let pushed = false;
     for (let p = 0; p < pushers.length; p++) {

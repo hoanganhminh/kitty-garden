@@ -22,13 +22,13 @@ Priority: `P0` Critical | `P1` High | `P2` Medium | `P3` Delight / Polish
 - [x] `KG-018` (P0) Core Overlays: Wardrobe (hat/weapon/trail), Recruit/Feed Cat Squad, Fishdex Encyclopedia + Sell All, Achievements + Toast, Story Journal, Settings (audio/shake/time/lang/save/reset)
 - [x] `KG-019` (P0) `PlatformAdapter.ts` (Web + Discord/Steam/Capacitor readiness) & `tools/verify_visual.py` Playwright 6-scene smoke/screenshot verifier (0 errors)
 
-## Sprint 2 — Visual Juice, Shaders & Bilingual VI/EN Polish
-- [ ] `KG-020` (P1) Custom WebGL GLSL pipelines in Phaser 3 (water scanline ripple shader, warm sunset vignette + subtle bloom, underwater caustics, grass micro-sway shader) with clean Canvas fallback
-- [ ] `KG-021` (P1) Complete Vietnamese (`VI`) & English (`EN`) localization pass across every menu, tutorial hint, fish entry, achievement, cosmetic, and story beat
-- [ ] `KG-022` (P1) Hand-crafted pixel cat portraits (`32×32`) for dialogue boxes (happy, surprised, grumpy, proud, sleepy) + Baron Crow expressive portrait
-- [ ] `KG-023` (P1) Garden pond fish shadow swimming + random splashing rings + leaping koi ambient FX
-- [ ] `KG-024` (P1) Dynamic weather system in Garden & Fishing (Clear, Gentle Breeze, Golden Petals, Cozy Drizzle with water ripple hits & soft rain noise!)
-- [ ] `KG-025` (P1) Polished 9-slice wooden pixel frames, custom pixel cursor, hover animations, sound feedback on every button
+## Completed — Sprint 2 (Visual Juice, Shaders & Bilingual VI/EN Polish)
+- [x] `KG-020` (P1) Custom WebGL GLSL PostFX pipelines (`CozyAtmospherePostFX`, `FishingWaterPostFX` w/ un-shaded UI camera) & Canvas fallback
+- [x] `KG-021` (P1) Complete Vietnamese (`VI`) & English (`EN`) localization (+50 keys, `flavorVi` on all fish & cosmetics)
+- [x] `KG-022` (P1) Expressive `32×32` pixel dialogue portraits (`portraits_sheet.png`, 8 busts) + typewriter dialogue + Ch.1 Boss banter & Epilogue
+- [x] `KG-023` (P1) Garden pond fish shadow swimming + random splashing rings + leaping koi ambient FX
+- [x] `KG-024` (P1) Dynamic weather system (`clear`, `breeze`, `petals`, `drizzle` w/ real pond ripple hits, soft pink-noise rain ambience & grass wind boost)
+- [x] `KG-025` (P1) Polished hover scale/SFX wood buttons, custom pixel cat-paw cursor (`cursor_paw.png`), achievement toast layered neatly behind open modals
 
 ## Sprint 3 — Second Mini-Game, Garden Decor & Deeper Cat Care
 - [ ] `KG-030` (P1) Placeable Garden Decorations Shop (Cat Cushion, Fish Shrine, Paper Lantern, Scratching Post, Campfire w/ glowing embers, Stone Bridge, Sakura Tree, Cardboard Fort) that cats interact with!

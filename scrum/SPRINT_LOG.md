@@ -24,3 +24,15 @@
   - Upgraded small UI font legibility at `480×270`, interpolated continuous winding woodland dirt path, shifted achievement toast clear of top bar, switched Bayer dither from `2×2` to silky `1×1` native texels, removed dark scrim rectangle on `TitleScene`.
 - **Quality Gate**: `typecheck` PASS | `vitest` 9/9 PASS | `build` PASS (3.98s) | `verify:visual` PASS (6/6 scenes, 0 errors).
 - **Visual Score**: **8.3 / 10** (Strong reference faithfulness; Sprint 2 queued for custom GLSL shaders, dynamic weather, pixel bitmap font, dialogue portraits, and modal toast polish).
+
+## Sprint 2 — GLSL Shaders, Dynamic Weather, Portraits & EN/VI Polish (2026-12-05)
+- **Shipped**:
+  - `src/fx/PixelShaders.ts`: GLSL ES 1.00 WebGL 1/2 `CozyAtmospherePostFX` (mood color grading, soft vignette, rain mist) & `FishingWaterPostFX` (underwater pixel-quantized scanline shimmer & stepped teal caustic bands) with graceful Canvas fallback. Separated un-shaded UI camera in `FishingScene` so reel gauge & text stay razor-straight.
+  - `src/systems/weather.ts` & `src/fx/WeatherLayer.ts`: 4 dynamic weather states (`clear`, `breeze`, `petals`, `drizzle`) driving real pond/ocean raindrop ripples, wind-boosted tall grass sway (`grassPhysics.ts`), soft pink-noise rain ambience (`SoundEngine.ts`), and top-right live weather toggle.
+  - `public/assets/sprites/portraits_sheet.png` (8 expressive `32×32` character portraits) & `cursor_paw.png` (`16×16` pink toe-bean pixel pointer).
+  - Expanded `StoryScene` (6-beat Prologue + Ch.1 Victory epilogue, typewriter reveal, portrait pop-in) + `BattleScene` Baron Crow pre-boss portrait banter popup + crisp hint ribbon.
+  - Leaping pond koi ambient arc FX (`koiSplash` SFX + bubble bursts + concentric ripples).
+  - +50 bilingual `EN`/`VI` keys in `src/data/i18n.ts` + `flavorVi` on all 12 fish & 22 cosmetics.
+  - Toast layering fixed (depth `1500` behind open modals at `2000`); wood button hover scale & `uiHover()` SFX.
+- **Quality Gate**: `typecheck` PASS | `vitest` 16/16 PASS | `build` PASS (3.11s) | `verify:visual` PASS (7/7 scenes, 0 errors).
+- **Visual Score**: **9.1 / 10** (up from 8.3/10).

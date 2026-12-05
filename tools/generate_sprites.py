@@ -3720,6 +3720,890 @@ def build_brick_road() -> Image.Image:
 
 
 # =============================================================================
+# 23. DIALOGUE PORTRAITS SHEET — 256 x 32 (32x32, 8 cols x 1 row)
+# Expressive storybook bust portraits filling x=2..29, y=2..29 (transparent bg)
+# 0:mochi_happy, 1:mochi_fierce, 2:grandpa_biscuit, 3:baron_crow,
+# 4:crown_emblem, 5:sesame, 6:matcha, 7:cloud
+# =============================================================================
+def draw_portrait_mochi(fierce: bool = False) -> Image.Image:
+    c = PixelCanvas(32, 32)
+    t_hi = hx("#ffba66")
+    t_lt = hx("#f8a64d")
+    t_md = hx("#df772d")
+    t_dk = hx("#a6471f")
+    crm = hx("#fde7c5")
+    crm_sh = hx("#e3c196")
+    s_sp = hx("#f2f7fa")
+    s_lt = hx("#c8d2dc")
+    s_md = hx("#8391a3")
+    s_dk = hx("#495366")
+    s_dp = hx("#2e3545")
+    r_sp = hx("#ff8a85")
+    r_hi = hx("#f04b54")
+    r_md = hx("#c92a36")
+    r_dk = hx("#871825")
+    gd_hi = hx("#fff4a3")
+    gd_md = hx("#f2bd38")
+    gd_dk = hx("#b57a16")
+
+    # Bust shoulders & mini steel pauldrons grounded cleanly at y=28 (outline y=29)
+    c.ellipse_shaded(15.5, 27.5, 9.5, 4.2, t_lt, t_md, t_dk, lx=-0.3, ly=-0.7)
+    c.rect(7, 26, 24, 28, t_md)
+    c.hline(7, 24, 28, t_dk)
+    # Cozy cream chest fluff
+    c.ellipse(16, 27, 4.8, 2.8, crm)
+    c.hline(12, 20, 28, crm_sh)
+    # Left & right cute steel shoulder pauldrons
+    c.ellipse_shaded(8.5, 26.2, 3.4, 2.4, s_lt, s_md, s_dk, spec=s_sp, lx=-0.4, ly=-0.6)
+    c.ellipse_shaded(22.5, 26.2, 3.4, 2.4, s_lt, s_md, s_dk, lx=-0.2, ly=-0.6)
+    # Tiny heroic crimson scarf ribbon under chin
+    c.hline(10, 21, 24, r_md)
+    c.hline(11, 20, 23, r_hi)
+    c.px(13, 25, r_hi); c.px(14, 25, r_dk)
+    c.px(16, 24, gd_hi)  # Tiny gold clasp
+
+    # Waving crimson red helmet plume sweeping up-left across y=3..9
+    if fierce:
+        c.poly([(16, 8), (12, 4), (7, 3), (3, 5), (5, 8), (11, 9)], r_md)
+        c.line(4, 5, 13, 5, r_hi)
+        c.line(7, 3, 12, 4, r_sp)
+        c.line(5, 7, 12, 8, r_dk)
+        c.px(3, 4, r_hi)
+    else:
+        c.poly([(15, 8), (12, 4), (8, 3), (5, 4), (4, 6), (7, 8), (12, 9)], r_md)
+        c.line(6, 4, 13, 5, r_hi)
+        c.line(8, 3, 12, 4, r_sp)
+        c.line(6, 7, 12, 8, r_dk)
+        c.px(4, 5, r_hi)
+    # Golden plume clasp socket
+    c.rect(14, 6, 17, 8, gd_md)
+    c.hline(14, 16, 6, gd_hi)
+
+    # Big round plump tabby cat face (puffed wider cheeks when fierce!)
+    cheek_rx = 9.4 if fierce else 8.8
+    c.ellipse_shaded(15.8, 17.5, cheek_rx, 6.8, t_lt, t_md, t_dk, spec=t_hi, lx=-0.35, ly=-0.55)
+    c.hline(8, 23, 21, t_md)
+    c.hline(9, 22, 22, t_md)
+    c.hline(10, 21, 23, t_dk)
+    # Warm tabby cheek stripes!
+    for sy in (18, 20):
+        c.hline(7, 9, sy, t_dk)
+        c.hline(22, 24, sy, t_dk)
+    # Cream round muzzle cheeks
+    c.ellipse(16.5, 20.8, 4.4, 2.2, crm)
+    c.hline(13, 20, 22, crm_sh)
+
+    # Shiny oversized steel knight helmet hugging upper head & sides!
+    brow_y = 14 if fierce else 13
+    c.ellipse_shaded(15.5, 12.2, 9.6, 5.4, s_lt, s_md, s_dk, spec=s_sp, lx=-0.42, ly=-0.65)
+    # Carve open face front cleanly below brow line so big adorable eyes shine!
+    for y in range(brow_y, 20):
+        for x in range(8, 24):
+            c.px(x, y, t_lt if y < 16 else t_md)
+    # Forehead tabby M stripes peeking just beneath helmet rim!
+    c.vline(13, brow_y, brow_y + 1, t_dk)
+    c.vline(16, brow_y, brow_y + 1, t_dk)
+    c.vline(19, brow_y, brow_y + 1, t_dk)
+    # Restore side curved steel helmet cheek guards framing Mochi's chubby cheeks
+    c.poly([(5, 13), (8, 13), (8, 20), (6, 19), (4, 17)], s_md)
+    c.line(5, 14, 5, 17, s_lt)
+    c.vline(8, 13, 19, s_dp)
+    c.px(6, 16, s_sp)  # Left rivet stud
+    c.poly([(23, 13), (26, 13), (26, 17), (24, 20), (23, 19)], s_dk)
+    c.vline(23, 13, 19, s_dp)
+    c.px(24, 15, s_lt)  # Right rivet stud
+    # Sculpted pointed curved visor brim across forehead!
+    c.poly([(5, brow_y), (16, brow_y - 3), (26, brow_y), (25, brow_y + 1), (16, brow_y - 1), (6, brow_y + 1)], s_lt)
+    c.line(7, brow_y - 1, 16, brow_y - 3, s_sp)
+    c.line(16, brow_y - 3, 25, brow_y - 1, s_lt)
+    c.hline(8, 23, brow_y, s_dp)
+    c.px(16, brow_y - 1, s_dp)
+    # Central steel dome specular gleam band
+    c.line(11, 8, 18, 8, s_sp)
+    c.line(9, 10, 14, 8, s_sp)
+    c.hline(12, 20, 7, s_lt)
+    # Gold helmet rivets along brim
+    c.px(9, brow_y - 1, gd_hi)
+    c.px(22, brow_y - 1, gd_md)
+
+    # Restore cream muzzle (in case face redraw touched top row)
+    c.ellipse(16.5, 21.0, 4.3, 2.0, crm)
+    c.hline(13, 20, 22, crm_sh)
+    # Re-apply tabby cheek stripes
+    c.hline(8, 9, 18, t_dk); c.hline(8, 9, 20, t_dk)
+    c.hline(22, 23, 18, t_dk); c.hline(22, 23, 20, t_dk)
+
+    # HUGE EXPRESSIVE EYES!
+    if fierce:
+        # Wide determined sparkling eyes under fierce V-angled eyebrows!
+        for ex in (12, 20):
+            c.rect(ex - 2, 16, ex + 1, 19, hx("#fffef7"))
+            c.rect(ex - 1, 16, ex + 1, 18, INK)
+            c.px(ex - 1, 16, hx("#ffffff"))  # Sharp determination glint
+            c.px(ex + 1, 18, hx("#614038"))  # Warm iris rim
+        # Heavy fierce V eyebrows!
+        c.line(9, 15, 14, 17, INK)
+        c.line(10, 14, 14, 16, t_dk)
+        c.line(23, 15, 18, 17, INK)
+        c.line(22, 14, 18, 16, t_dk)
+        # Puffed rosy battle-blush cheeks!
+        c.rect(8, 19, 10, 20, hx("#ff7d73"))
+        c.px(9, 19, hx("#ffa89e"))
+        c.rect(21, 19, 23, 20, hx("#ff7d73"))
+        c.px(22, 19, hx("#ffa89e"))
+        # Cute pink nose + puffed determined little shout/pout!
+        c.hline(16, 17, 19, hx("#f26d85"))
+        c.px(15, 21, INK)
+        c.px(16, 20, INK)
+        c.px(17, 20, INK)
+        c.px(18, 21, INK)
+        c.px(16, 21, hx("#e04a66"))
+        c.px(17, 21, hx("#ffffff"))  # Tiny heroic fang!
+        # Tiny gleaming knight sword tip held upright-right in foreground!
+        for i in range(11):
+            bx = 26
+            by = 23 - i
+            c.px(bx, by, s_lt)
+            c.px(bx - 1, by, s_sp if i < 9 else s_lt)
+            c.px(bx + 1, by, s_md if i < 8 else s_lt)
+        c.px(26, 12, s_sp)
+        c.px(26, 11, hx("#ffffff"))
+        # Mini golden crossguard & grip near bottom-right
+        c.hline(23, 28, 24, gd_md)
+        c.hline(24, 27, 23, gd_hi)
+        c.rect(25, 25, 26, 27, hx("#6b442a"))
+        c.px(26, 28, gd_dk)
+    else:
+        # Huge round derpy sparkling wide eyes!
+        for ex in (12, 20):
+            c.ellipse(ex - 0.3, 17.2, 2.2, 2.3, hx("#fffef7"))
+            c.rect(ex - 1, 16, ex + 1, 18, INK)
+            c.px(ex - 1, 16, hx("#ffffff"))  # Big glossy star catchlight!
+            c.px(ex + 1, 18, hx("#ffd6a8"))  # Warm lower eye sparkle
+            c.hline(ex - 2, ex + 1, 15, INK_SOFT)
+        # Cute round peach cheek blushes
+        c.hline(8, 10, 19, hx("#ff9187"))
+        c.hline(21, 23, 19, hx("#ff9187"))
+        # Cute pink nose & crisp happy ':3' cat smile!
+        c.hline(16, 17, 19, hx("#f57a92"))
+        c.px(14, 20, INK_SOFT)
+        c.px(15, 21, INK)
+        c.px(16, 20, INK)
+        c.px(17, 21, INK)
+        c.px(18, 21, INK)
+        c.px(19, 20, INK_SOFT)
+
+    # Clip bust cleanly at y=28 so crisp dark outline rests along y=29 (matching frame bounds x=2..29, y=2..29)
+    c.arr[29:, :] = 0
+    for xx in range(32):
+        if c.is_solid(xx, 28) and xx in range(7, 25):
+            if 12 <= xx <= 20:
+                c.px(xx, 28, crm_sh)
+            elif xx <= 9 or xx >= 22:
+                c.px(xx, 28, s_dk)
+            else:
+                c.px(xx, 28, t_dk)
+
+    img = c.outlined(INK)
+    if fierce:
+        # Un-outlined crisp white/gold glint sparkle beside sword tip (pops on both dark & parchment!)
+        arr = np.array(img, dtype=np.uint8)
+        arr[8, 27] = gd_md
+        arr[9, 27] = hx("#ffffff")
+        arr[10, 26] = gd_md
+        arr[10, 27] = hx("#ffffff")
+        arr[10, 28] = gd_md
+        arr[11, 27] = gd_hi
+        return Image.fromarray(arr, mode="RGBA")
+    return img
+
+
+def draw_portrait_grandpa_biscuit() -> Image.Image:
+    """Cozy warm-cream elder cat w/ fluffy white mustache, round golden spectacles & straw fisher hat."""
+    c = PixelCanvas(32, 32)
+    cr_hi = hx("#fff6e3")
+    cr_lt = hx("#f2e3c4")
+    cr_md = hx("#d9c39e")
+    cr_dk = hx("#a8906b")
+    wh = hx("#ffffff")
+    wh_sh = hx("#d4dae3")
+    st_sp = hx("#fff0b3")
+    st_hi = hx("#f5cf73")
+    st_md = hx("#c9933b")
+    st_dk = hx("#875c1f")
+    r_hi = hx("#e84c54")
+    r_dk = hx("#96222d")
+    vest_l = hx("#5d8049")
+    vest_m = hx("#405e34")
+    vest_d = hx("#283d23")
+    gd_hi = hx("#fff299")
+    gd_md = hx("#e0a024")
+    gl = hx("#d4f0f5")
+
+    # Cozy olive-green knitted fisher cardigan shoulders (y=24..28)
+    c.ellipse_shaded(16, 27.5, 10.2, 4.4, vest_l, vest_m, vest_d, lx=-0.3, ly=-0.7)
+    c.rect(6, 26, 25, 28, vest_m)
+    c.hline(6, 25, 28, vest_d)
+    # Ribbed sweater vertical texture + warm brown suspenders
+    for sx in (8, 10, 21, 23):
+        c.vline(sx, 25, 28, vest_d)
+    c.vline(11, 24, 28, hx("#875632"))
+    c.vline(20, 24, 28, hx("#875632"))
+    # Fluffy elder white chest bib
+    c.poly([(13, 24), (19, 24), (17, 28), (15, 28)], wh)
+    c.vline(16, 26, 28, wh_sh)
+
+    # Cozy warm-cream round elder cat face
+    c.ellipse_shaded(16, 18.2, 8.6, 6.8, cr_hi, cr_lt, cr_md, lx=-0.3, ly=-0.6)
+    c.hline(9, 22, 23, cr_dk)
+    # Soft fluffy cheek fur tufts poking left & right
+    c.poly([(6, 18), (9, 16), (9, 21)], cr_lt)
+    c.px(6, 19, cr_hi)
+    c.poly([(25, 18), (22, 16), (22, 21)], cr_md)
+    # Gentle elder tabby cheek lines
+    c.hline(8, 10, 17, cr_dk)
+    c.hline(21, 23, 17, cr_dk)
+
+    # Golden woven fisher STRAW HAT perched comfortably across top (x=3..28, y=3..13)
+    c.ellipse_shaded(16, 7.6, 7.6, 4.0, st_sp, st_hi, st_md, lx=-0.35, ly=-0.7)
+    c.rect(9, 7, 23, 10, st_hi)
+    # Diagonal straw weave texture
+    for y in range(4, 10):
+        for x in range(10, 22):
+            if (x + y) % 3 == 0 and c.is_solid(x, y):
+                c.px(x, y, st_md)
+    # Crimson ribbon hatband + tiny tucked fishing lure feather!
+    c.hline(9, 23, 9, r_hi)
+    c.hline(9, 23, 10, r_dk)
+    c.line(21, 8, 24, 6, hx("#63c7cf"))
+    c.px(24, 6, hx("#fff4a3"))
+    # Wide arching cozy straw brim shading forehead!
+    c.hline(5, 26, 10, st_hi)
+    c.hline(3, 28, 11, st_sp)
+    c.hline(3, 28, 12, st_hi)
+    c.hline(4, 27, 13, st_md)
+    c.hline(6, 25, 14, st_dk)
+    for x in range(5, 27, 3):
+        c.px(x, 12, st_md)
+        c.px(x + 1, 13, st_dk)
+    # Soft warm hat-brim cast shadow on upper forehead
+    c.hline(9, 22, 14, cr_dk)
+
+    # Cute bushy snow-white elder eyebrows!
+    c.hline(9, 13, 15, wh)
+    c.px(10, 14, wh)
+    c.hline(18, 22, 15, wh)
+    c.px(21, 14, wh)
+
+    # Tiny round GOLDEN SPECTACLES + kindly smiling '^ ^' eyes!
+    gd_dk = hx("#9e6312")
+    for gx in (11, 20):
+        # Round gold wire frame (5x5 hollow ring w/ crisp warm-bronze lower contrast)
+        c.hline(gx - 1, gx + 1, 15, gd_md)
+        c.hline(gx - 1, gx + 1, 19, gd_dk)
+        c.vline(gx - 2, 16, 18, gd_md)
+        c.vline(gx + 2, 16, 18, gd_dk)
+        c.px(gx - 1, 15, gd_hi)
+        # Soft tinted spectacle glass inside
+        c.rect(gx - 1, 16, gx + 1, 18, gl)
+        c.px(gx - 1, 16, wh)  # Glass glint!
+        # Warm kindly crinkled happy '^' eyes!
+        c.px(gx - 1, 18, INK)
+        c.px(gx, 17, INK)
+        c.px(gx + 1, 18, INK)
+    # Gold nose bridge connecting glasses
+    c.hline(14, 17, 17, gd_dk)
+    c.hline(15, 16, 17, gd_hi)
+    # Rosy grandpa cheeks
+    c.px(8, 19, hx("#f29494"))
+    c.px(23, 19, hx("#f29494"))
+
+    # GLORIOUS FLUFFY WHITE HANDLEBAR MUSTACHE & WHISKERS + goatee beard!
+    c.ellipse(16, 24.5, 2.8, 1.8, wh_sh)
+    c.hline(15, 17, 24, wh)
+    # Left mustache plume
+    c.poly([(15, 20), (11, 20), (7, 22), (8, 24), (12, 23), (15, 22)], wh)
+    c.hline(9, 14, 23, wh_sh)
+    c.hline(8, 14, 24, hx("#8f7758"))  # Crisp warm shadow under mustache
+    c.px(6, 22, wh)
+    c.px(7, 21, wh)
+    # Right mustache plume
+    c.poly([(16, 20), (20, 20), (24, 22), (23, 24), (19, 23), (16, 22)], wh)
+    c.hline(17, 22, 23, wh_sh)
+    c.hline(17, 23, 24, hx("#8f7758"))
+    c.px(25, 22, wh)
+    c.px(24, 21, wh)
+    # Subtle whisker curl notches + cozy dark center crease
+    c.px(16, 22, hx("#786146"))
+    c.px(15, 23, hx("#d96b7d"))  # Warm gentle smile peeking beneath mustache
+    c.px(16, 23, hx("#d96b7d"))
+    # Soft pink elder nose atop mustache
+    c.hline(15, 16, 19, hx("#ed8594"))
+    c.px(15, 20, hx("#b85466"))
+    c.px(16, 20, hx("#b85466"))
+
+    c.arr[29:, :] = 0
+    c.hline(6, 25, 28, vest_d)
+    c.hline(15, 17, 28, wh_sh)
+    return c.outlined(INK)
+
+
+def draw_portrait_baron_crow() -> Image.Image:
+    """Pompous grumpy black crow bust w/ amber eye, beak smirk, Golden Sardine Crown & crimson collar."""
+    c = PixelCanvas(32, 32)
+    f_sp = hx("#7d739e")
+    f_lt = hx("#524a6e")
+    f_md = hx("#2d273d")
+    f_dk = hx("#1d1829")
+    cp_hi = hx("#f25059")
+    cp_md = hx("#c42535")
+    cp_dk = hx("#781322")
+    erm = hx("#faf1de")
+    erm_sh = hx("#d9ccb2")
+    bk_sp = hx("#ffea94")
+    bk_hi = hx("#ffc947")
+    bk_md = hx("#e08b22")
+    bk_dk = hx("#8f4a11")
+    g_sp = hx("#fffbe0")
+    g_hi = hx("#ffe26a")
+    g_md = hx("#e09f24")
+    g_dk = hx("#9c5f11")
+    ruby = hx("#ff3b5c")
+    aqua = hx("#45e0d0")
+
+    # Dramatic high upturned royal crimson velvet cape collar behind head!
+    c.poly([(5, 28), (6, 18), (11, 21), (22, 20), (28, 14), (27, 28)], cp_md)
+    c.line(28, 14, 26, 27, cp_dk)
+    c.line(27, 15, 22, 21, cp_hi)
+    c.line(6, 19, 10, 22, cp_hi)
+    # Inner dark collar lining & gold braid edge
+    c.line(27, 14, 23, 19, g_hi)
+    c.line(6, 18, 9, 21, g_md)
+
+    # Broad regal crow chest & shoulders
+    c.ellipse_shaded(17, 25.5, 8.8, 5.2, f_lt, f_md, f_dk, lx=-0.25, ly=-0.6)
+    c.rect(9, 26, 25, 28, cp_md)
+    c.hline(9, 25, 28, cp_dk)
+    c.rect(12, 25, 22, 28, f_dk)
+    # Fluffy white spotted ERMINE collar trim!
+    c.ellipse(16.8, 24.8, 8.2, 2.3, erm)
+    c.hline(10, 23, 26, erm_sh)
+    for sx in (11, 15, 20, 23):
+        c.px(sx, 25, INK)
+    # Royal ruby & gold throat brooch clasp!
+    c.rect(14, 25, 16, 27, g_hi)
+    c.px(15, 26, ruby)
+    c.px(14, 25, g_sp)
+
+    # Pompous broad raven-indigo head (facing 3/4 LEFT!)
+    c.ellipse_shaded(16.8, 16.5, 7.6, 6.8, f_lt, f_md, f_dk, spec=f_sp, lx=-0.2, ly=-0.7)
+    # Ruffled spiky nape crown feathers sticking out right
+    c.poly([(22, 13), (27, 11), (25, 15), (27, 17), (23, 18)], f_md)
+    c.line(23, 13, 26, 11, f_lt)
+    c.px(25, 16, f_lt)
+
+    # Sharp hooked golden-orange beak sweeping LEFT w/ cocky smirk!
+    c.poly([(11, 14), (3, 17), (4, 19), (12, 19)], bk_hi)
+    c.line(10, 14, 4, 16, bk_sp)
+    c.poly([(12, 19), (5, 19), (7, 21), (13, 21)], bk_md)
+    c.hline(7, 12, 21, bk_dk)
+    c.px(3, 18, bk_dk)  # Sharp hook tip
+    # Cocky angled beak smirk line curling UP at corner!
+    c.hline(5, 11, 19, INK)
+    c.px(12, 18, INK)
+    c.px(13, 17, INK_SOFT)
+    c.px(9, 16, bk_dk)  # Nostril slit
+
+    # Fierce furrowed glowing AMBER boss eye + gleaming gold monocle!
+    c.rect(12, 13, 17, 17, hx("#ffea4d"))
+    c.hline(12, 17, 17, hx("#ff9d2e"))
+    c.rect(13, 14, 14, 16, INK)
+    c.px(12, 15, hx("#ff3b3b"))  # Dramatic grumpy glint
+    c.px(15, 14, hx("#ffffff"))
+    # Heavy pompous diagonal angry brow overshadowing eye!
+    c.poly([(10, 12), (18, 11), (18, 13), (11, 15)], f_dk)
+    c.line(11, 12, 18, 11, f_sp)
+    c.line(11, 14, 17, 13, INK)
+    # Gold monocle lower rim + tiny dangling gold chain!
+    c.hline(12, 17, 18, g_hi)
+    c.px(18, 16, g_hi); c.px(18, 17, g_md)
+    c.px(19, 19, g_md); c.px(20, 21, g_hi); c.px(20, 23, g_md)
+
+    # GLEAMING GOLDEN SARDINE CROWN tilted jauntily on head (y=3..11)!
+    c.poly([(9, 10), (22, 8), (23, 11), (10, 12)], g_hi)
+    c.line(10, 12, 23, 11, g_dk)
+    c.line(10, 11, 22, 10, g_md)
+    # Forked golden sardine tail fin poking right!
+    c.poly([(22, 9), (27, 5), (25, 9), (27, 11)], g_hi)
+    c.px(27, 5, g_sp)
+    # Sardine snout tip on left
+    c.px(8, 10, g_hi); c.px(8, 11, g_md); c.px(10, 10, INK)
+    # Three tall royal spires!
+    for sx, sy, sh in [(11, 9, 5), (15, 9, 4), (19, 8, 4)]:
+        c.rect(sx, sy - sh, sx + 1, sy, g_hi)
+        c.px(sx, sy - sh, g_sp)
+        c.px(sx + 1, sy - sh + 1, g_md)
+    # Ruby center & aqua side jewels
+    c.rect(14, 9, 16, 10, ruby)
+    c.px(14, 9, hx("#ffb8c6"))
+    c.px(12, 10, aqua)
+    c.px(19, 9, aqua)
+
+    c.arr[29:, :] = 0
+    return c.outlined(INK)
+
+
+def draw_portrait_crown_emblem() -> Image.Image:
+    """Ornate gleaming Golden Sardine Crown resting on a royal crimson velvet cushion + sparkles!"""
+    c = PixelCanvas(32, 32)
+    cp_sp = hx("#ff7582")
+    cp_hi = hx("#e83c4c")
+    cp_md = hx("#b51f32")
+    cp_dk = hx("#701022")
+    cp_dp = hx("#470816")
+    g_sp = hx("#fffde0")
+    g_hi = hx("#ffe566")
+    g_md = hx("#e39b1e")
+    g_dk = hx("#995b0d")
+    ruby = hx("#ff2e54")
+    ruby_h = hx("#ffc2cf")
+    aqua = hx("#45e8d8")
+
+    # Plump royal crimson velvet cushion (x=4..27, y=17..27)
+    c.ellipse_shaded(16, 22.8, 11.4, 5.2, cp_hi, cp_md, cp_dk, spec=cp_sp, lx=-0.35, ly=-0.65)
+    c.hline(7, 25, 27, cp_dp)
+    # Soft central indented shadow where the heavy gold crown rests!
+    c.ellipse(16, 20.0, 7.6, 2.0, cp_dk)
+    c.hline(10, 22, 20, cp_dp)
+    # Velvet pleat crease highlights
+    c.line(8, 22, 11, 25, cp_hi)
+    c.line(24, 22, 21, 25, cp_dk)
+    # Braided golden piping cord across cushion rim!
+    for x in range(6, 27):
+        yy = 24 + (1 if 10 <= x <= 22 else 0)
+        c.px(x, yy, g_hi if x % 2 == 0 else g_md)
+    # Ornate plump GOLDEN TASSELS on all 4 corners!
+    for tx, ty in [(4, 23), (27, 23), (7, 26), (24, 26)]:
+        c.rect(tx - 1, ty, tx + 1, ty + 2, g_md)
+        c.px(tx, ty, g_sp)
+        c.px(tx - 1, ty + 2, g_dk)
+
+    # ORNATE LARGE GOLDEN SARDINE CROWN resting proudly at center (x=4..27, y=6..20)!
+    # Lush forked golden sardine tail fin arcing up-left
+    c.poly([(9, 15), (4, 9), (7, 14), (4, 19)], g_hi)
+    c.line(4, 9, 8, 14, g_sp)
+    c.line(5, 18, 9, 16, g_dk)
+    c.px(6, 11, g_md)
+    # Sweeping thick arched royal gold band
+    c.rect(9, 13, 24, 19, g_hi)
+    c.hline(9, 24, 13, g_sp)
+    c.hline(9, 24, 14, g_hi)
+    c.hline(9, 24, 18, g_md)
+    c.hline(10, 23, 19, g_dk)
+    # Subtle golden scale shimmer dither
+    for sy in (15, 17):
+        for sx in range(10, 23, 3):
+            c.px(sx + (sy % 2), sy, g_md)
+    # Sculpted curved golden sardine head / snout on right!
+    c.poly([(23, 12), (27, 15), (27, 17), (23, 19)], g_hi)
+    c.px(25, 14, g_sp)
+    c.px(26, 17, g_dk)
+    c.px(24, 15, aqua)  # Jeweled sardine eye!
+    c.px(24, 16, INK)
+    c.px(26, 16, g_dk)  # Cute crown-sardine smile
+    # FIVE soaring royal dorsal crown spires topped with bright pearl-gold orbs!
+    spires = [(10, 9), (13, 8), (16, 6), (19, 8), (22, 9)]
+    for sx, top_y in spires:
+        w_s = 2 if sx == 16 else 1
+        c.poly([(sx - w_s, 13), (sx, top_y), (sx + w_s, 13)], g_hi)
+        c.line(sx - w_s, 13, sx, top_y, g_sp)
+        c.line(sx + 1, top_y + 2, sx + w_s, 13, g_md)
+        c.px(sx, top_y - 1, g_sp)  # Tiny crown finial orb!
+    # Bold faceted central RUBY + flanking AQUA jewels!
+    c.rect(14, 14, 18, 17, g_dk)
+    c.rect(15, 15, 17, 16, ruby)
+    c.px(15, 15, ruby_h)
+    c.px(16, 14, ruby_h)
+    for jx in (11, 21):
+        c.rect(jx, 15, jx + 1, 16, aqua)
+        c.px(jx, 15, hx("#d6fff9"))
+
+    img = c.outlined(INK)
+    # Pure un-outlined twinkling storybook star sparkles around the relic (gold rim reads on parchment too!)
+    arr = np.array(img, dtype=np.uint8)
+    for sx, sy, big in [(6, 5, True), (25, 5, True), (16, 2, False), (28, 11, False)]:
+        arr[sy, sx] = hx("#ffffff")
+        if big:
+            for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                arr[sy + oy, sx + ox] = g_md
+            if sy - 2 >= 2:
+                arr[sy - 2, sx] = g_hi
+            if sy + 2 < 30:
+                arr[sy + 2, sx] = g_hi
+        else:
+            arr[sy, sx - 1] = g_md
+            arr[sy, sx + 1] = g_md
+    return Image.fromarray(arr, mode="RGBA")
+
+
+def draw_portrait_sesame() -> Image.Image:
+    """Dramatic tuxedo black-and-white cat w/ confident grin & red pirate/ninja headband!"""
+    c = PixelCanvas(32, 32)
+    ch_sp = hx("#697087")
+    ch_lt = hx("#4b5063")
+    ch_md = hx("#2e313d")
+    ch_dk = hx("#1f222d")
+    wh = hx("#f7f6f2")
+    wh_sh = hx("#cfd4de")
+    r_sp = hx("#ff8085")
+    r_hi = hx("#e8414a")
+    r_md = hx("#b82330")
+    r_dk = hx("#7a1420")
+    ear_in = hx("#d98b9a")
+
+    # Dapper tuxedo shoulders & snowy chest bib (y=24..28)
+    c.ellipse_shaded(16.5, 27.5, 9.6, 4.2, ch_lt, ch_md, ch_dk, lx=-0.3, ly=-0.7)
+    c.rect(7, 26, 25, 28, ch_md)
+    c.hline(7, 25, 28, ch_dk)
+    c.poly([(13, 24), (20, 24), (18, 28), (15, 28)], wh)
+    c.hline(15, 18, 28, wh_sh)
+    # Crisp dashing red bowtie at throat!
+    c.rect(14, 24, 15, 26, r_hi)
+    c.rect(18, 24, 19, 26, r_md)
+    c.rect(16, 25, 17, 25, r_dk)
+    c.px(14, 24, r_sp)
+    c.px(16, 24, hx("#ffe566"))  # Tiny gold tie-pin glint!
+
+    # Fluttering dramatic ninja/pirate crimson headband tails sweeping LEFT (kept inside x>=3 for outline x>=2!)
+    c.poly([(9, 12), (5, 10), (3, 12), (6, 13), (9, 13)], r_hi)
+    c.line(4, 11, 7, 11, r_sp)
+    c.poly([(9, 13), (5, 16), (4, 18), (6, 18), (9, 15)], r_md)
+    c.line(5, 18, 8, 15, r_dk)
+
+    # Tall pointed tuxedo ears poking cleanly above headband (y=4..10)
+    c.poly([(8, 11), (10, 4), (14, 10)], ch_md)
+    c.line(10, 4, 8, 10, ch_lt)
+    c.poly([(10, 9), (10, 6), (12, 9)], ear_in)
+    c.poly([(19, 10), (23, 4), (25, 11)], ch_md)
+    c.line(23, 4, 20, 9, ch_lt)
+    c.poly([(21, 9), (23, 6), (23, 9)], ear_in)
+
+    # Sleek round charcoal tuxedo cat head
+    c.ellipse_shaded(16.8, 17.0, 8.6, 7.2, ch_lt, ch_md, ch_dk, spec=ch_sp, lx=-0.35, ly=-0.65)
+    c.hline(10, 23, 23, ch_dk)
+    # Iconic inverted-V snowy white tuxedo muzzle (separated below eyes cleanly!)
+    c.poly([(10, 22), (16.5, 18), (24, 22), (22, 23), (12, 23)], wh)
+    c.ellipse(17, 21.5, 5.2, 2.2, wh)
+    c.hline(12, 22, 23, wh_sh)
+    # Fluffy little white cheek tufts
+    c.px(9, 20, ch_lt); c.px(25, 20, ch_dk)
+
+    # BOLD RED PIRATE / NINJA HEADBAND wrapping forehead (y=9..13)!
+    c.rect(8, 10, 25, 13, r_md)
+    c.hline(9, 24, 9, r_hi)
+    c.hline(8, 21, 10, r_hi)
+    c.hline(9, 17, 9, r_sp)
+    c.hline(8, 25, 13, r_dk)
+    # Headband knot on left temple
+    c.rect(7, 11, 9, 13, r_hi)
+    c.px(8, 12, r_dk)
+    # Crisp gleaming silver ninja forehead crest plate w/ tiny fish mark!
+    c.rect(14, 10, 20, 12, hx("#c8d2dc"))
+    c.hline(14, 19, 10, hx("#f2f7fa"))
+    c.hline(14, 20, 12, hx("#6e7d91"))
+    c.hline(16, 18, 11, INK_SOFT)
+    c.px(15, 11, hx("#e03c45"))
+
+    # Confident suave half-lidded bright eyes (one raised dramatic eyebrow!)
+    for ex, raised in [(13, False), (21, True)]:
+        c.rect(ex - 2, 15, ex + 1, 18, hx("#fffef7"))
+        c.rect(ex - 1, 16, ex + 1, 18, INK)
+        c.px(ex - 1, 16, hx("#ffffff"))
+        c.px(ex + 1, 17, hx("#69c9ff"))  # Dramatic cool blue-steel glint!
+        # Confident slanted upper eyelid
+        if raised:
+            c.hline(ex - 2, ex + 1, 15, ch_md)
+            c.px(ex + 1, 14, wh)
+        else:
+            c.hline(ex - 2, ex + 1, 15, ch_dk)
+            c.px(ex, 16, ch_dk)
+            c.hline(ex - 2, ex, 14, wh)
+
+    # Crisp cute pink nose & confident asymmetrical SMIRK w/ tiny fang!
+    c.hline(16, 18, 19, hx("#f58298"))
+    c.line(15, 21, 20, 21, INK)
+    c.px(21, 20, INK)  # Cheeky upward smirk corner!
+    c.px(20, 22, wh)   # Tiny white grin highlight
+    c.px(19, 22, hx("#d4576e"))
+    c.px(14, 21, wh_sh)
+
+    c.arr[29:, :] = 0
+    return c.outlined(INK)
+
+
+def draw_portrait_matcha() -> Image.Image:
+    """Cozy calico cat blinking happily w/ wizard hat rim & tiny steaming green teacup!"""
+    c = PixelCanvas(32, 32)
+    cr_hi = hx("#fff9ed")
+    cr_lt = hx("#f5e8cf")
+    cr_md = hx("#decba8")
+    cr_dk = hx("#b8a17e")
+    gn_hi = hx("#f8a64d")
+    gn_md = hx("#d9712b")
+    ol_hi = hx("#6e5940")
+    ol_md = hx("#4a3b2a")
+    w_sp = hx("#8f7cd1")
+    w_hi = hx("#6b59a8")
+    w_md = hx("#4b3d78")
+    w_dk = hx("#2e2252")
+    gd_hi = hx("#fff4a3")
+    gd_md = hx("#f2c23d")
+    cup_l = hx("#8fd16b")
+    cup_m = hx("#589643")
+    cup_d = hx("#33612b")
+
+    # Cozy indigo wizard cloak shoulders (y=24..28)
+    c.ellipse_shaded(14, 27.5, 9.2, 4.2, w_hi, w_md, w_dk, lx=-0.3, ly=-0.7)
+    c.rect(5, 26, 23, 28, w_md)
+    c.hline(5, 23, 28, w_dk)
+    c.line(9, 24, 13, 28, gd_md)
+    c.line(19, 24, 15, 28, gd_md)
+    c.ellipse(14, 25.5, 3.2, 1.8, cr_hi)
+
+    # Cozy round calico cat face (shifted slightly left so teacup shines cleanly on right!)
+    c.ellipse_shaded(14, 18.2, 8.2, 6.4, cr_hi, cr_lt, cr_md, lx=-0.3, ly=-0.65)
+    c.hline(8, 20, 23, cr_dk)
+    # Bold calico ginger patch on left forehead/cheek
+    c.ellipse(8.5, 16.5, 3.3, 3.4, gn_hi)
+    c.ellipse(7.5, 18.5, 2.2, 2.2, gn_md)
+    # Cozy olive-brown calico patch on right cheek/temple
+    c.ellipse(19.5, 16.0, 2.8, 2.8, ol_hi)
+    c.px(21, 17, ol_md); c.px(20, 18, ol_md)
+    # Re-trim clean face silhouette
+    c.px(6, 14, TRANSPARENT)
+
+    # Dramatic tilted INDIGO WIZARD HAT peak & wide starry rim across top (y=3..13)!
+    c.poly([(7, 11), (10, 5), (16, 3), (22, 11)], w_md)
+    c.poly([(11, 6), (5, 3), (3, 6), (8, 7)], w_md)
+    c.line(5, 3, 15, 4, w_hi)
+    c.line(9, 6, 12, 10, w_hi)
+    c.px(14, 4, w_sp)
+    c.line(17, 5, 21, 10, w_dk)
+    # Wide gently arching wizard hat brim
+    c.hline(4, 25, 11, w_md)
+    c.hline(3, 26, 12, w_hi)
+    c.hline(4, 25, 13, w_dk)
+    c.hline(5, 14, 12, w_sp)
+    # Golden star buckle band!
+    c.hline(7, 21, 10, gd_md)
+    c.px(14, 9, gd_hi)
+    c.hline(13, 15, 10, gd_hi)
+    c.px(14, 10, hx("#ffffff"))
+    c.px(14, 11, gd_md)
+    c.px(9, 7, gd_hi)  # Tiny star motif on hat cone!
+
+    # Cozy happy BLINKING curved '^ ^' eyes!
+    for ex in (10, 18):
+        c.px(ex - 2, 18, INK)
+        c.px(ex - 1, 17, INK)
+        c.px(ex, 17, INK)
+        c.px(ex + 1, 18, INK)
+        # Soft rosy blush directly underneath!
+        c.hline(ex - 2, ex, 19, hx("#ff99ad"))
+    # Sweet pink nose & cozy happy ':3' tea-sipping cat smile!
+    c.hline(13, 14, 19, hx("#f07d94"))
+    c.px(11, 20, INK_SOFT)
+    c.px(12, 21, INK)
+    c.px(13, 21, INK)
+    c.px(14, 20, INK_SOFT)
+    c.px(15, 21, INK)
+    c.px(16, 20, INK_SOFT)
+
+    # Cute tiny ceramic GREEN MATCHA TEACUP held in bottom-right (x=20..28, y=21..28)!
+    c.rect(21, 22, 27, 27, cup_m)
+    c.rect(21, 22, 23, 26, cup_l)
+    c.vline(27, 22, 27, cup_d)
+    c.hline(22, 26, 28, cup_d)
+    # Cream porcelain lip + frothy vibrant matcha green tea inside!
+    c.hline(21, 27, 21, hx("#f7f2e4"))
+    c.hline(22, 26, 22, hx("#a9eb67"))
+    c.px(23, 22, hx("#e0ffb8"))
+    # Tiny cream stripe motif on cup
+    c.hline(22, 26, 25, hx("#d6ebc2"))
+    # Cute cup handle on right
+    c.px(28, 23, cup_m); c.px(28, 24, cup_m); c.px(28, 25, cup_d)
+    # Matcha's little cream paw hugging cup bottom-left!
+    c.rect(18, 25, 21, 27, cr_hi)
+    c.hline(19, 21, 27, cr_dk)
+
+    c.arr[29:, :] = 0
+    img = c.outlined(INK)
+    # Delicate curling matcha steam wisps (soft mint-sage tint + white highlight so readable on parchment too!)
+    arr = np.array(img, dtype=np.uint8)
+    st_w = hx("#ffffff")
+    st_c = hx("#a9c99f")
+    for sx, sy, col in [
+        (23, 19, st_w), (22, 18, st_c), (23, 17, st_w), (24, 16, st_c), (23, 15, st_c),
+        (26, 19, st_c), (27, 18, st_w), (26, 17, st_c), (25, 16, st_c),
+    ]:
+        arr[sy, sx] = col
+    return Image.fromarray(arr, mode="RGBA")
+
+
+def draw_portrait_cloud() -> Image.Image:
+    """Aloof fluffy cream/seal-point Siamese peeking out of a brown cardboard box top!"""
+    c = PixelCanvas(32, 32)
+    iv_sp = hx("#fffbf2")
+    iv_lt = hx("#f2eadc")
+    iv_md = hx("#dbd0bc")
+    iv_dk = hx("#b5a58d")
+    pt_lt = hx("#75594d")
+    pt_md = hx("#523c33")
+    pt_dk = hx("#362620")
+    bl_hi = hx("#b8f1ff")
+    bl_md = hx("#59c5eb")
+    bl_dk = hx("#1f4d78")
+    bx_hi = hx("#e8be8b")
+    bx_lt = hx("#cfa069")
+    bx_md = hx("#b5814c")
+    bx_dk = hx("#855730")
+    bx_dp = hx("#59371d")
+    tape = hx("#f5e3be")
+
+    # Tall regal dark-cocoa Siamese ears (y=3..11)
+    c.poly([(7, 12), (8, 3), (14, 10)], pt_md)
+    c.line(8, 3, 7, 11, pt_lt)
+    c.poly([(9, 10), (9, 6), (12, 10)], pt_dk)
+    c.poly([(18, 10), (24, 3), (25, 12)], pt_md)
+    c.line(24, 3, 19, 9, pt_lt)
+    c.poly([(20, 10), (23, 6), (23, 10)], pt_dk)
+
+    # Dark inner shadow interior of cardboard box behind neck
+    c.rect(6, 18, 25, 22, bx_dp)
+
+    # Fluffy ivory-cream Siamese head & cheek ruffs peeking right above box rim!
+    c.ellipse_shaded(16, 14.5, 8.6, 6.2, iv_sp, iv_lt, iv_md, lx=-0.3, ly=-0.65)
+    # Fluffy cheek fur spikes
+    c.poly([(6, 16), (9, 13), (9, 18)], iv_lt)
+    c.px(6, 15, iv_sp)
+    c.poly([(26, 16), (23, 13), (23, 18)], iv_md)
+    c.rect(10, 18, 22, 20, iv_md)
+    # Tiny fluffy ivory tuft on crown
+    c.px(15, 8, iv_sp); c.px(16, 8, iv_lt)
+
+    # Velvety dark cocoa Siamese oval face mask!
+    c.ellipse_shaded(16, 15.2, 5.8, 3.6, pt_lt, pt_md, pt_dk, lx=-0.2, ly=-0.5)
+    c.hline(12, 20, 12, pt_lt)
+
+    # ALOOF half-lidded icy sky-blue Siamese eyes (peak unbothered cat energy!)
+    for ex in (12, 20):
+        c.rect(ex - 2, 13, ex + 1, 16, bl_hi)
+        c.hline(ex - 2, ex + 1, 16, bl_md)
+        c.rect(ex - 1, 14, ex, 16, bl_dk)
+        c.px(ex - 1, 14, hx("#ffffff"))  # Cool pinpoint gleam
+        # Heavy flat unimpressed upper eyelid!
+        c.hline(ex - 2, ex + 1, 13, INK)
+        c.hline(ex - 2, ex + 1, 14, pt_dk)
+        c.px(ex - 2, 14, bl_hi)
+        c.px(ex + 1, 14, bl_md)
+    # Tiny cocoa nose & aloof flat mouth
+    c.hline(15, 16, 17, hx("#291c18"))
+    c.hline(14, 17, 18, pt_dk)
+    c.px(15, 18, hx("#d6a39a"))
+
+    # Corrugated BROWN CARDBOARD BOX front filling lower third (x=5..26, y=20..28)!
+    c.rect(6, 20, 25, 28, bx_md)
+    c.rect(6, 20, 10, 28, bx_lt)
+    c.hline(6, 25, 20, bx_hi)  # Crisp bright top rim
+    c.hline(6, 25, 21, bx_lt)
+    c.hline(6, 25, 28, bx_dk)
+    c.vline(25, 20, 28, bx_dk)
+    # Flared open angled cardboard side flaps (kept inside x=3..28 so outline lands strictly on x=2..29!)
+    c.poly([(6, 20), (3, 22), (4, 25), (6, 24)], bx_hi)
+    c.line(3, 22, 6, 20, hx("#f5d7a8"))
+    c.hline(4, 6, 24, bx_dk)
+    c.poly([(25, 20), (28, 22), (27, 25), (25, 24)], bx_dk)
+    c.line(25, 20, 28, 22, bx_lt)
+    # Glossy tan packing tape strip down center seam
+    c.rect(14, 21, 17, 25, tape)
+    c.hline(14, 17, 25, hx("#d4bc8c"))
+    c.vline(15, 21, 24, hx("#fff5de"))
+    # Subtle corrugated cardboard lines & tiny red 'CAT/FISH' stamp doodle!
+    c.hline(8, 23, 27, bx_dk)
+    c.px(19, 25, hx("#c94242")); c.px(20, 24, hx("#c94242"))
+    c.px(21, 25, hx("#c94242")); c.px(22, 25, hx("#c94242"))
+    c.px(23, 24, hx("#c94242")); c.px(23, 25, hx("#c94242"))
+
+    # TWO ADORABLE DARK-COCOA PAWS draped over the top rim of the cardboard box!
+    for px0 in (9, 19):
+        c.rect(px0, 19, px0 + 3, 21, pt_md)
+        c.hline(px0, px0 + 3, 19, pt_lt)
+        c.hline(px0, px0 + 3, 22, bx_dp)  # Tiny shadow under paw
+        c.px(px0 + 1, 21, pt_dk)          # Toe notch!
+        c.px(px0 + 2, 21, pt_dk)
+
+    return c.outlined(INK)
+
+
+def build_portraits_sheet() -> Image.Image:
+    """256 x 32 (32x32, 8 cols x 1 row) crisp dark-outlined storybook dialogue portraits."""
+    sheet = Image.new("RGBA", (256, 32), TRANSPARENT)
+    frames = [
+        draw_portrait_mochi(fierce=False),
+        draw_portrait_mochi(fierce=True),
+        draw_portrait_grandpa_biscuit(),
+        draw_portrait_baron_crow(),
+        draw_portrait_crown_emblem(),
+        draw_portrait_sesame(),
+        draw_portrait_matcha(),
+        draw_portrait_cloud(),
+    ]
+    for col, frame in enumerate(frames):
+        paste_frame(sheet, frame, col, 0, 32, 32)
+    return sheet
+
+
+# =============================================================================
+# 24. CURSOR PAW — 16 x 16
+# Cute crisp dark-outlined cream/peach cat-paw arrow cursor pointing top-left (1,1)
+# =============================================================================
+def build_cursor_paw() -> Image.Image:
+    """16 x 16 cute cream/peach pixel cat-paw arrow cursor pointing top-left (1,1) w/ pink toe-beans."""
+    pal = {
+        "k": INK,
+        "w": hx("#fffbf2"),   # Bright cream top-left specular / claw pointer tip
+        "c": hx("#fce4c4"),   # Warm cream-peach lit fur
+        "m": hx("#f0bf8e"),   # Cozy peach midtone fur
+        "d": hx("#c48656"),   # Warm toasted lower-right shade
+        "p": hx("#ffa8c0"),   # Pink toe-bean highlight
+        "P": hx("#eb547d"),   # Vivid rosy pink toe-bean pad
+        "r": hx("#a82c50"),   # Crisp deep-rose toe-bean shadow
+    }
+    # Diagonal cat-paw arrow: sharp top-left pointer tip at (1,1), 3 rounded paw-toes & distinct pink toe-beans!
+    rows = [
+        "................",
+        ".kk.............",
+        ".kwkk...........",
+        ".kwwckk.........",
+        ".kwwccckkkk.....",
+        "..kwcPccwcck....",
+        "..kcPrccPPck....",
+        "..kcccccrccmk...",
+        ".kkwcccpPccmk...",
+        ".kccPPcpPPmdk...",
+        ".kccPrcPPrmdk...",
+        "..kmmmcrrmddk...",
+        "...kkkmmmmddk...",
+        "......kkmdddk...",
+        "........kkkk....",
+        "................",
+    ]
+    c = PixelCanvas(16, 16)
+    c.bitmap(0, 0, rows, pal)
+    return c.to_image()
+
+
+# =============================================================================
 # VERIFICATION & CONTACT SHEET GENERATOR
 # =============================================================================
 EXPECTED_FILES: List[Tuple[Path, int, int]] = [
@@ -3741,6 +4625,8 @@ EXPECTED_FILES: List[Tuple[Path, int, int]] = [
     (SPRITES_DIR / "slash_arc.png", 84, 28),
     (SPRITES_DIR / "particles.png", 64, 8),
     (SPRITES_DIR / "icons.png", 160, 16),
+    (SPRITES_DIR / "portraits_sheet.png", 256, 32),
+    (SPRITES_DIR / "cursor_paw.png", 16, 16),
     (BG_DIR / "castle_clouds.png", 480, 110),
     (BG_DIR / "castle_far.png", 480, 150),
     (BG_DIR / "castle_mid.png", 480, 130),
@@ -3955,6 +4841,8 @@ def generate_all(make_contact: bool = False) -> None:
         (SPRITES_DIR / "slash_arc.png", build_slash_arc()),
         (SPRITES_DIR / "particles.png", build_particles()),
         (SPRITES_DIR / "icons.png", build_icons()),
+        (SPRITES_DIR / "portraits_sheet.png", build_portraits_sheet()),
+        (SPRITES_DIR / "cursor_paw.png", build_cursor_paw()),
         (BG_DIR / "castle_clouds.png", build_castle_clouds()),
         (BG_DIR / "castle_far.png", build_castle_far()),
         (BG_DIR / "castle_mid.png", build_castle_mid()),

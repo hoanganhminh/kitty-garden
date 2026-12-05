@@ -4,6 +4,7 @@ import { FISH_MAP, type FishingSpotId } from '../data/fish.ts';
 import type { Lang } from '../data/i18n.ts';
 
 export type SkyMood = 'auto' | 'day' | 'sunset' | 'night';
+export type WeatherSetting = 'clear' | 'breeze' | 'petals' | 'drizzle';
 
 export interface CatInstanceState {
   breedId: CatBreedId;
@@ -28,6 +29,8 @@ export interface SettingsState {
   muted: boolean;
   screenShake: boolean;
   skyMood: SkyMood;
+  weather: WeatherSetting;
+  shadersEnabled: boolean;
   lang: Lang;
   autoBattle: boolean;
 }
@@ -102,6 +105,8 @@ export function createInitialGameState(): GameStateData {
       muted: false,
       screenShake: true,
       skyMood: 'sunset',
+      weather: 'breeze',
+      shadersEnabled: true,
       lang: 'en',
       autoBattle: false,
     },
