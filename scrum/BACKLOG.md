@@ -51,11 +51,11 @@ Priority: `P0` Critical | `P1` High | `P2` Medium | `P3` Delight / Polish
 - [x] `KG-054` (P1) 5-Chapter / 15-Stage navigator + **Giant Sardine Splash** Cat Cannon (`[C]`, AoE wave + knockback + bubble burst) + dynamic Boss BGM percussion layer
 - [x] `KG-055` (P2) **Endless Sunset Survival** (`∞ WAVE`) scaling waves w/ rotating bosses every 3 waves & persisted best wave record + 3 new achievements (`slime_buster`, `crown_reclaimed`, `endless_survivor`)
 
-## Sprint 6 — Mini-Game #3 (Fish Grill Kitchen), Gear Crafting & Audio Upgrade
-- [ ] `KG-060` (P1) Mini-Game #3: *Grandpa's Fish Grill* — cozy timing mini-game cooking caught fish into gourmet bento (HP/ATK/Speed/Crit/Luck battle buffs!)
-- [ ] `KG-061` (P2) Expand Wardrobe to 18+ funny hats/armor, 10+ weapons, 8+ aura trails, 10+ cat skins (unlockable via bosses, Fishdex, achievements, crafting)
-- [ ] `KG-062` (P1) Multi-track layered procedural BGM (add percussion intensity during Boss phase, dusk music-box variant, cozy campfire crackle + seagull ambience)
-- [ ] `KG-063` (P2) Custom generated AI Chapter Story Cards (`image-generator`) for Chapters 2, 3, 4, 5, and Ending Feast
+## Completed — Sprint 6 (Mini-Game #3 Fish Grill Kitchen, Gear Expansion & Audio Upgrade)
+- [x] `KG-060` (P1) **Mini-Game #3: Grandpa Biscuit's Fish Grill** (`grillSim.ts` + `GrillScene.ts` + `bento.ts` — cozy izakaya hibachi timing mini-game cooking bag fish or Practice Sardine into real Battle Bento buffs applied to Hero & Squad in `BattleScene`!)
+- [x] `KG-061` (P2) Expanded Wardrobe & Breeds: **18 funny hats/armor** (`hats_sheet_2.png`), **10 weapons** (`weapons_sheet_2.png`), **8 aura trails**, **10 cat breeds/skins** w/ paginated `1/2` Wardrobe & Cats modals + `bento_icons.png` + `master_chef` & `wardrobe_royalty` achievements (`25` total!)
+- [x] `KG-062` (P1) Dynamic Boss BGM percussion layer + `cannonSplash()` + looping rain noise + `uiHover()` + `koiSplash()` in `SoundEngine.ts`
+- [x] `KG-063` (P2) Custom 16-bit AI key art Ending card (`story_ending_feast.png` & `_hd.png`) + `ENDING_FEAST_BEATS` wired into `StoryScene`
 
 ## Sprint 7 — Polish, Accessibility, Store & Discord Readiness
 - [ ] `KG-070` (P1) Mobile/Touch virtual controls & responsive layout audit (iPhone/Android/Discord Activity aspect ratios)

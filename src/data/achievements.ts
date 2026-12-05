@@ -32,6 +32,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'slime_buster', title: 'Slime Buster', titleVi: 'Diệt Vua Slime', desc: 'Defeat King Mudslime in Ch.2-3.', descVi: 'Đánh bại Vua Slime Bùn ở màn 2-3.', rewardCoins: 190, iconFrame: 3 },
   { id: 'crown_reclaimed', title: 'Crown Reclaimed!', titleVi: 'Chủ Nhân Vương Miện!', desc: 'Defeat Emperor Seagull & reclaim the Sardine Crown!', descVi: 'Hạ Hoàng Đế Hải Âu, đoạt lại Vương Miện Cá Mòi!', rewardCoins: 500, iconFrame: 6 },
   { id: 'endless_survivor', title: 'Endless Whiskers', titleVi: 'Chiến Binh Bền Bỉ', desc: 'Reach Wave 6 in Endless Survival.', descVi: 'Đạt Đợt 6 trong chế độ Sinh Tồn Vô Tận.', rewardCoins: 180, iconFrame: 6 },
+  { id: 'master_chef', title: 'Master Cat Chef', titleVi: 'Vua Bếp Mèo Cam', desc: 'Cook a PERFECT bento at Grandpa’s Fish Grill.', descVi: 'Nướng hộp bento HOÀN HẢO tại bếp Ông Nội.', rewardCoins: 95, iconFrame: 1 },
+  { id: 'wardrobe_royalty', title: 'Wardrobe Royalty', titleVi: 'Tín Đồ Thời Trang', desc: 'Own 8+ hats, weapons, or aura trails.', descVi: 'Sở hữu 8+ món mũ, vũ khí hoặc hào quang.', rewardCoins: 150, iconFrame: 5 },
 ];
 
 export const ACHIEVEMENT_MAP = Object.fromEntries(

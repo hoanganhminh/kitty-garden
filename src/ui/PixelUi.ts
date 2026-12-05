@@ -203,6 +203,8 @@ export function createCatRig(
   container.add([shadow, body, weapon, hat]);
 
   let currentRow = CAT_BREED_MAP[cat.breedId].rowIndex;
+  let currentTint: number | undefined = CAT_BREED_MAP[cat.breedId].tint;
+  let hasWeapon = false;
   let currentCol = 0;
 
   const setFrame = (col: number) => {
@@ -212,7 +214,7 @@ export function createCatRig(
     const bobY = col === 1 ? 1 * scale : col === 2 ? -1 * scale : col === 5 ? 5 * scale : 0;
     hat.setY(bobY);
     weapon.setY(col === 4 ? -1 * scale : bobY);
-    weapon.setVisible(col !== 5 && weapon.frame.name !== '0');
+    weapon.setVisible(col !== 5 && hasWeapon);
     weapon.setAngle(col === 4 ? (body.flipX ? -24 : 24) : 0);
   };
 
@@ -224,13 +226,27 @@ export function createCatRig(
   };
 
   const applyCosmetics = (next: CatInstanceState) => {
-    currentRow = CAT_BREED_MAP[next.breedId].rowIndex;
+    const breedDef = CAT_BREED_MAP[next.breedId];
+    currentRow = breedDef.rowIndex;
+    currentTint = breedDef.tint;
+    if (currentTint !== undefined) body.setTint(currentTint);
+    else body.clearTint();
+
     const hatDef = HAT_MAP[next.hatId] ?? HAT_MAP.none;
     const weapDef = WEAPON_MAP[next.weaponId] ?? WEAPON_MAP.none;
-    hat.setFrame(hatDef.frame);
-    hat.setVisible(hatDef.frame > 0);
-    weapon.setFrame(weapDef.frame);
-    weapon.setVisible(weapDef.frame > 0 && currentCol !== 5);
+    const hatSheet = hatDef.sheet ?? 'hats_sheet';
+    const weapSheet = weapDef.sheet ?? 'weapons_sheet';
+    if (hatDef.id !== 'none' && scene.textures.exists(hatSheet)) {
+      hat.setTexture(hatSheet, hatDef.frame).setVisible(true);
+    } else {
+      hat.setVisible(false);
+    }
+    hasWeapon = weapDef.id !== 'none' && scene.textures.exists(weapSheet);
+    if (hasWeapon) {
+      weapon.setTexture(weapSheet, weapDef.frame).setVisible(currentCol !== 5);
+    } else {
+      weapon.setVisible(false);
+    }
     setFrame(currentCol);
   };
 
@@ -238,7 +254,10 @@ export function createCatRig(
     body.setTintFill(0xfff7e6);
     hat.setTintFill(0xfff7e6);
     scene.time.delayedCall(ms, () => {
-      if (body.active) body.clearTint();
+      if (body.active) {
+        if (currentTint !== undefined) body.setTint(currentTint);
+        else body.clearTint();
+      }
       if (hat.active) hat.clearTint();
     });
   };

@@ -20,6 +20,8 @@ export class ModalController {
   private root: Phaser.GameObjects.Container | null = null;
   private activeKind: ModalKind | null = null;
   private wardrobeTab: 'hat' | 'weapon' | 'trail' = 'hat';
+  private wardrobePage = 0;
+  private catsPage = 0;
   private fishPage = 0;
   private achPage = 0;
   private resetConfirm = false;
@@ -318,16 +320,17 @@ export class ModalController {
       const act = this.wardrobeTab === st.id;
       root.add(
         makeWoodButton(s, {
-          x: rx + 44 + i * 94,
+          x: rx + 36 + i * 74,
           y: y + 10,
-          w: 88,
+          w: 71,
           h: 17,
           label: st.label,
-          fontSize: 6,
+          fontSize: 5,
           fillHex: act ? 0x6e4f91 : 0x4b3233,
           borderHex: act ? 0xf5c242 : 0x7d5034,
           onClick: () => {
             this.wardrobeTab = st.id;
+            this.wardrobePage = 0;
             this.render();
           },
         }),
@@ -343,7 +346,7 @@ export class ModalController {
             owned: store.state.ownedHats.includes(h.id),
             equipped: cat.hatId === h.id,
             sub: h.hpBonus || h.atkBonus ? `+${h.hpBonus}HP +${h.atkBonus}ATK` : t(lang, 'classic'),
-            sheet: 'hats_sheet' as const,
+            sheet: (h.sheet ?? 'hats_sheet') as string,
             frame: h.frame,
             tint: 0xffffff,
           }))
@@ -355,7 +358,7 @@ export class ModalController {
               owned: store.state.ownedWeapons.includes(w.id),
               equipped: cat.weaponId === w.id,
               sub: w.atkBonus ? `+${w.atkBonus}ATK +${Math.round(w.critBonus * 100)}%C` : t(lang, 'gentle'),
-              sheet: 'weapons_sheet' as const,
+              sheet: (w.sheet ?? 'weapons_sheet') as string,
               frame: w.frame,
               tint: 0xffffff,
             }))
@@ -366,15 +369,51 @@ export class ModalController {
               owned: store.state.ownedTrails.includes(tr.id),
               equipped: cat.trailId === tr.id,
               sub: tr.particleFrame >= 0 ? t(lang, 'stepFx') : t(lang, 'clean'),
-              sheet: 'particles' as const,
+              sheet: 'particles',
               frame: Math.max(0, tr.particleFrame),
               tint: tr.tint,
             }));
 
+    const perPage = 10;
+    const totalPages = Math.max(1, Math.ceil(items.length / perPage));
+    this.wardrobePage = Phaser.Math.Clamp(this.wardrobePage, 0, totalPages - 1);
+    if (totalPages > 1) {
+      root.add(
+        makeWoodButton(s, {
+          x: rx + 236,
+          y: y + 10,
+          w: 18,
+          h: 16,
+          label: '◀',
+          fontSize: 5,
+          onClick: () => {
+            this.wardrobePage = (this.wardrobePage - 1 + totalPages) % totalPages;
+            this.render();
+          },
+        }),
+      );
+      root.add(s.add.text(rx + 254, y + 10, `${this.wardrobePage + 1}/${totalPages}`, pixelTextStyle(5, '#ffe794', 1.5)).setOrigin(0.5));
+      root.add(
+        makeWoodButton(s, {
+          x: rx + 271,
+          y: y + 10,
+          w: 18,
+          h: 16,
+          label: '▶',
+          fontSize: 5,
+          onClick: () => {
+            this.wardrobePage = (this.wardrobePage + 1) % totalPages;
+            this.render();
+          },
+        }),
+      );
+    }
+
     const cols = 2;
     const cw = 136;
     const ch = 28;
-    items.slice(0, 10).forEach((it, idx) => {
+    const slice = items.slice(this.wardrobePage * perPage, (this.wardrobePage + 1) * perPage);
+    slice.forEach((it, idx) => {
       const col = idx % cols;
       const row = Math.floor(idx / cols);
       const cx = rx + col * (cw + 6);
@@ -449,7 +488,43 @@ export class ModalController {
 
     const firstFishId = Object.keys(store.state.fishBag).find((k) => (store.state.fishBag[k] ?? 0) > 0);
 
-    CAT_BREEDS.forEach((breed, idx) => {
+    const perPage = 8;
+    const totalPages = Math.max(1, Math.ceil(CAT_BREEDS.length / perPage));
+    this.catsPage = Phaser.Math.Clamp(this.catsPage, 0, totalPages - 1);
+    if (totalPages > 1) {
+      root.add(
+        makeWoodButton(s, {
+          x: x + 340,
+          y: y + 6,
+          w: 20,
+          h: 14,
+          label: '◀',
+          fontSize: 5,
+          onClick: () => {
+            this.catsPage = (this.catsPage - 1 + totalPages) % totalPages;
+            this.render();
+          },
+        }),
+      );
+      root.add(s.add.text(x + 364, y + 6, `${this.catsPage + 1}/${totalPages}`, pixelTextStyle(5, '#ffe794', 1.5)).setOrigin(0.5));
+      root.add(
+        makeWoodButton(s, {
+          x: x + 388,
+          y: y + 6,
+          w: 20,
+          h: 14,
+          label: '▶',
+          fontSize: 5,
+          onClick: () => {
+            this.catsPage = (this.catsPage + 1) % totalPages;
+            this.render();
+          },
+        }),
+      );
+    }
+
+    const catSlice = CAT_BREEDS.slice(this.catsPage * perPage, (this.catsPage + 1) * perPage);
+    catSlice.forEach((breed, idx) => {
       const col = idx % 2;
       const row = Math.floor(idx / 2);
       const cx = x + col * 204;
@@ -471,6 +546,7 @@ export class ModalController {
 
       const preview = s.add.image(cx + 19, cy + 19, 'cats_sheet', breed.rowIndex * 6).setScale(1.0);
       if (!owned) preview.setTint(0x6d6170);
+      else if (breed.tint !== undefined) preview.setTint(breed.tint);
       root.add(preview);
 
       const title = lang === 'vi' ? breed.nameVi : breed.name;

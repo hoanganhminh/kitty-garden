@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { HATS, TRAILS, WEAPONS } from '../src/data/cosmetics.ts';
+import { ACHIEVEMENTS } from '../src/data/achievements.ts';
+import { BENTO_CATALOG } from '../src/data/bento.ts';
+import { CAT_BREEDS } from '../src/data/cats.ts';
+import { HATS, HAT_MAP, TRAILS, WEAPONS, WEAPON_MAP } from '../src/data/cosmetics.ts';
 import { DECOR_CATALOG } from '../src/data/decor.ts';
 import { BAITS, FISH_CATALOG, FISH_MAP, FISHING_SPOTS, RODS } from '../src/data/fish.ts';
 import { t, type I18nKey } from '../src/data/i18n.ts';
@@ -62,6 +65,12 @@ import {
   stepGrassSecrets,
   tryCollectGrassSecret,
 } from '../src/systems/grassSecrets.ts';
+import {
+  buildBentoFromGrill,
+  createGrillState,
+  stepGrillState,
+  triggerGrillFlip,
+} from '../src/systems/grillSim.ts';
 import { deserializeState, serializeState } from '../src/systems/saveSystem.ts';
 import {
   WEATHER_ORDER,
@@ -871,5 +880,169 @@ describe('Campaign Expansion, Endless Mode, Cat Cannon & Ending Story', () => {
       expect(beat.text.trim().length).toBeGreaterThan(0);
       expect(beat.textVi.trim().length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('Wardrobe Expansion, Cat Roster, Bentos & Hibachi Fish Grill', () => {
+  it('validates 18 hats, 10 weapons, 8 trails, 10 cat breeds, and 4 bento recipes with exact expansion frames', () => {
+    expect(HATS).toHaveLength(18);
+    expect(WEAPONS).toHaveLength(10);
+    expect(TRAILS).toHaveLength(8);
+    expect(CAT_BREEDS).toHaveLength(10);
+    expect(BENTO_CATALOG).toHaveLength(4);
+
+    const expectedHatFrames: Record<string, number> = {
+      chef_toque: 0,
+      samurai_kabuto: 1,
+      mushroom_cap: 2,
+      bee_hood: 3,
+      witch_bow: 4,
+      lantern_hat: 5,
+      flower_wreath: 6,
+      melon_helm: 7,
+    };
+    const hatSheet2 = HATS.filter((h) => h.sheet === 'hats_sheet_2');
+    expect(hatSheet2).toHaveLength(8);
+    const seenHatFrames = new Set<number>();
+    for (const [id, frame] of Object.entries(expectedHatFrames)) {
+      const def = HAT_MAP[id];
+      expect(def?.sheet, `hat ${id} sheet`).toBe('hats_sheet_2');
+      expect(def?.frame, `hat ${id} frame`).toBe(frame);
+      seenHatFrames.add(def.frame);
+    }
+    expect(seenHatFrames.size).toBe(8);
+
+    const expectedWeaponFrames: Record<string, number> = {
+      spatula: 0,
+      sakura_fan: 1,
+      golden_katana: 2,
+      giant_spoon: 3,
+    };
+    const weaponSheet2 = WEAPONS.filter((w) => w.sheet === 'weapons_sheet_2');
+    expect(weaponSheet2).toHaveLength(4);
+    const seenWeaponFrames = new Set<number>();
+    for (const [id, frame] of Object.entries(expectedWeaponFrames)) {
+      const def = WEAPON_MAP[id];
+      expect(def?.sheet, `weapon ${id} sheet`).toBe('weapons_sheet_2');
+      expect(def?.frame, `weapon ${id} frame`).toBe(frame);
+      seenWeaponFrames.add(def.frame);
+    }
+    expect(seenWeaponFrames.size).toBe(4);
+
+    expect(new Set(CAT_BREEDS.map((c) => c.id)).size).toBe(10);
+    for (const c of CAT_BREEDS) {
+      expect(c.nameVi.trim().length).toBeGreaterThan(0);
+      expect(c.bioVi.trim().length).toBeGreaterThan(0);
+    }
+
+    expect(BENTO_CATALOG.map((b) => [b.id, b.frame])).toEqual([
+      ['grilled', 0],
+      ['soup', 1],
+      ['sushi', 2],
+      ['feast', 3],
+    ]);
+    for (const b of BENTO_CATALOG) {
+      expect(b.name.trim().length).toBeGreaterThan(0);
+      expect(b.nameVi.trim().length).toBeGreaterThan(0);
+      expect(b.desc.trim().length).toBeGreaterThan(0);
+      expect(b.descVi.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('bounces grill cursor cleanly within [0, 1] and evaluates perfect/good/charred 3-round finishes', () => {
+    const practice = createGrillState('sardine', true, 'common');
+    const real = createGrillState('sardine', false, 'common');
+    expect(practice.speed).toBeLessThan(real.speed);
+    expect(practice.perfectHalf).toBeGreaterThan(real.perfectHalf);
+
+    // Oscillate across both ends and verify clamping & direction flips
+    let sawLeftBounce = false;
+    let sawRightBounce = false;
+    for (let i = 0; i < 60; i++) {
+      const prevDir = real.dir;
+      stepGrillState(real, 0.08);
+      expect(real.cursor).toBeGreaterThanOrEqual(0);
+      expect(real.cursor).toBeLessThanOrEqual(1);
+      if (prevDir === 1 && real.dir === -1) sawRightBounce = true;
+      if (prevDir === -1 && real.dir === 1) sawLeftBounce = true;
+    }
+    expect(sawRightBounce).toBe(true);
+    expect(sawLeftBounce).toBe(true);
+
+    // 3x PERFECT run
+    const gPerf = createGrillState('tuna', false, 'rare');
+    for (let r = 1; r <= 3; r++) {
+      gPerf.cursor = gPerf.targetCenter;
+      const res = triggerGrillFlip(gPerf, () => 0.5);
+      expect(res.grade).toBe('perfect');
+      expect(res.finished).toBe(r === 3);
+      if (r < 3) {
+        expect(gPerf.targetCenter).toBeGreaterThanOrEqual(0.32);
+        expect(gPerf.targetCenter).toBeLessThanOrEqual(0.68);
+      }
+    }
+    expect(gPerf.finished).toBe(true);
+    expect(gPerf.finalGrade).toBe('perfect');
+
+    // GOOD run (2 good + 1 charred)
+    const gGood = createGrillState('salmon', false, 'uncommon');
+    gGood.cursor = gGood.targetCenter + gGood.perfectHalf + 0.02;
+    expect(triggerGrillFlip(gGood, () => 0.5).grade).toBe('good');
+    gGood.cursor = gGood.targetCenter + gGood.perfectHalf + 0.02;
+    expect(triggerGrillFlip(gGood, () => 0.5).grade).toBe('good');
+    gGood.cursor = 0.01;
+    expect(triggerGrillFlip(gGood, () => 0.5)).toEqual({ grade: 'charred', finished: true });
+    expect(gGood.finalGrade).toBe('good');
+
+    // CHARRED run (2 charred + 1 perfect)
+    const gChar = createGrillState('minnow', false, 'common');
+    gChar.cursor = 0.0;
+    expect(triggerGrillFlip(gChar, () => 0.5).grade).toBe('charred');
+    gChar.cursor = 1.0;
+    expect(triggerGrillFlip(gChar, () => 0.5).grade).toBe('charred');
+    gChar.cursor = gChar.targetCenter;
+    expect(triggerGrillFlip(gChar, () => 0.5)).toEqual({ grade: 'perfect', finished: true });
+    expect(gChar.finalGrade).toBe('charred');
+  });
+
+  it('maps rarity + grade to grilled/soup/sushi/feast bentos and scales multipliers', () => {
+    const commonPerf = buildBentoFromGrill('common', 'perfect', false);
+    const commonGood = buildBentoFromGrill('common', 'good', false);
+    const commonChar = buildBentoFromGrill('common', 'charred', false);
+    expect(commonPerf.buff.kind).toBe('grilled');
+    expect(commonPerf.bonusCoins).toBeGreaterThan(commonGood.bonusCoins);
+    expect(commonGood.bonusCoins).toBeGreaterThan(commonChar.bonusCoins);
+    expect(commonPerf.buff.atkMult).toBeGreaterThan(commonGood.buff.atkMult);
+    expect(commonGood.buff.atkMult).toBeGreaterThan(commonChar.buff.atkMult);
+
+    expect(buildBentoFromGrill('uncommon', 'good', false).buff.kind).toBe('soup');
+    expect(buildBentoFromGrill('rare', 'good', false).buff.kind).toBe('sushi');
+    expect(buildBentoFromGrill('rare', 'perfect', false).buff.kind).toBe('feast');
+    const legendFeast = buildBentoFromGrill('legendary', 'perfect', false);
+    expect(legendFeast.buff.kind).toBe('feast');
+    expect(legendFeast.buff.battlesLeft).toBe(3);
+
+    // Practice cooks cap buff duration at 1 battle and award snack rewards
+    const practiceFeast = buildBentoFromGrill('legendary', 'perfect', true);
+    expect(practiceFeast.buff.battlesLeft).toBe(1);
+    expect(practiceFeast.bonusCoins).toBeLessThan(legendFeast.bonusCoins);
+  });
+
+  it('has 25 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
+    expect(ACHIEVEMENTS).toHaveLength(25);
+
+    const s = createInitialGameState();
+    // Initial non-'none' cosmetics = 2 (knight_helm, knight_sword). Add 5 more -> 7 (still locked)
+    s.ownedHats.push('chef_toque', 'mushroom_cap', 'bee_hood');
+    s.ownedWeapons.push('spatula');
+    s.ownedTrails.push('petal');
+    expect(evaluateAchievements(s).map((a) => a.id)).not.toContain('wardrobe_royalty');
+
+    // 8th non-'none' cosmetic + 1 perfect bento unlock both achievements
+    s.ownedTrails.push('heart_trail');
+    s.stats.perfectBentosCooked = 1;
+    const unlocked = evaluateAchievements(s).map((a) => a.id);
+    expect(unlocked).toContain('master_chef');
+    expect(unlocked).toContain('wardrobe_royalty');
   });
 });

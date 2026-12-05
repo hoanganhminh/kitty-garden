@@ -172,6 +172,19 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "07_firefly.png"))
             print("Saved 07_firefly.png")
 
+            # Switch to GrillScene (Grandpa Biscuit's Charcoal Hibachi Fish Grill!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('GrillScene')")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.doneDemo)", timeout=10000)
+            page.wait_for_timeout(700)
+            page.screenshot(path=str(OUT_DIR / "09_grill.png"))
+            print("Saved 09_grill.png")
+
+            # Trigger Bento Ready summary card demo w/ lacquered bento sprite!
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.doneDemo()")
+            page.wait_for_timeout(320)
+            page.screenshot(path=str(OUT_DIR / "09b_grill_done.png"))
+            print("Saved 09b_grill_done.png")
+
             # Switch to Sunset Sardine Feast Ending StoryScene (advance to beat 2 Mochi & reveal full text!)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.go('StoryScene', { mode: 'ending', nextScene: 'GardenScene' })")
             page.wait_for_timeout(1600)
@@ -196,7 +209,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 13 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 15 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

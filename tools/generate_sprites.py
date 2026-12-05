@@ -6685,12 +6685,612 @@ def build_sardine_cannon() -> Image.Image:
 
 
 # =============================================================================
+# 31. HATS SHEET 2 — 256 x 32 (32x32, 8 cols x 1 row, exact cats_sheet anchor)
+# 0:chef_toque, 1:samurai_kabuto, 2:mushroom_cap, 3:bee_hood,
+# 4:witch_bow, 5:lantern_hat, 6:flower_wreath, 7:melon_helm
+# =============================================================================
+def draw_hat2_frame(idx: int) -> Image.Image:
+    c = PixelCanvas(32, 32)
+
+    if idx == 0:
+        # CHEF TOQUE (tall puffy pleated white chef hat w/ crimson band!)
+        wh_sp = hx("#ffffff")
+        wh_lt = hx("#f2f4f8")
+        wh_md = hx("#cfd6e2")
+        wh_dk = hx("#9ca6b8")
+        r_hi = hx("#ff636b")
+        r_md = hx("#d9323e")
+        r_dk = hx("#8f1a27")
+
+        # Tall puffy multi-lobe cloud toque crown (y=2..9)!
+        c.ellipse_shaded(11, 5.5, 3.6, 3.0, wh_sp, wh_lt, wh_md, lx=-0.3, ly=-0.7)
+        c.ellipse_shaded(21, 5.5, 3.6, 3.0, wh_lt, wh_md, wh_dk, lx=-0.3, ly=-0.7)
+        c.ellipse_shaded(16, 4.4, 4.4, 3.1, wh_sp, wh_lt, wh_md, lx=-0.3, ly=-0.7)
+        # Cylindrical pleated white collar trunk covering ears cleanly (x=10..22, y=7..11)
+        c.rect(10, 7, 22, 11, wh_lt)
+        c.vline(10, 7, 11, wh_sp)
+        c.rect(20, 7, 22, 11, wh_md)
+        # Crisp vertical chef toque pleat folds!
+        for px in (12, 15, 18, 20):
+            c.vline(px, 6, 10, wh_dk if px >= 18 else wh_md)
+        c.hline(12, 18, 2, wh_sp)
+        # Dapper crimson chef band across forehead (y=11..13)
+        c.rect(10, 11, 22, 13, r_md)
+        c.hline(10, 19, 11, r_hi)
+        c.hline(10, 22, 13, r_dk)
+        c.px(19, 12, hx("#ffe566"))  # Tiny gold chef pin button!
+        return c.outlined(INK)
+
+    if idx == 1:
+        # SAMURAI KABUTO (crimson-lacquer & charcoal helmet w/ gleaming golden crescent horns!)
+        ch_hi = hx("#545b6e")
+        ch_md = hx("#323745")
+        ch_dk = hx("#1f222e")
+        r_hi = hx("#f24952")
+        r_md = hx("#b82330")
+        r_dk = hx("#751220")
+        g_sp = hx("#fffde0")
+        g_hi = hx("#ffe566")
+        g_md = hx("#e09619")
+        g_dk = hx("#9c5d0c")
+
+        # Flared layered crimson-lacquer neck guard (shikoro) fanning out at sides behind cheeks!
+        c.poly([(9, 11), (5, 16), (9, 17), (10, 13)], r_md)
+        c.line(8, 12, 5, 16, r_hi)
+        c.hline(6, 9, 14, ch_dk); c.hline(5, 9, 16, r_dk)
+        c.poly([(22, 11), (26, 15), (23, 16), (22, 13)], r_dk)
+        c.hline(23, 25, 14, ch_dk)
+
+        # Riveted charcoal-iron domed kabuto bowl covering ears (x=9..23, y=7..13)
+        c.ellipse_shaded(16, 10.2, 7.2, 3.6, ch_hi, ch_md, ch_dk, lx=-0.35, ly=-0.7)
+        c.rect(10, 10, 22, 13, ch_md)
+        c.vline(13, 8, 12, ch_hi); c.vline(16, 7, 12, ch_dk); c.vline(19, 8, 12, ch_dk)
+        # Keep face area below visor open so cat's full y=15..16 eyes gleam beneath!
+        for yy in range(14, 17):
+            for xx in range(10, 23):
+                c.erase(xx, yy)
+        # Crimson-lacquer flared visor brow (mabizashi) lifted 1px so full cat eyes shine fiercely below!
+        c.hline(9, 24, 11, r_hi)
+        c.hline(8, 25, 12, r_md)
+        c.hline(9, 24, 13, r_dk)
+        # Tiny golden front crest gem socket
+        c.rect(16, 9, 18, 11, g_hi)
+        c.px(17, 10, r_hi)
+
+        # GLEAMING GOLDEN CRESCENT HORNS (kuwagata) sweeping grandly up-left & up-right!
+        c.poly([(16, 10), (11, 6), (8, 2), (10, 2), (14, 7), (17, 9)], g_hi)
+        c.line(8, 2, 14, 7, g_sp)
+        c.poly([(18, 10), (22, 6), (25, 2), (23, 2), (20, 7), (17, 9)], g_hi)
+        c.line(23, 2, 19, 7, g_sp)
+        c.line(25, 2, 22, 7, g_md)
+        c.px(16, 10, g_dk); c.px(18, 10, g_dk)
+        return c.outlined(INK)
+
+    if idx == 2:
+        # MUSHROOM CAP (adorable plump red-and-cream spotted toadstool mushroom cap!)
+        r_sp = hx("#ff8075")
+        r_hi = hx("#eb4242")
+        r_md = hx("#c42530")
+        r_dk = hx("#7d1522")
+        sp_h = hx("#fffbf0")
+        sp_m = hx("#f0e1c4")
+        gl_l = hx("#e8d5b3")
+        gl_d = hx("#bfa682")
+
+        # Soft ribbed cream toadstool gills rim underneath (y=10..12 so cat's full eyes shine at y=15..16!)
+        c.ellipse(16, 10.6, 9.6, 2.0, gl_l)
+        for gx in range(8, 25, 2):
+            c.px(gx, 11, gl_d)
+        c.hline(9, 23, 12, gl_d)
+
+        # Big plump domed toadstool cap (x=5..27, y=3..11)!
+        c.ellipse_shaded(16, 8.2, 10.6, 5.0, r_hi, r_md, r_dk, spec=r_sp, lx=-0.35, ly=-0.7)
+        c.hline(6, 26, 10, r_md)
+        c.hline(7, 25, 11, r_dk)
+        # Re-open cute curved cream gill peek at bottom lip (y=11..12)
+        c.hline(9, 23, 11, gl_l)
+        for gx in (11, 14, 17, 20):
+            c.px(gx, 11, gl_d)
+        c.arr[13:, :] = 0
+
+        # Adorable plump cream toadstool polka-dot spots!
+        c.ellipse(11, 6.2, 2.0, 1.6, sp_h); c.px(12, 7, sp_m)
+        c.ellipse(18, 5.0, 1.8, 1.4, sp_h); c.px(19, 6, sp_m)
+        c.ellipse(23, 8.0, 1.5, 1.2, sp_m); c.px(22, 8, sp_h)
+        c.rect(7, 8, 8, 9, sp_h)
+        c.px(15, 8, sp_h); c.px(16, 8, sp_m)
+        return c.outlined(INK)
+
+    if idx == 3:
+        # BEE HOOD (fuzzy golden-yellow & charcoal striped bumblebee hood w/ 2 bouncy antennae!)
+        y_sp = hx("#fff9b8")
+        y_hi = hx("#ffe24d")
+        y_md = hx("#f0b822")
+        y_dk = hx("#b87b12")
+        st = hx("#2b2636")
+        st_h = hx("#453f57")
+
+        # Two bouncy cute pixel antennae w/ golden bobble tips!
+        c.line(12, 8, 9, 4, st)
+        c.rect(8, 2, 10, 4, y_hi); c.px(8, 2, y_sp); c.px(10, 4, y_dk)
+        c.line(20, 8, 23, 4, st)
+        c.rect(22, 2, 24, 4, y_hi); c.px(22, 2, y_sp); c.px(24, 4, y_dk)
+
+        # Cozy hood wrapping crown, ears & cheeks (matches frog_hood alignment!)
+        c.ellipse_shaded(16, 13.5, 7.2, 5.2, y_hi, y_md, y_dk, spec=y_sp, lx=-0.3, ly=-0.7)
+        c.rect(9, 14, 12, 19, y_md)
+        c.vline(9, 14, 18, y_hi)
+        c.rect(22, 14, 23, 18, y_dk)
+        c.hline(11, 21, 20, y_dk)
+        # Iconic bold fuzzy charcoal bumblebee stripes arcing across hood crown!
+        for sx in (11, 16, 21):
+            c.vline(sx, 8, 13, st)
+            c.px(sx, 9, st_h)
+            if sx == 16:
+                c.vline(sx - 1, 8, 12, st)
+        c.hline(9, 11, 16, st)
+        c.hline(9, 11, 18, st)
+        # Cute rosy fuzzy cheek nub
+        c.px(10, 12, y_sp); c.px(13, 9, y_sp)
+        # Open face cutout so BOTH cat eyes, nose & ':3' smile peek out clearly!
+        for y in range(14, 20):
+            for x in range(12, 22):
+                c.erase(x, y)
+        img = c.outlined(INK)
+        arr = np.array(img, dtype=np.uint8)
+        arr[14:19, 13:22] = TRANSPARENT
+        return Image.fromarray(arr, mode="RGBA")
+
+    if idx == 4:
+        # WITCH BOW (cozy plum-violet tilted witch hat adorned w/ cute pastel-pink ribbon bow!)
+        p_sp = hx("#a168b5")
+        p_hi = hx("#7c4991")
+        p_md = hx("#542d69")
+        p_dk = hx("#331845")
+        b_sp = hx("#ffe3ed")
+        b_hi = hx("#ff9ec0")
+        b_md = hx("#e86494")
+        b_dk = hx("#a83462")
+
+        # Cozy bent plum-violet witch cone curving slightly left
+        c.poly([(10, 11), (12, 5), (17, 3), (22, 11)], p_md)
+        c.poly([(12, 5), (8, 2), (6, 4), (10, 6)], p_md)
+        c.line(8, 2, 16, 4, p_hi)
+        c.line(12, 6, 14, 10, p_hi)
+        c.px(14, 4, p_sp)
+        c.line(18, 5, 21, 10, p_dk)
+        # Soft floppy curved brim (x=5..27, y=11..13)
+        c.hline(6, 26, 11, p_md)
+        c.hline(5, 27, 12, p_hi)
+        c.hline(6, 26, 13, p_dk)
+        c.hline(7, 15, 12, p_sp)
+        # Pastel-pink ribbon hatband + ADORABLE PLUMP SIDE BOW on right-front!
+        c.hline(10, 22, 10, b_hi)
+        c.hline(10, 22, 11, b_md)
+        # Plump twin bow loops centered around (19, 9)
+        c.rect(16, 8, 18, 10, b_hi); c.px(16, 8, b_sp); c.px(17, 10, b_md)
+        c.rect(20, 8, 22, 10, b_hi); c.px(21, 8, b_sp); c.px(22, 10, b_dk)
+        c.rect(19, 9, 19, 10, b_dk); c.px(19, 9, hx("#ffe866"))  # Tiny gold pearl knot!
+        c.px(18, 11, b_md); c.px(21, 11, b_dk)                   # Hanging ribbon tails!
+        return c.outlined(INK)
+
+    if idx == 5:
+        # LANTERN HAT (glowing warm amber miniature paper lantern balanced atop head w/ gold cap!)
+        g_sp = hx("#fffde0")
+        g_hi = hx("#ffe566")
+        g_md = hx("#d99219")
+        g_dk = hx("#8f550d")
+        gl_w = hx("#ffffff")
+        gl_sp = hx("#fff6bd")
+        gl_hi = hx("#ffd659")
+        gl_md = hx("#f29430")
+        gl_dk = hx("#c45921")
+        r_hi = hx("#ff5c66")
+        r_dk = hx("#961c28")
+
+        # Cozy dark-gold cushioned base collar covering ear tops cleanly (x=10..22, y=11..13)
+        c.rect(10, 11, 22, 12, r_dk)
+        c.hline(10, 22, 11, g_md)
+        c.hline(11, 20, 11, g_hi)
+        c.hline(10, 22, 12, r_hi)
+        c.hline(11, 21, 13, g_dk)
+        # Plump ribbed glowing warm amber paper chochin lantern (x=11..21, y=4..11)!
+        c.ellipse_shaded(16, 7.6, 5.2, 3.6, gl_hi, gl_md, gl_dk, spec=gl_sp, lx=-0.1, ly=-0.1)
+        # Warm glowing inner candle core!
+        c.ellipse(16, 7.6, 2.8, 2.2, gl_sp)
+        c.rect(15, 7, 17, 8, gl_w)
+        # Horizontal curved bamboo lantern rib lines
+        for ry in (6, 9):
+            c.hline(11, 21, ry, gl_dk)
+            c.hline(14, 18, ry, gl_md)
+        c.vline(13, 5, 10, gl_md); c.vline(19, 5, 10, gl_dk)
+        # Ornate top gold metal cap & tiny carrying ring!
+        c.rect(13, 3, 19, 4, g_md)
+        c.hline(13, 18, 3, g_sp)
+        c.hline(15, 17, 2, g_hi)
+        # Cute dangling crimson silk tassel on left cheek edge!
+        c.px(10, 12, g_hi)
+        c.px(9, 13, r_hi); c.px(8, 14, r_hi); c.px(8, 15, r_dk)
+        return c.outlined(INK)
+
+    if idx == 6:
+        # FLOWER WREATH (charming spring daisy & sakura pink blossom crown halo!)
+        lf_h = hx("#95b254")
+        lf_m = hx("#69873d")
+        lf_d = hx("#385426")
+        wh = hx("#fffdf5")
+        wh_s = hx("#e0d6c3")
+        pk_h = hx("#ffd6e5")
+        pk_m = hx("#ff85b0")
+        pk_d = hx("#c94978")
+        bl_h = hx("#a6ccff")
+        bl_m = hx("#5e8ae0")
+        gd = hx("#ffe24d")
+
+        # Braided leafy woodland halo band resting cleanly over ears (x=9..23, y=9..12)
+        c.ellipse(16, 10.6, 7.4, 2.1, lf_m)
+        c.hline(9, 23, 12, lf_d)
+        c.hline(10, 22, 9, lf_h)
+        # Perky little side sprout leaves
+        c.px(8, 10, lf_h); c.px(24, 10, lf_m); c.px(13, 7, lf_h); c.px(19, 7, lf_m)
+        # Cream-white spring daisy (left-center)
+        for ox, oy in [(0, -1), (-1, 0), (1, 0), (0, 1), (-1, -1), (1, 1)]:
+            c.px(11 + ox, 10 + oy, wh if oy <= 0 else wh_s)
+        c.px(11, 10, gd)
+        # Big hero SAKURA PINK blossom (top-center)!
+        for ox, oy in [(0, -1), (-1, 0), (1, 0), (0, 1), (-1, -1), (1, -1)]:
+            c.px(16 + ox, 8 + oy, pk_h if oy <= 0 else pk_m)
+        c.px(16, 10, pk_d); c.px(16, 8, gd)
+        # Cream-white spring daisy (right)
+        for ox, oy in [(0, -1), (-1, 0), (1, 0), (0, 1)]:
+            c.px(21 + ox, 10 + oy, wh if ox <= 0 else wh_s)
+        c.px(21, 10, gd)
+        # Tiny sakura & periwinkle buds tucking gaps!
+        c.px(13, 11, bl_h); c.px(14, 11, bl_m)
+        c.px(18, 11, pk_h); c.px(19, 11, pk_m)
+        c.px(23, 9, bl_h)
+        return c.outlined(INK)
+
+    if idx == 7:
+        # MELON HELM (hilarious carved striped watermelon rind helmet — cat's eyes peek underneath!)
+        g_sp = hx("#b6e86b")
+        g_hi = hx("#7cc445")
+        g_md = hx("#458c34")
+        g_dk = hx("#1f4d27")
+        g_dp = hx("#13301c")
+        rind = hx("#f2f7d4")
+        rind_s = hx("#cde09e")
+        pink = hx("#ff5e78")
+
+        # Tiny curled dark-green watermelon stem nub at very top!
+        c.px(15, 5, g_md); c.px(16, 6, g_dk); c.px(14, 5, g_hi)
+        # Big round domed carved watermelon bowl covering head & ears (x=8..24, y=7..14)!
+        c.ellipse_shaded(16, 11.8, 7.8, 4.9, g_hi, g_md, g_dk, spec=g_sp, lx=-0.35, ly=-0.7)
+        # Slight side cheek-ear flaps dropping snugly around sides (leaving face x=12..22 wide open!)
+        c.rect(8, 12, 11, 16, g_md)
+        c.vline(8, 12, 15, g_hi)
+        c.rect(22, 12, 24, 15, g_dk)
+        # Trim lower front face opening cleanly at y=14 so Mochi's wide cute eyes peek right beneath!
+        for y in range(14, 18):
+            for x in range(12, 23):
+                c.erase(x, y)
+        # Iconic wavy dark-green tiger watermelon stripes!
+        for sx in (10, 14, 18, 22):
+            for sy in range(7, 14):
+                wx = sx + (1 if (sy % 3 == 1 and sx < 20) else 0)
+                if c.is_solid(wx, sy):
+                    c.px(wx, sy, g_dp if sy > 11 or sx > 18 else g_dk)
+        # Crisp bright glossy sunlit melon highlight curve on upper-left!
+        c.line(11, 8, 13, 8, g_sp); c.px(12, 9, g_sp)
+        # Pale-cream sliced inner watermelon RIND lip + tiny juicy pink rim peeking symmetrically above BOTH eyes!
+        c.hline(11, 22, 13, rind)
+        c.hline(10, 11, 14, rind_s)
+        c.px(14, 13, pink); c.px(19, 13, pink)  # Cute juicy hint!
+        c.px(9, 16, rind_s); c.px(10, 16, rind)
+        return c.outlined(INK)
+
+    return c.to_image()
+
+
+def build_hats_sheet_2() -> Image.Image:
+    """256 x 32 (32x32, 8 cols x 1 row) crisp dark-outlined Sprint 6 bonus cat hats."""
+    sheet = Image.new("RGBA", (256, 32), TRANSPARENT)
+    for col in range(8):
+        paste_frame(sheet, draw_hat2_frame(col), col, 0, 32, 32)
+    return sheet
+
+
+# =============================================================================
+# 32. WEAPONS SHEET 2 — 128 x 32 (32x32, 4 cols x 1 row, right paw x=21..30)
+# 0:spatula, 1:sakura_fan, 2:golden_katana, 3:giant_spoon
+# =============================================================================
+def draw_weapon2_frame(idx: int) -> Image.Image:
+    c = PixelCanvas(32, 32)
+
+    if idx == 0:
+        # SPATULA (gleaming steel kitchen grill spatula flipping a tiny golden sardine!)
+        s_sp = hx("#f5f9fc")
+        s_hi = hx("#c8d4e0")
+        s_md = hx("#7b8b9e")
+        wd_h = hx("#8f5b38")
+        wd_d = hx("#52301b")
+        g_sp = hx("#fffde0")
+        g_hi = hx("#ffe252")
+        g_md = hx("#d98b18")
+
+        # Wooden handle at right paw (20,26 -> 24,20)
+        c.line(20, 26, 23, 22, wd_h, thick=2)
+        c.line(21, 26, 23, 23, wd_d)
+        c.px(20, 26, s_hi)  # Tiny hanging eyelet rivet
+        # Slender steel neck up to slotted grill blade (24,21 -> 26,18)
+        c.line(23, 21, 25, 18, s_hi)
+        c.px(24, 21, s_md)
+        # Wide angled gleaming slotted steel spatula head (24..30, 12..18)!
+        c.poly([(24, 17), (26, 12), (30, 14), (28, 19)], s_hi)
+        c.line(26, 12, 24, 17, s_sp)
+        c.line(30, 14, 28, 19, s_md)
+        # Crisp grill slots etched in spatula face
+        c.line(26, 15, 27, 13, INK_SOFT)
+        c.line(27, 17, 29, 14, INK_SOFT)
+        # HILARIOUS TINY GOLDEN SARDINE flipping sizzling above the spatula head!
+        c.hline(23, 28, 8, g_hi)
+        c.hline(24, 27, 7, g_sp)
+        c.hline(24, 28, 9, g_md)
+        c.px(22, 7, g_hi); c.px(22, 9, g_md)  # Tail fin
+        c.px(27, 8, INK)                       # Tiny fish eye!
+        img = c.outlined(INK)
+        # Crisp tiny sizzle/flip spark dot!
+        arr = np.array(img, dtype=np.uint8)
+        arr[5, 25] = g_sp
+        arr[10, 30] = g_hi
+        return Image.fromarray(arr, mode="RGBA")
+
+    if idx == 1:
+        # SAKURA FAN (unfolded pink-and-gold cherry blossom war fan!)
+        pk_sp = hx("#fff0f5")
+        pk_hi = hx("#ffc2d9")
+        pk_md = hx("#f27ea8")
+        pk_dk = hx("#b83d6b")
+        g_sp = hx("#fffbe0")
+        g_hi = hx("#ffe259")
+        g_md = hx("#cf8817")
+        wd = hx("#69352b")
+
+        # Pivot rivet handle held at right paw (21, 24)
+        c.rect(20, 23, 22, 25, wd)
+        c.px(21, 24, g_sp)
+        # Broad unfolded pleated fan arc fanning up-right (cx=21, cy=24, radius 9..11)!
+        for y in range(11, 26):
+            for x in range(20, 31):
+                dx_f = x - 21.0
+                dy_f = y - 24.0
+                r = math.hypot(dx_f, dy_f)
+                ang = math.atan2(dy_f, dx_f)
+                if 2.2 <= r <= 10.6 and -1.52 <= ang <= -0.10:
+                    if r >= 9.6:
+                        col = g_sp if ang < -0.9 else g_hi  # Golden outer lacquer fan rim!
+                    elif r <= 4.0:
+                        col = g_md if (int(round((ang + 1.6) * 6)) % 2 == 0) else wd
+                    else:
+                        pleat = int(round((ang + 1.6) * 8.0)) % 2
+                        if r > 7.4:
+                            col = pk_sp if pleat == 0 else pk_hi
+                        else:
+                            col = pk_hi if pleat == 0 else pk_md
+                    c.px(x, y, col)
+        # Cute painted crimson-gold cherry blossom motif across center of fan!
+        c.px(26, 18, pk_dk); c.px(27, 17, pk_dk); c.px(28, 18, pk_dk); c.px(27, 19, pk_dk)
+        c.px(27, 18, g_sp)
+        c.px(24, 16, pk_dk); c.px(29, 21, pk_dk)
+        return c.outlined(INK)
+
+    if idx == 2:
+        # GOLDEN KATANA (slender shimmering curved royal-gold katana w/ crimson hilt wrap!)
+        g_w = hx("#ffffff")
+        g_sp = hx("#fff9bd")
+        g_hi = hx("#ffe252")
+        g_md = hx("#db9214")
+        g_dk = hx("#8f550a")
+        r_hi = hx("#ff5c66")
+        r_dk = hx("#961c28")
+
+        # Crimson-wrapped slender tsuka hilt near right paw (19,27 -> 22,23)
+        for i, (hx_x, hy_y) in enumerate([(19, 27), (20, 26), (21, 25), (21, 24), (22, 23)]):
+            c.px(hx_x, hy_y, r_hi if i % 2 == 0 else r_dk)
+        c.px(19, 27, g_hi)  # Golden pommel cap
+        # Ornate compact golden tsuba disc guard!
+        c.line(21, 21, 24, 24, g_dk)
+        c.px(22, 22, g_sp); c.px(23, 23, g_hi)
+        # Slender gracefully CURVED shimmering royal-gold katana blade sweeping to (30, 8)!
+        blade = [
+            (23, 21), (24, 20), (24, 19), (25, 18), (26, 17), (26, 16),
+            (27, 15), (27, 14), (28, 13), (28, 12), (29, 11), (29, 10), (30, 9), (30, 8),
+        ]
+        for i, (bx, by) in enumerate(blade):
+            c.px(bx, by, g_hi if i % 3 else g_sp)
+            if i < len(blade) - 1:
+                c.px(bx + 1, by, g_w if i > 4 else g_sp)  # Gleaming curved razor cutting edge!
+                if i < 10:
+                    c.px(bx - 1, by, g_md)
+        c.px(30, 7, g_w)
+        img = c.outlined(INK)
+        arr = np.array(img, dtype=np.uint8)
+        arr[6, 28] = g_w
+        arr[12, 24] = g_sp
+        return Image.fromarray(arr, mode="RGBA")
+
+    if idx == 3:
+        # GIANT SPOON (comical oversized polished wooden soup ladle!)
+        w_sp = hx("#e8b47c")
+        w_hi = hx("#c4864d")
+        w_md = hx("#8f582f")
+        w_dk = hx("#573219")
+        w_dp = hx("#361d0e")
+
+        # Chunky polished wooden handle sweeping diagonally up-right (19,27 -> 26,16)
+        c.line(19, 27, 25, 17, w_md, thick=2)
+        c.line(19, 26, 25, 16, w_hi)
+        c.line(20, 27, 26, 17, w_dk)
+        c.px(19, 27, w_sp)
+        # COMICAL OVERSIZED round deep polished wooden ladle bowl (cx=26.5, cy=12.5)!
+        c.ellipse_shaded(26.5, 12.5, 4.1, 4.6, w_hi, w_md, w_dk, spec=w_sp, lx=-0.4, ly=-0.6)
+        # Deep scooped hollow wood concavity inside bowl!
+        c.ellipse(26.8, 12.4, 2.6, 3.1, w_dp)
+        c.ellipse(27.2, 12.8, 1.9, 2.3, w_dk)
+        # Warm rim highlight & tiny golden broth shine droplet inside ladle!
+        c.line(24, 9, 27, 8, w_sp)
+        c.px(23, 11, w_sp); c.px(23, 12, w_hi)
+        c.rect(26, 12, 27, 13, hx("#f5c242"))
+        c.px(26, 12, hx("#fff9c7"))
+        return c.outlined(INK)
+
+    return c.to_image()
+
+
+def build_weapons_sheet_2() -> Image.Image:
+    """128 x 32 (32x32, 4 cols x 1 row) crisp dark-outlined Sprint 6 bonus cat weapons."""
+    sheet = Image.new("RGBA", (128, 32), TRANSPARENT)
+    for col in range(4):
+        paste_frame(sheet, draw_weapon2_frame(col), col, 0, 32, 32)
+    return sheet
+
+
+# =============================================================================
+# 33. BENTO ICONS — 64 x 16 (16x16, 4 cols x 1 row)
+# 0:grilled_bento (ATK+), 1:soup_bento (HP+), 2:sushi_bento (CRIT+), 3:feast_bento (ALL+)
+# =============================================================================
+def build_bento_icons() -> Image.Image:
+    """64 x 16 (16x16, 4 cols x 1 row) cute dark-outlined lacquered wooden pixel bento icons."""
+    sheet = Image.new("RGBA", (64, 16), TRANSPARENT)
+    w_hi = hx("#b07243")
+    w_md = hx("#7a4929")
+    w_dk = hx("#472617")
+    rc_h = hx("#ffffff")
+    rc_s = hx("#dce2eb")
+    g_sp = hx("#fffde0")
+    g_hi = hx("#ffe566")
+    g_md = hx("#e09619")
+    g_dk = hx("#96570c")
+    lf_h = hx("#8fd457")
+    lf_d = hx("#438032")
+
+    # 0: grilled_bento (sizzling golden sardine over fluffy rice - ATK+!)
+    c0 = PixelCanvas(16, 16)
+    c0.rect(2, 4, 13, 13, w_md)
+    c0.hline(2, 13, 4, w_hi); c0.hline(2, 13, 13, w_dk); c0.hline(2, 13, 12, w_dk)
+    # Fluffy white rice compartment bed
+    c0.rect(3, 5, 12, 10, rc_h)
+    c0.hline(3, 12, 10, rc_s); c0.px(5, 6, rc_s); c0.px(10, 9, rc_s)
+    # Fresh green lettuce garnish on left + tiny crimson umeboshi plum!
+    c0.rect(3, 5, 5, 7, lf_h); c0.px(4, 7, lf_d); c0.px(3, 6, lf_d)
+    c0.px(11, 6, hx("#e8384d"))
+    # Sizzling golden grilled sardine resting diagonally across rice!
+    c0.line(5, 9, 11, 7, g_hi, thick=2)
+    c0.line(6, 8, 10, 6, g_sp)
+    c0.line(6, 10, 11, 8, g_md)
+    c0.px(4, 9, g_md); c0.px(4, 10, g_dk)  # Charred tail fin
+    c0.px(7, 8, g_dk); c0.px(9, 7, g_dk)   # Grill sear marks!
+    c0.px(11, 7, INK)                      # Tiny sardine eye
+    img0 = c0.outlined(INK)
+    # Tiny sizzle steam puff pixel above box!
+    arr0 = np.array(img0, dtype=np.uint8)
+    arr0[2, 7] = rc_h; arr0[1, 8] = g_sp
+    paste_frame(sheet, Image.fromarray(arr0, mode="RGBA"), 0, 0, 16, 16)
+
+    # 1: soup_bento (warm steaming koi miso lacquered bowl - HP+!)
+    c1 = PixelCanvas(16, 16)
+    lac_h = hx("#cf3a44")
+    lac_m = hx("#94202c")
+    lac_d = hx("#4d111b")
+    # Rounded dark-red Japanese lacquer miso bowl + foot ring
+    c1.ellipse_shaded(7.5, 9.2, 5.6, 3.8, lac_h, lac_m, lac_d, lx=-0.35, ly=-0.4)
+    c1.rect(5, 12, 10, 13, lac_d)
+    c1.hline(5, 10, 12, lac_m)
+    # Golden rim + warm glowing miso broth ellipse on top!
+    c1.ellipse(7.5, 7.2, 5.4, 2.2, hx("#f2a83b"))
+    c1.ellipse(7.5, 7.0, 4.4, 1.5, hx("#ffd966"))
+    # Floating pink-white narutomaki fish-cake swirl + green scallion specks + tofu cube!
+    c1.rect(9, 6, 11, 7, rc_h); c1.px(10, 6, hx("#ff6e91"))
+    c1.px(5, 7, lf_h); c1.px(7, 6, lf_d); c1.px(8, 8, lf_h)
+    c1.rect(4, 6, 5, 6, hx("#fff5de"))
+    # Tiny chopstick pair resting diagonally across back rim
+    c1.line(2, 6, 6, 5, w_hi)
+    img1 = c1.outlined(INK)
+    # Delicate rising warm steam wisps (soft cool-silver rim reads on parchment AND wood!)
+    arr1 = np.array(img1, dtype=np.uint8)
+    st_s = hx("#b8c2cf")
+    for sx, sy, col in [(6, 3, rc_h), (7, 2, st_s), (6, 1, st_s), (10, 3, st_s), (9, 2, rc_h)]:
+        arr1[sy, sx] = col
+    paste_frame(sheet, Image.fromarray(arr1, mode="RGBA"), 1, 0, 16, 16)
+
+    # 2: sushi_bento (pink salmon sakura sushi rolls cleanly separated by lacquer divider - CRIT+!)
+    c2 = PixelCanvas(16, 16)
+    c2.rect(2, 4, 13, 13, w_md)
+    c2.hline(2, 13, 4, w_hi); c2.hline(2, 13, 12, w_dk); c2.hline(2, 13, 13, w_dk)
+    c2.rect(3, 5, 12, 10, hx("#2e2028"))  # Dark lacquer tray interior
+    # Two crisp glossy pink salmon nigiri on top row (y=5..6)!
+    for nx in (3, 8):
+        c2.hline(nx, nx + 3, 6, rc_h)
+        c2.hline(nx, nx + 3, 5, hx("#ff7d5e"))
+        c2.px(nx + 1, 5, hx("#ffd4c2"))
+        c2.vline(nx + 2, 5, 6, hx("#1f3626"))  # Crisp dark nori belt!
+    # Clean horizontal wood divider separating nigiri from sakura maki rolls (y=7)!
+    c2.hline(3, 12, 7, w_dk)
+    # Two adorable round pink-centered sakura maki rolls on bottom row (y=8..10) + bright green wasabi!
+    for mx in (3, 7):
+        c2.rect(mx, 8, mx + 2, 10, hx("#1f3626"))
+        c2.rect(mx + 1, 8, mx + 1, 10, rc_h)
+        c2.px(mx, 9, rc_h); c2.px(mx + 2, 9, rc_h)
+        c2.px(mx + 1, 9, hx("#ff5e8a"))  # Vivid pink sakura-salmon maki core!
+    c2.rect(11, 9, 12, 10, lf_h); c2.px(12, 10, lf_d)  # Bright green wasabi scoop!
+    c2.px(12, 6, hx("#ffb8cf"))                        # Tiny pickled pink ginger flower!
+    paste_frame(sheet, c2.outlined(INK), 2, 0, 16, 16)
+
+    # 3: feast_bento (ornate royal golden-trimmed red-lacquer feast bento w/ star sparkle - ALL+!)
+    c3 = PixelCanvas(16, 16)
+    rl_h = hx("#e83848")
+    rl_m = hx("#a81c2e")
+    rl_d = hx("#5c0d1b")
+    # Ornate tiered crimson-lacquer & gold outer feast box!
+    c3.rect(2, 4, 13, 13, rl_m)
+    c3.hline(2, 13, 4, g_hi)   # Gleaming gold rim border!
+    c3.hline(2, 13, 11, g_md)
+    c3.hline(2, 13, 12, rl_h)
+    c3.hline(2, 13, 13, rl_d)
+    c3.vline(2, 4, 12, g_hi); c3.vline(13, 4, 12, g_md)
+    c3.px(7, 12, g_sp); c3.px(8, 12, g_hi)  # Royal gold front clasp!
+    # 4-quadrant golden divider inside box packed with deluxe treats!
+    c3.rect(3, 5, 12, 10, rc_h)
+    c3.vline(7, 5, 10, g_dk); c3.hline(3, 12, 7, g_dk)
+    # Top-left: golden tamago & leaf; Top-right: glossy salmon sashimi!
+    c3.rect(3, 5, 6, 6, g_hi); c3.px(4, 5, g_sp); c3.px(6, 6, lf_h)
+    c3.rect(8, 5, 12, 6, hx("#ff7d63")); c3.px(9, 5, hx("#ffd1bd")); c3.px(11, 5, hx("#ffd1bd"))
+    # Bottom-left: sakura shrimp curl; Bottom-right: golden sardine jewel roll!
+    c3.rect(3, 8, 6, 10, rc_s)
+    c3.hline(4, 6, 9, hx("#ff8fb1")); c3.px(4, 8, hx("#ffe0eb"))
+    c3.rect(8, 8, 12, 10, hx("#243b2c"))
+    c3.hline(9, 11, 9, g_sp); c3.px(10, 8, hx("#ff3355"))  # Ikura ruby caviar dot!
+    img3 = c3.outlined(INK)
+    # Pure un-outlined twinkling royal gold star sparkle above corner!
+    arr3 = np.array(img3, dtype=np.uint8)
+    arr3[2, 13] = hx("#ffffff")
+    arr3[1, 13] = g_hi; arr3[3, 13] = g_hi; arr3[2, 12] = g_hi; arr3[2, 14] = g_hi
+    arr3[1, 4] = g_sp
+    paste_frame(sheet, Image.fromarray(arr3, mode="RGBA"), 3, 0, 16, 16)
+
+    return sheet
+
+
+# =============================================================================
 # VERIFICATION & CONTACT SHEET GENERATOR
 # =============================================================================
 EXPECTED_FILES: List[Tuple[Path, int, int]] = [
     (SPRITES_DIR / "cats_sheet.png", 192, 224),
     (SPRITES_DIR / "hats_sheet.png", 320, 32),
+    (SPRITES_DIR / "hats_sheet_2.png", 256, 32),
     (SPRITES_DIR / "weapons_sheet.png", 192, 32),
+    (SPRITES_DIR / "weapons_sheet_2.png", 128, 32),
+    (SPRITES_DIR / "bento_icons.png", 64, 16),
     (SPRITES_DIR / "enemies_sheet.png", 144, 180),
     (SPRITES_DIR / "bosses_sheet.png", 144, 144),
     (SPRITES_DIR / "sardine_cannon.png", 48, 24),
@@ -6912,7 +7512,10 @@ def generate_all(make_contact: bool = False) -> None:
     outputs: List[Tuple[Path, Image.Image]] = [
         (SPRITES_DIR / "cats_sheet.png", build_cats_sheet()),
         (SPRITES_DIR / "hats_sheet.png", build_hats_sheet()),
+        (SPRITES_DIR / "hats_sheet_2.png", build_hats_sheet_2()),
         (SPRITES_DIR / "weapons_sheet.png", build_weapons_sheet()),
+        (SPRITES_DIR / "weapons_sheet_2.png", build_weapons_sheet_2()),
+        (SPRITES_DIR / "bento_icons.png", build_bento_icons()),
         (SPRITES_DIR / "enemies_sheet.png", build_enemies_sheet()),
         (SPRITES_DIR / "bosses_sheet.png", build_bosses_sheet()),
         (SPRITES_DIR / "sardine_cannon.png", build_sardine_cannon()),

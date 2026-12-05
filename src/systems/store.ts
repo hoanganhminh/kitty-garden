@@ -2,6 +2,7 @@ import type { AchievementDef } from '../data/achievements.ts';
 import type { CatBreedId } from '../data/cats.ts';
 import type { BaitId, FishingSpotId, RodId } from '../data/fish.ts';
 import type { SizeCrown } from './fishingSim.ts';
+import type { ActiveBentoBuff } from './grillSim.ts';
 import { sound } from '../audio/SoundEngine.ts';
 import { platform } from '../platform/PlatformAdapter.ts';
 import { evaluateAchievements } from './achievements.ts';
@@ -229,6 +230,24 @@ class GameStore {
     if (isBest) this.state.stats.bestEndlessWave = waveReached;
     this.emit(true);
     return isBest;
+  }
+
+  setBento(buff: ActiveBentoBuff): void {
+    this.state.activeBento = { ...buff };
+    if (buff.grade === 'perfect') {
+      this.state.stats.perfectBentosCooked = (this.state.stats.perfectBentosCooked ?? 0) + 1;
+    }
+    this.emit(true);
+  }
+
+  consumeBattleBento(): void {
+    const b = this.state.activeBento;
+    if (!b) return;
+    b.battlesLeft -= 1;
+    if (b.battlesLeft <= 0) {
+      this.state.activeBento = null;
+    }
+    this.emit(true);
   }
 
   addCoins(amount: number): void {

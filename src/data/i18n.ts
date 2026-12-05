@@ -130,6 +130,17 @@ const EN = {
   cannonFire: 'SARDINE BLAST!!',
   campaignCleared: 'CROWN RECLAIMED!',
   chapterLabel: 'CHAPTER',
+  // Grandpa's Fish Grill & Bento buffs
+  grillBtn: 'GRILL',
+  grillTitle: 'GRANDPA’S FISH GRILL',
+  grillHint: 'Flip in the golden zone for a sizzling PERFECT bento!',
+  flipBtn: 'FLIP!',
+  perfectGrill: '★ PERFECT BENTO!',
+  goodGrill: 'TASTY BENTO!',
+  charredGrill: 'CRISPY... (STILL EDIBLE!)',
+  bentoActive: 'BENTO BUFF',
+  practiceSardine: 'Practice Sardine (Free)',
+  cookAnother: 'COOK ANOTHER',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -264,6 +275,17 @@ const VI: Record<I18nKey, string> = {
   cannonFire: 'PHÁO CÁ MÒI!!',
   campaignCleared: 'ĐÒI LẠI VƯƠNG MIỆN!',
   chapterLabel: 'CHƯƠNG',
+  // Grandpa's Fish Grill & Bento buffs
+  grillBtn: 'NƯỚNG CÁ',
+  grillTitle: 'BẾP NƯỚNG ÔNG BÁNH QUY',
+  grillHint: 'Lật cá đúng vùng vàng để ra hộp bento HOÀN HẢO!',
+  flipBtn: 'LẬT CÁ!',
+  perfectGrill: '★ NGON TUYỆT ĐỈNH!',
+  goodGrill: 'THƠM PHỨC!',
+  charredGrill: 'HƠI XÉM... (VẪN ĂN ĐƯỢC!)',
+  bentoActive: 'BUFF BENTO',
+  practiceSardine: 'Cá Mòi Tập Nướng (Miễn phí)',
+  cookAnother: 'NƯỚNG TIẾP',
 };
 
 export function t(lang: Lang, key: I18nKey): string {

@@ -5,13 +5,17 @@ export type CatBreedId =
   | 'cloud'
   | 'midnight'
   | 'sakura'
-  | 'golden';
+  | 'golden'
+  | 'cinnamon'
+  | 'lavender'
+  | 'jade';
 
 export interface CatBreedDef {
   id: CatBreedId;
   name: string;
   nameVi: string;
   rowIndex: number;
+  tint?: number;
   role: 'hero' | 'rogue' | 'mage' | 'tank' | 'angler' | 'support' | 'legend';
   roleLabel: string;
   cost: number; // Fish coins to recruit (0 = starter)
@@ -176,6 +180,72 @@ export const CAT_BREEDS: readonly CatBreedDef[] = [
     defaultWeapon: 'knight_sword',
     bio: 'Gleaming lucky neko whose bell attracts extra Fish Coins in battle.',
     bioVi: 'Mèo thần tài lấp lánh, rung chuông là rớt thêm xu cá.',
+  },
+  {
+    id: 'cinnamon',
+    name: 'Cinnamon',
+    nameVi: 'Bánh Quế',
+    rowIndex: 0,
+    tint: 0xe8c4a6,
+    role: 'support',
+    roleLabel: 'Bakery Chef',
+    cost: 180,
+    deployCost: 48,
+    cooldownSec: 2.8,
+    baseHp: 155,
+    baseAtk: 24,
+    moveSpeed: 50,
+    attackRange: 26,
+    attackInterval: 0.78,
+    accentHex: '#d49b72',
+    defaultHat: 'chef_toque',
+    defaultWeapon: 'giant_spoon',
+    bio: 'Smells like warm cinnamon rolls. Bonks enemies strictly to protect dessert.',
+    bioVi: 'Thơm nức mùi bánh quế ấm. Chỉ ra tay khi có kẻ nhòm ngó món tráng miệng.',
+  },
+  {
+    id: 'lavender',
+    name: 'Lavender',
+    nameVi: 'Oải Hương',
+    rowIndex: 5,
+    tint: 0xd9c2ff,
+    role: 'mage',
+    roleLabel: 'Dusk Mystic',
+    cost: 340,
+    deployCost: 75,
+    cooldownSec: 3.8,
+    baseHp: 135,
+    baseAtk: 40,
+    moveSpeed: 46,
+    attackRange: 66,
+    attackInterval: 1.02,
+    accentHex: '#b899f0',
+    defaultHat: 'witch_bow',
+    defaultWeapon: 'sakura_fan',
+    bio: 'Floaty lilac daydreamer whose twilight sparkles pack a surprising wallop.',
+    bioVi: 'Bé mèo tím mơ màng, vẩy nhẹ tia phép hoàng hôn mà đau điếng.',
+  },
+  {
+    id: 'jade',
+    name: 'Jade',
+    nameVi: 'Ngọc Bích',
+    rowIndex: 6,
+    tint: 0x9ef0c8,
+    role: 'tank',
+    roleLabel: 'Pond Guardian',
+    cost: 420,
+    deployCost: 82,
+    cooldownSec: 4.6,
+    baseHp: 310,
+    baseAtk: 34,
+    moveSpeed: 38,
+    attackRange: 30,
+    attackInterval: 0.88,
+    accentHex: '#62cfa0',
+    defaultHat: 'samurai_kabuto',
+    defaultWeapon: 'golden_katana',
+    bio: 'Serene emerald guardian sworn to keep every lily pad and bento safe.',
+    bioVi: 'Hộ vệ ngọc bích điềm tĩnh, thề bảo vệ từng chiếc lá sen và hộp bento.',
   },
 ];
 

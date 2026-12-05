@@ -542,8 +542,9 @@ export class BattleScene extends Phaser.Scene {
       depth: 94,
       onClick: () => this.tryFireCannon(),
     }).setScrollFactor(0);
+    this.add.image(399, 251, 'icons', 1).setScale(0.75).setScrollFactor(0).setDepth(96);
     this.cannonTxt = this.add
-      .text(428, 251, `🐟 ${t(lang, 'cannonBtn')} [C]`, pixelTextStyle(5, '#fff4dc', 1.5))
+      .text(436, 251, `${t(lang, 'cannonBtn')} [C]`, pixelTextStyle(5, '#fff4dc', 1.5))
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(96);
@@ -575,6 +576,10 @@ export class BattleScene extends Phaser.Scene {
     const heroId = store.state.selectedCatId;
     const cat = store.state.cats[heroId] ?? store.state.cats.mochi;
     const st = getCatCombatStats(cat);
+    const bento = store.state.activeBento;
+    const hpMult = bento?.hpMult ?? 1;
+    const atkMult = bento?.atkMult ?? 1;
+    const critAdd = bento?.critBonus ?? 0;
     const rig = createCatRig(this, ALLY_BASE_X + 68, GROUND_Y + 2, cat, 1.25);
     rig.container.setDepth(24);
     const hpBar = this.add.graphics().setDepth(32);
@@ -585,10 +590,10 @@ export class BattleScene extends Phaser.Scene {
       rig,
       hpBar,
       x: ALLY_BASE_X + 68,
-      hp: Math.round(st.maxHp * 1.45),
-      maxHp: Math.round(st.maxHp * 1.45),
-      atk: Math.round(st.atk * 1.15),
-      crit: st.critChance + 0.06,
+      hp: Math.round(st.maxHp * 1.45 * hpMult),
+      maxHp: Math.round(st.maxHp * 1.45 * hpMult),
+      atk: Math.round(st.atk * 1.15 * atkMult),
+      crit: Math.min(0.85, st.critChance + 0.06 + critAdd),
       speed: 82,
       range: 34,
       interval: 0.42,
@@ -617,16 +622,19 @@ export class BattleScene extends Phaser.Scene {
     rig.squash(1.2, 0.8);
     spawnParticleBurst(this, ALLY_BASE_X + 26, GROUND_Y, 6, 4, 0xf2e4c9, 18, 28);
 
+    const bento = store.state.activeBento;
+    const hpVal = Math.round(st.maxHp * (bento?.hpMult ?? 1));
+    const atkVal = Math.round(st.atk * (bento?.atkMult ?? 1));
     this.allies.push({
       isHero: false,
       breedId,
       rig,
       hpBar: this.add.graphics().setDepth(31),
       x: ALLY_BASE_X + 24,
-      hp: st.maxHp,
-      maxHp: st.maxHp,
-      atk: st.atk,
-      crit: st.critChance,
+      hp: hpVal,
+      maxHp: hpVal,
+      atk: atkVal,
+      crit: Math.min(0.85, st.critChance + (bento?.critBonus ?? 0)),
       speed: st.moveSpeed,
       range: st.attackRange,
       interval: st.attackInterval,
@@ -908,7 +916,9 @@ export class BattleScene extends Phaser.Scene {
     sound.setBossPhase(false);
 
     const lang = store.state.settings.lang;
-    let totalReward = this.coinsCollectedInBattle;
+    const bentoCoinMult = store.state.activeBento?.coinMult ?? 1;
+    let totalReward = Math.round(this.coinsCollectedInBattle * bentoCoinMult);
+    store.consumeBattleBento();
     let firstClear = false;
     if (this.endlessMode) {
       sound.victory();
@@ -1068,8 +1078,8 @@ export class BattleScene extends Phaser.Scene {
     const langNow = store.state.settings.lang;
     this.cannonTxt.setText(
       this.cannonCd > 0
-        ? `🐟 ${Math.ceil(this.cannonCd)}s`
-        : `🐟 ${t(langNow, 'cannonBtn')} [C]`,
+        ? `${Math.ceil(this.cannonCd)}s`
+        : `${t(langNow, 'cannonBtn')} [C]`,
     );
 
     for (const k of Object.keys(this.cardCooldowns)) {

@@ -28,7 +28,10 @@ export class BootScene extends Phaser.Scene {
 
     this.load.spritesheet('cats_sheet', './assets/sprites/cats_sheet.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('hats_sheet', './assets/sprites/hats_sheet.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('hats_sheet_2', './assets/sprites/hats_sheet_2.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('weapons_sheet', './assets/sprites/weapons_sheet.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('weapons_sheet_2', './assets/sprites/weapons_sheet_2.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('bento_icons', './assets/sprites/bento_icons.png', { frameWidth: 16, frameHeight: 16 });
     this.load.spritesheet('enemies_sheet', './assets/sprites/enemies_sheet.png', { frameWidth: 36, frameHeight: 36 });
     this.load.spritesheet('bosses_sheet', './assets/sprites/bosses_sheet.png', { frameWidth: 36, frameHeight: 36 });
     this.load.image('sardine_cannon', './assets/sprites/sardine_cannon.png');

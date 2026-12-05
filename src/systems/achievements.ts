@@ -53,6 +53,14 @@ function isConditionMet(state: GameStateData, id: string): boolean {
       return (state.stats.defeatedBosses ?? []).includes('emperor_seagull') || state.clearedStages.includes('ch5_3');
     case 'endless_survivor':
       return (state.stats.bestEndlessWave ?? 0) >= 6;
+    case 'master_chef':
+      return (state.stats.perfectBentosCooked ?? 0) >= 1;
+    case 'wardrobe_royalty': {
+      const h = state.ownedHats.filter((x) => x !== 'none').length;
+      const w = state.ownedWeapons.filter((x) => x !== 'none').length;
+      const tr = state.ownedTrails.filter((x) => x !== 'none').length;
+      return h + w + tr >= 8;
+    }
     default:
       return false;
   }

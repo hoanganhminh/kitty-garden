@@ -3,6 +3,7 @@ import { HATS, HAT_MAP, TRAILS, WEAPONS, WEAPON_MAP } from '../data/cosmetics.ts
 import { BAIT_MAP, FISH_MAP, ROD_MAP, type BaitId, type FishingSpotId, type RodId } from '../data/fish.ts';
 import type { Lang } from '../data/i18n.ts';
 import type { SizeCrown } from './fishingSim.ts';
+import type { ActiveBentoBuff } from './grillSim.ts';
 
 export type SkyMood = 'auto' | 'day' | 'sunset' | 'night';
 export type WeatherSetting = 'clear' | 'breeze' | 'petals' | 'drizzle';
@@ -56,6 +57,7 @@ export interface StatsState {
   totalShinyCaught: number;
   totalTreasuresOpened: number;
   bestEndlessWave: number;
+  perfectBentosCooked: number;
   bossBaronDefeated: boolean;
   defeatedBosses: string[];
 }
@@ -80,6 +82,7 @@ export interface GameStateData {
   placedDecor: PlacedDecor[];
   fishBag: Record<string, number>; // fishId -> count
   fishDex: Record<string, FishDexEntry>;
+  activeBento: ActiveBentoBuff | null;
   clearedStages: string[];
   unlockedAchievements: string[];
   settings: SettingsState;
@@ -123,6 +126,7 @@ export function createInitialGameState(): GameStateData {
     placedDecor: [{ id: 'lantern', x: 246, y: 118 }],
     fishBag: { sardine: 1 },
     fishDex: {},
+    activeBento: null,
     clearedStages: [],
     unlockedAchievements: [],
     settings: {
@@ -149,6 +153,7 @@ export function createInitialGameState(): GameStateData {
       totalShinyCaught: 0,
       totalTreasuresOpened: 0,
       bestEndlessWave: 0,
+      perfectBentosCooked: 0,
       bossBaronDefeated: false,
       defeatedBosses: [],
     },

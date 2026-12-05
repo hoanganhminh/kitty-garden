@@ -79,3 +79,13 @@
   - Fixed Sprint 4 `Moonlit Lagoon` horizon reflection & `TACKLE` button breathing room (`05b_fishing_lagoon.png`: **9.6/10**!).
 - **Quality Gate**: `typecheck` PASS | `vitest` 31/31 PASS | `build` PASS | `verify:visual` PASS (13/13 scenes, 0 errors, **0 P0/P1 defects**).
 - **Visual Score**: **9.5 / 10** (`08_ending.png`: **9.6/10**, `06b_battle_finale.png`: **9.5/10**!).
+
+## Sprint 6 — Mini-Game #3 Fish Grill, Expanded Wardrobe (18 Hats / 10 Weapons / 10 Skins) & Bento Buffs (2026-12-05)
+- **Shipped**:
+  - `hats_sheet_2.png` (+8 hats = **18 total**: *Chef Toque*, *Samurai Kabuto*, *Toadstool Cap*, *Bumble Hood*, *Witchy Bow*, *Lantern Hat*, *Daisy Wreath*, *Melon Helmet*), `weapons_sheet_2.png` (+4 weapons = **10 total**: *Grill Spatula*, *Sakura Fan*, *Golden Katana*, *Giant Spoon*), `bento_icons.png` (4 lacquered bento lunchboxes).
+  - +2 Aura Trails (**8 total**: *Purr Hearts*, *Coin Shower*) & +3 recruitable tinted cat skins (**10 total**: *Cinnamon*, *Lavender*, *Jade*), paginated Wardrobe & Cats modals, and `id !== 'none'` multi-sheet rig fix.
+  - `src/systems/grillSim.ts` + `src/scenes/GrillScene.ts` (**Mini-Game #3: Grandpa Biscuit's Fish Grill** — cozy izakaya hibachi shack w/ sunset window, soft circular lantern glows, sizzling parabolic fish flips, Grandpa Biscuit reactions, 3-round rhythm heat bar, free Practice Sardine, Bento Ready summary card).
+  - Real `activeBento` Battle Buffs (`hpMult`, `atkMult`, `critBonus`, `coinMult`, `battlesLeft`) wired into `BattleScene` + top-bar `GRILL` entrance pill & bento badge in `GardenScene`.
+  - Fixed P1 Cat Cannon pixel fish icon position (`x=399` beside `CANNON [C]`).
+- **Quality Gate**: `typecheck` PASS | `vitest` 35/35 PASS | `build` PASS | `verify:visual` PASS (15/15 scenes, 0 errors).
+- **Visual Score**: **9.5 / 10** (`09_grill.png`: **9.5/10**, `09b_grill_done.png`: **9.5/10**!).

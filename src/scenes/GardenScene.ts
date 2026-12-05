@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CAT_BREED_MAP, type CatBreedId } from '../data/cats.ts';
+import { CAT_BREEDS, CAT_BREED_MAP, type CatBreedId } from '../data/cats.ts';
 import { TRAIL_MAP } from '../data/cosmetics.ts';
 import { DECOR_MAP, type DecorId } from '../data/decor.ts';
 import { t } from '../data/i18n.ts';
@@ -800,6 +800,33 @@ export class GardenScene extends Phaser.Scene {
     this.add.image(144, 14, 'icons', 2).setDepth(905).setScale(0.78);
     this.squadTxt = this.add.text(154, 14, '1/7', pixelTextStyle(8, '#ffb8d0', 2)).setOrigin(0, 0.5).setDepth(905);
 
+    // Quick top-bar Fish Grill mini-game #3 entrance pill + active Bento buff indicator!
+    makeWoodButton(this, {
+      x: 256,
+      y: 14,
+      w: 58,
+      h: 18,
+      label: t(lang, 'grillBtn'),
+      fontSize: 5,
+      iconFrame: 1,
+      fillHex: 0x854326,
+      hoverHex: 0xa65630,
+      borderHex: 0xf5c242,
+      depth: 905,
+      onClick: () => transitionToScene(this, 'GrillScene', {}, 'bayer'),
+    });
+    if (store.state.activeBento && this.textures.exists('bento_icons')) {
+      const bFrame =
+        store.state.activeBento.kind === 'feast'
+          ? 3
+          : store.state.activeBento.kind === 'sushi'
+            ? 2
+            : store.state.activeBento.kind === 'soup'
+              ? 1
+              : 0;
+      this.add.image(294, 14, 'bento_icons', bFrame).setDepth(906).setScale(0.95);
+    }
+
     // Quick top-right buttons: Weather + Sky mood + Config Gear + Menu (zero icon overlap!)
     makeWoodButton(this, {
       x: 334,
@@ -915,7 +942,7 @@ export class GardenScene extends Phaser.Scene {
     const lang = store.state.settings.lang;
     this.coinTxt.setText(`${store.state.coins}g`);
     this.fishTxt.setText(`${totalBagFishCount(store.state)}`);
-    this.squadTxt.setText(`${store.state.ownedCats.length}/7`);
+    this.squadTxt.setText(`${store.state.ownedCats.length}/${CAT_BREEDS.length}`);
     this.hintTxt.setText(t(lang, 'petHint'));
     this.weatherBtnTxt?.setText(getWeatherLabel(store.state.settings.weather, lang).toUpperCase());
     this.moodBtnTxt?.setText(store.state.settings.skyMood.toUpperCase());
