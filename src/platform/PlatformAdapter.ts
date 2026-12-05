@@ -8,12 +8,22 @@ export interface PlatformAdapter {
   vibrate(ms: number): void;
 }
 
-class WebPlatformAdapter implements PlatformAdapter {
-  readonly kind: PlatformKind = 'web';
+function detectPlatformKind(): PlatformKind {
+  if (typeof window === 'undefined') return 'web';
+  const params = new URLSearchParams(window.location.search);
+  if (params.has('frame_id') && params.has('instance_id')) return 'discord';
+  const w = window as unknown as { __TAURI__?: unknown; steamBridge?: unknown; Capacitor?: unknown };
+  if (w.__TAURI__ || w.steamBridge) return 'steam';
+  if (w.Capacitor) return 'mobile';
+  return 'web';
+}
+
+class UniversalPlatformAdapter implements PlatformAdapter {
+  readonly kind: PlatformKind = detectPlatformKind();
 
   async init(): Promise<void> {
-    // Future hook: detect Discord Activity frame query params (`frame_id`)
-    // and dynamically initialize `@discord/embedded-app-sdk`, or Electron/Steam bridge.
+    // Drop-in initialization seam for Discord Embedded App SDK (`frame_id`),
+    // Tauri/Electron Steamworks bridge, or Capacitor haptics/storage plugins.
   }
 
   setPresence(activityText: string): void {
@@ -22,8 +32,14 @@ class WebPlatformAdapter implements PlatformAdapter {
     }
   }
 
-  unlockPlatformAchievement(_id: string): void {
-    // No-op on plain web; Steamworks / Discord bridge hooks here later.
+  unlockPlatformAchievement(id: string): void {
+    if (typeof window === 'undefined') return;
+    const bridge = (window as unknown as { steamBridge?: { unlockAchievement?: (k: string) => void } }).steamBridge;
+    try {
+      bridge?.unlockAchievement?.(id);
+    } catch {
+      // gracefully ignore on plain web
+    }
   }
 
   vibrate(ms: number): void {
@@ -37,4 +53,4 @@ class WebPlatformAdapter implements PlatformAdapter {
   }
 }
 
-export const platform: PlatformAdapter = new WebPlatformAdapter();
+export const platform: PlatformAdapter = new UniversalPlatformAdapter();

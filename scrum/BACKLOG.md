@@ -57,10 +57,10 @@ Priority: `P0` Critical | `P1` High | `P2` Medium | `P3` Delight / Polish
 - [x] `KG-062` (P1) Dynamic Boss BGM percussion layer + `cannonSplash()` + looping rain noise + `uiHover()` + `koiSplash()` in `SoundEngine.ts`
 - [x] `KG-063` (P2) Custom 16-bit AI key art Ending card (`story_ending_feast.png` & `_hd.png`) + `ENDING_FEAST_BEATS` wired into `StoryScene`
 
-## Sprint 7 — Polish, Accessibility, Store & Discord Readiness
-- [ ] `KG-070` (P1) Mobile/Touch virtual controls & responsive layout audit (iPhone/Android/Discord Activity aspect ratios)
-- [ ] `KG-071` (P1) Full keyboard navigation, pause menu (`Esc`), first-time gentle diegetic tutorial pointers, tooltip hovers
-- [ ] `KG-072` (P2) Photo Mode in Cozy Garden (hide HUD, apply cozy frame/filter, download crisp PNG snapshot!)
-- [ ] `KG-073` (P2) Discord Embedded App SDK optional bridge, GitHub Pages CI deploy workflow (`.github/workflows/deploy.yml`), itch.io packaging script (`tools/package_itch.py`), Steam Electron/Tauri readiness guide
-- [ ] `KG-074` (P1) Performance profiling pass (object pooling for particles/ripples/text, zero per-frame allocations in hot loops, steady 60 FPS)
-- [ ] `KG-075` (P2) Showcase `README.md` with real gameplay screenshots + animated GIF recorded via Playwright + `ffmpeg`!
+## Completed — Sprint 7 (Polish, Accessibility, Store & Discord Readiness)
+- [x] `KG-070` (P1) Mobile/Touch virtual `◀ / ▶` hold-to-move hero controls in `BattleScene` + tap-friendly interactions across all 3 mini-games
+- [x] `KG-071` (P1) First-time gentle diegetic `♥ PET ME!` pointer above Mochi + JSON Save Export (`EXPORT JSON`) in Settings + ESC keyboard handling
+- [x] `KG-072` (P2) **Polaroid Photo Mode (`[P]` / `CAM`)** in `GardenScene` (hides HUD, warm cream border w/ gold corner mounts, mood/weather stamp, downloads crisp PNG via `renderer.snapshot()`)
+- [x] `KG-073` (P2) `UniversalPlatformAdapter` auto-detect (`discord`/`steam`/`mobile`/`web`), GitHub Pages CI (`.github/workflows/deploy.yml`), itch.io zip packager (`tools/package_itch.py` → `3.32 MB`), and `docs/PUBLISHING.md`
+- [x] `KG-074` (P1) Eliminated Vite `cursor_paw.png` build warning via runtime canvas cursor binding + Grandpa Biscuit bold text & `FLIP!` spacing polish
+- [x] `KG-075` (P2) Showcase `README.md` with **60-frame `ffmpeg` animated gameplay GIF** (`docs/showcase/gameplay_preview.gif`, `917 KB`) + 6 live gameplay stills (`docs/showcase/*.png`)

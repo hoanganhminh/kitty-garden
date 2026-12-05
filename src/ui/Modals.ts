@@ -9,6 +9,7 @@ import { sound } from '../audio/SoundEngine.ts';
 import { spawnFloatingText, spawnParticleBurst } from '../fx/FloatingText.ts';
 import { transitionToScene } from '../fx/PixelTransition.ts';
 import { getCatCombatStats, totalBagFishCount, xpNeededForLevel, type SkyMood } from '../systems/gameState.ts';
+import { serializeState } from '../systems/saveSystem.ts';
 import { store } from '../systems/store.ts';
 import { getWeatherLabel, nextWeather } from '../systems/weather.ts';
 import { createCatRig, drawWoodPanel, makeWoodButton, pixelTextStyle } from './PixelUi.ts';
@@ -973,16 +974,16 @@ export class ModalController {
       },
     );
 
-    // Bottom action strip
+    // Bottom action strip (5 evenly fitted buttons inside 404px usable width)
     const by = y + 158;
     root.add(
       makeWoodButton(s, {
-        x: x + 56,
+        x: x + 42,
         y: by,
-        w: 94,
+        w: 84,
         h: 20,
         label: t(lang, 'replayStory'),
-        fontSize: 6,
+        fontSize: 5.5,
         onClick: () => {
           this.close();
           transitionToScene(s, 'StoryScene', { nextScene: 'GardenScene' }, 'bayer');
@@ -992,12 +993,12 @@ export class ModalController {
 
     root.add(
       makeWoodButton(s, {
-        x: x + 156,
+        x: x + 121,
         y: by,
-        w: 88,
+        w: 66,
         h: 20,
         label: `GLSL: ${cfg.shadersEnabled ? 'ON' : 'OFF'}`,
-        fontSize: 6,
+        fontSize: 5.5,
         fillHex: cfg.shadersEnabled ? 0x524b82 : 0x423a42,
         onClick: () => {
           store.updateSettings({ shadersEnabled: !cfg.shadersEnabled });
@@ -1009,28 +1010,73 @@ export class ModalController {
 
     root.add(
       makeWoodButton(s, {
-        x: x + 244,
+        x: x + 191,
         y: by,
-        w: 74,
+        w: 66,
         h: 20,
         label: t(lang, 'saveNow'),
-        fontSize: 6,
+        fontSize: 5.5,
         fillHex: 0x3d734b,
         onClick: () => {
           store.saveNow();
-          spawnFloatingText(s, x + 244, by - 14, t(lang, 'saved'), '#9ef0a6', 8);
+          spawnFloatingText(s, x + 191, by - 14, t(lang, 'saved'), '#9ef0a6', 8);
         },
       }),
     );
 
     root.add(
       makeWoodButton(s, {
-        x: x + 340,
+        x: x + 267,
         y: by,
-        w: 106,
+        w: 78,
+        h: 20,
+        label: lang === 'vi' ? 'XUẤT JSON' : 'EXPORT JSON',
+        fontSize: 5.5,
+        fillHex: 0x2f6278,
+        hoverHex: 0x3e7d99,
+        borderHex: 0x8adce3,
+        onClick: () => {
+          try {
+            const json = serializeState(store.state);
+            if (
+              typeof document !== 'undefined' &&
+              typeof Blob !== 'undefined' &&
+              typeof URL !== 'undefined' &&
+              typeof URL.createObjectURL === 'function'
+            ) {
+              const blob = new Blob([json], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = 'kitty-garden-save.json';
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+              window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }
+            spawnFloatingText(
+              s,
+              x + 267,
+              by - 14,
+              lang === 'vi' ? 'ĐÃ XUẤT JSON!' : 'EXPORTED!',
+              '#9ce8f0',
+              8,
+            );
+          } catch {
+            // Safe no-op in restricted/headless contexts
+          }
+        },
+      }),
+    );
+
+    root.add(
+      makeWoodButton(s, {
+        x: x + 357,
+        y: by,
+        w: 94,
         h: 20,
         label: this.resetConfirm ? t(lang, 'confirmReset') : t(lang, 'resetSave'),
-        fontSize: 6,
+        fontSize: 5.5,
         fillHex: this.resetConfirm ? 0xb82e35 : 0x733238,
         hoverHex: 0xc93b42,
         onClick: () => {

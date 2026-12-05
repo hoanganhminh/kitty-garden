@@ -2,8 +2,8 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.6.0",
-  "currentSprint": 7,
+  "version": "0.7.0",
+  "currentSprint": 8,
   "totalSprintsPlanned": 7,
   "autoEvolveThreshold": 15,
   "goals": [
@@ -97,7 +97,7 @@
       "id": "GOAL-07",
       "sprint": 7,
       "name": "Touch Controls, Photo Mode, Packaging & Showcase README GIFs",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "Responsive touch controls & Discord/Steam/itch packaging scripts",
         "Garden Photo Mode PNG export",

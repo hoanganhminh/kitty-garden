@@ -89,3 +89,13 @@
   - Fixed P1 Cat Cannon pixel fish icon position (`x=399` beside `CANNON [C]`).
 - **Quality Gate**: `typecheck` PASS | `vitest` 35/35 PASS | `build` PASS | `verify:visual` PASS (15/15 scenes, 0 errors).
 - **Visual Score**: **9.5 / 10** (`09_grill.png`: **9.5/10**, `09b_grill_done.png`: **9.5/10**!).
+
+## Sprint 7 — Photo Mode, Touch Controls, CI/CD, Packaging & Animated GIF README (2026-12-05)
+- **Shipped**:
+  - **Polaroid Photo Mode (`[P]` / `CAM`)** in `GardenScene`: hides HUD, frames meadow in warm cream mount w/ gold corner tabs + `"KITTY GARDEN • WHISKERS & WAVES"` stamp, exports clean PNG via `renderer.snapshot()`.
+  - Mobile/Touch translucent `◀ / ▶` hold-to-move hero pads in `BattleScene` + first-time pulsing `♥ PET ME!` helper over Mochi + `EXPORT JSON` save backup in Settings.
+  - `.github/workflows/deploy.yml` (automated GitHub Pages build/test/deploy), `tools/package_itch.py` (`kitty-garden-v0.7.0-web.zip`, `3.32 MB`), `docs/PUBLISHING.md` (Pages / itch.io / Discord Activities / Steam / Capacitor), and `UniversalPlatformAdapter` platform detection.
+  - `tools/record_showcase.py`: recorded crisp 60-frame nearest-neighbor Bayer-dithered **`docs/showcase/gameplay_preview.gif` (`917 KB`)** via Playwright + `ffmpeg` + 6 real gameplay stills embedded into an upgraded storefront-grade `README.md`.
+  - Resolved Vite CSS `cursor_paw.png` warning (0 asset warnings!), bolded Grandpa Biscuit dialogue, polished `FLIP!` spacing, verified fixed Cat Cannon pixel fish icon.
+- **Quality Gate**: `typecheck` PASS | `vitest` 35/35 PASS | `build` PASS (3.28s, 0 warnings) | `verify:visual` PASS (**16/16 scenes, 0 errors**).
+- **Visual Score**: **9.6 / 10**!

@@ -30,7 +30,14 @@ async function bootstrap(): Promise<void> {
     scene: [BootScene, TitleScene, StoryScene, GardenScene, FishingScene, FireflyScene, GrillScene, BattleScene],
   };
 
-  new Phaser.Game(config);
+  const game = new Phaser.Game(config);
+  const applyPawCursor = () => {
+    if (game.canvas) {
+      game.canvas.style.cursor = "url('./assets/sprites/cursor_paw.png') 1 1, auto";
+    }
+  };
+  applyPawCursor();
+  game.events.once(Phaser.Core.Events.READY, applyPawCursor);
 }
 
 void bootstrap();

@@ -113,6 +113,8 @@ export class BattleScene extends Phaser.Scene {
   private workerBtnTxt!: Phaser.GameObjects.Text;
   private autoBtnTxt!: Phaser.GameObjects.Text;
   private specialTxt!: Phaser.GameObjects.Text;
+  private touchMoveLeft = false;
+  private touchMoveRight = false;
   private cannonTxt!: Phaser.GameObjects.Text;
   private waveBannerTxt!: Phaser.GameObjects.Text;
   private bossBarBox!: Phaser.GameObjects.Container;
@@ -558,6 +560,55 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(85);
+
+    // Subtle translucent mobile/touch hold-to-move buttons for Hero Captain Mochi
+    this.touchMoveLeft = false;
+    this.touchMoveRight = false;
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.touchMoveLeft = false;
+      this.touchMoveRight = false;
+    });
+    const makeHoldBtn = (cx: number, cy: number, glyph: string, onHold: (held: boolean) => void) => {
+      const w = 24;
+      const h = 20;
+      const box = this.add.container(cx, cy).setScrollFactor(0).setDepth(88).setAlpha(0.72);
+      const bg = this.add.graphics();
+      const redraw = (pressed: boolean) => {
+        bg.clear();
+        bg.fillStyle(0x160f1c, 0.9);
+        bg.fillRect(-w / 2, -h / 2, w, h);
+        bg.fillStyle(pressed ? 0xf5c242 : 0x8f5d38, 1);
+        bg.fillRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2);
+        bg.fillStyle(pressed ? 0x4b3228 : 0x2c1d24, 0.95);
+        bg.fillRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4);
+      };
+      redraw(false);
+      box.add(bg);
+      box.add(this.add.text(0, 0, glyph, pixelTextStyle(8, '#fff4dc', 1.5)).setOrigin(0.5));
+      const hit = this.add.rectangle(0, 0, w, h, 0x000000, 0).setInteractive({ useHandCursor: true });
+      const release = () => {
+        onHold(false);
+        box.setAlpha(0.72);
+        redraw(false);
+      };
+      hit.on('pointerdown', () => {
+        sound.unlock();
+        onHold(true);
+        box.setAlpha(0.96);
+        redraw(true);
+      });
+      hit.on('pointerup', release);
+      hit.on('pointerupoutside', release);
+      hit.on('pointerout', release);
+      hit.on('pointercancel', release);
+      box.add(hit);
+    };
+    makeHoldBtn(24, 190, '◀', (held) => {
+      this.touchMoveLeft = held;
+    });
+    makeHoldBtn(52, 190, '▶', (held) => {
+      this.touchMoveRight = held;
+    });
   }
 
   private upgradeWorker(): void {
@@ -1140,8 +1191,8 @@ export class BattleScene extends Phaser.Scene {
       const distToTower = ENEMY_BASE_X - a.x;
 
       if (a.isHero && !autoOn) {
-        const left = this.cursors.left.isDown || this.keys.A.isDown;
-        const right = this.cursors.right.isDown || this.keys.D.isDown;
+        const left = this.cursors.left.isDown || this.keys.A.isDown || this.touchMoveLeft;
+        const right = this.cursors.right.isDown || this.keys.D.isDown || this.touchMoveRight;
         if (left) {
           a.x -= a.speed * dt;
           a.facingRight = false;

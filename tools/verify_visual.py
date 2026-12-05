@@ -102,6 +102,14 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "03_garden.png"))
             print("Saved 03_garden.png")
 
+            # Polaroid Photo Mode snapshot frame check
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.photoMode && window.__kittyDebug.photoMode(true)")
+            page.wait_for_timeout(240)
+            page.screenshot(path=str(OUT_DIR / "10_photo_mode.png"))
+            print("Saved 10_photo_mode.png")
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.photoMode && window.__kittyDebug.photoMode(false)")
+            page.wait_for_timeout(120)
+
             # Capture drizzle weather with slanted rain streaks, mist & pond ripples
             page.evaluate("window.__kittyDebug && window.__kittyDebug.setWeather('drizzle')")
             page.wait_for_timeout(720)
@@ -209,7 +217,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 15 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 16 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

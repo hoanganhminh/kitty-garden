@@ -401,11 +401,11 @@ export class GrillScene extends Phaser.Scene {
     this.speechTxt = this.add
       .text(110, 62, '', {
         fontFamily: '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif',
-        fontSize: '7px',
+        fontSize: '8px',
         fontStyle: 'bold',
         color: '#2d1c19',
         align: 'center',
-        wordWrap: { width: 84 },
+        wordWrap: { width: 88 },
         resolution: 2,
       })
       .setOrigin(0.5)
@@ -641,7 +641,7 @@ export class GrillScene extends Phaser.Scene {
     // Big golden FLIP! button
     makeWoodButton(this, {
       x: 416,
-      y: 199,
+      y: 197,
       w: 84,
       h: 24,
       label: lang === 'vi' ? 'LẬT CÁ!' : 'FLIP!',
@@ -654,7 +654,7 @@ export class GrillScene extends Phaser.Scene {
       onClick: () => this.handleFlip(),
     });
     this.add
-      .text(416, 217, '[SPACE]', pixelTextStyle(5, '#d9c7a8', 1))
+      .text(416, 215, '[SPACE]', pixelTextStyle(5, '#d9c7a8', 1))
       .setOrigin(0.5)
       .setDepth(58);
   }
@@ -1062,7 +1062,7 @@ export class GrillScene extends Phaser.Scene {
 
     // Lacquered bento_icons sprite when loaded, else crisp hand-pixelled bento box fallback
     if (this.textures.exists('bento_icons')) {
-      card.add(this.add.image(-89, -4, 'bento_icons', BENTO_FRAME[buff.kind]).setScale(2));
+      card.add(this.add.image(-89, -5, 'bento_icons', BENTO_FRAME[buff.kind]).setScale(2.75));
     } else {
       const boxG = this.add.graphics();
       this.drawFallbackBento(boxG, -89, -4, buff.kind);

@@ -91,6 +91,10 @@ export class GardenScene extends Phaser.Scene {
   private hintTxt!: Phaser.GameObjects.Text;
   private weatherBtnTxt!: Phaser.GameObjects.Text;
   private moodBtnTxt!: Phaser.GameObjects.Text;
+  private hudLayer: (Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible)[] = [];
+  private photoModeActive = false;
+  private photoOverlay: Phaser.GameObjects.Container | null = null;
+  private petMeTag: Phaser.GameObjects.Container | null = null;
   private pondFishShadows: { angle: number; rx: number; ry: number; speed: number; color: number }[] = [];
   private unsubStore?: () => void;
 
@@ -117,6 +121,10 @@ export class GardenScene extends Phaser.Scene {
     this.fireflies = [];
     this.decorNodes = [];
     this.grassSecrets = [];
+    this.hudLayer = [];
+    this.photoModeActive = false;
+    this.photoOverlay = null;
+    this.petMeTag = null;
     this.secretSpawnTimer = 1.8;
 
     this.buildMeadowBackground();
@@ -148,13 +156,21 @@ export class GardenScene extends Phaser.Scene {
     bindAchievementToast(this, (fn) => store.onAchievement(fn), () => store.state.settings.lang);
 
     this.cursors = this.input.keyboard!.createCursorKeys();
-    this.wasd = this.input.keyboard!.addKeys('W,A,S,D,E,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.wasd = this.input.keyboard!.addKeys('W,A,S,D,E,P,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
     this.input.keyboard?.on('keydown-ESC', () => {
+      if (this.photoModeActive) {
+        this.setPhotoMode(false);
+        return;
+      }
       if (this.modals.isOpen()) this.modals.close();
+    });
+    this.input.keyboard?.on('keydown-P', () => {
+      this.setPhotoMode(!this.photoModeActive);
     });
 
     // Click ground to steer Hero cat, or click pond to go fishing!
     this.input.on('pointerup', (ptr: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[]) => {
+      if (this.photoModeActive) return;
       if (this.modals.isOpen()) return;
       if (currentlyOver.length > 0) return;
       if (ptr.y < 24 || ptr.y > 236) return;
@@ -214,6 +230,7 @@ export class GardenScene extends Phaser.Scene {
         const h = this.actors.find((a) => a.isHero);
         if (h) this.handlePetCat(h);
       },
+      photoMode: (active: boolean) => this.setPhotoMode(Boolean(active)),
     };
   }
 
@@ -635,7 +652,7 @@ export class GardenScene extends Phaser.Scene {
         };
         const captured = actor;
         hit.on('pointerup', () => {
-          if (this.modals.isOpen()) return;
+          if (this.photoModeActive || this.modals.isOpen()) return;
           this.handlePetCat(captured);
         });
         this.actors.push(actor);
@@ -652,6 +669,7 @@ export class GardenScene extends Phaser.Scene {
     this.showEmote(actor, 0, 2.0);
     sound.meow();
     const res = store.pet(actor.breedId);
+    this.dismissPetMeTag();
     spawnParticleBurst(this, actor.x, actor.y - 18, 0, 4, 0xff7da8, 22, 420);
     const breed = CAT_BREED_MAP[actor.breedId];
     const name = store.state.settings.lang === 'vi' ? breed.nameVi : breed.name;
@@ -715,6 +733,7 @@ export class GardenScene extends Phaser.Scene {
     vig.fillRect(0, 224, 480, 46);
     vig.fillRect(0, 0, 8, 270);
     vig.fillRect(472, 0, 8, 270);
+    this.hudLayer.push(vig);
     this.updateSkyTint(0);
   }
 
@@ -786,35 +805,24 @@ export class GardenScene extends Phaser.Scene {
 
   private buildHud(): void {
     const lang = store.state.settings.lang;
+    const track = <T extends Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible>(obj: T): T => {
+      this.hudLayer.push(obj);
+      return obj;
+    };
 
-    // Top compact cozy wooden pill bar
-    const topG = this.add.graphics().setDepth(900);
-    drawWoodPanel(topG, 6, 4, 212, 20, 0x2c1d24, 0x8f5d38, 0.94);
+    // Top compact cozy wooden pill bar (6..220; leaves room for active bento icon at x=206!)
+    const topG = track(this.add.graphics().setDepth(900));
+    drawWoodPanel(topG, 6, 4, 214, 20, 0x2c1d24, 0x8f5d38, 0.94);
 
-    this.add.image(18, 14, 'icons', 0).setDepth(905).setScale(0.78);
-    this.coinTxt = this.add.text(27, 14, '0g', pixelTextStyle(8, '#ffd54a', 2)).setOrigin(0, 0.5).setDepth(905);
+    track(this.add.image(18, 14, 'icons', 0).setDepth(905).setScale(0.78));
+    this.coinTxt = track(this.add.text(27, 14, '0g', pixelTextStyle(8, '#ffd54a', 2)).setOrigin(0, 0.5).setDepth(905));
 
-    this.add.image(88, 14, 'icons', 1).setDepth(905).setScale(0.78);
-    this.fishTxt = this.add.text(98, 14, '0', pixelTextStyle(8, '#9ce8f0', 2)).setOrigin(0, 0.5).setDepth(905);
+    track(this.add.image(86, 14, 'icons', 1).setDepth(905).setScale(0.78));
+    this.fishTxt = track(this.add.text(96, 14, '0', pixelTextStyle(8, '#9ce8f0', 2)).setOrigin(0, 0.5).setDepth(905));
 
-    this.add.image(144, 14, 'icons', 2).setDepth(905).setScale(0.78);
-    this.squadTxt = this.add.text(154, 14, '1/7', pixelTextStyle(8, '#ffb8d0', 2)).setOrigin(0, 0.5).setDepth(905);
+    track(this.add.image(140, 14, 'icons', 2).setDepth(905).setScale(0.78));
+    this.squadTxt = track(this.add.text(150, 14, '1/7', pixelTextStyle(8, '#ffb8d0', 2)).setOrigin(0, 0.5).setDepth(905));
 
-    // Quick top-bar Fish Grill mini-game #3 entrance pill + active Bento buff indicator!
-    makeWoodButton(this, {
-      x: 256,
-      y: 14,
-      w: 58,
-      h: 18,
-      label: t(lang, 'grillBtn'),
-      fontSize: 5,
-      iconFrame: 1,
-      fillHex: 0x854326,
-      hoverHex: 0xa65630,
-      borderHex: 0xf5c242,
-      depth: 905,
-      onClick: () => transitionToScene(this, 'GrillScene', {}, 'bayer'),
-    });
     if (store.state.activeBento && this.textures.exists('bento_icons')) {
       const bFrame =
         store.state.activeBento.kind === 'feast'
@@ -824,84 +832,134 @@ export class GardenScene extends Phaser.Scene {
             : store.state.activeBento.kind === 'soup'
               ? 1
               : 0;
-      this.add.image(294, 14, 'bento_icons', bFrame).setDepth(906).setScale(0.95);
+      track(this.add.image(206, 14, 'bento_icons', bFrame).setDepth(906).setScale(0.88));
     }
 
+    // Quick top-bar Fish Grill mini-game #3 entrance pill (223..275)
+    track(
+      makeWoodButton(this, {
+        x: 249,
+        y: 14,
+        w: 52,
+        h: 18,
+        label: t(lang, 'grillBtn'),
+        fontSize: 5,
+        iconFrame: 1,
+        fillHex: 0x854326,
+        hoverHex: 0xa65630,
+        borderHex: 0xf5c242,
+        depth: 905,
+        onClick: () => transitionToScene(this, 'GrillScene', {}, 'bayer'),
+      }),
+    );
+
+    // Compact Cozy Photo Mode [P] toggle button (277..303 — clean gap before BREEZE 305..363!)
+    track(
+      makeWoodButton(this, {
+        x: 290,
+        y: 14,
+        w: 26,
+        h: 18,
+        label: lang === 'vi' ? 'ẢNH' : 'CAM',
+        fontSize: 4.5,
+        fillHex: 0x3b5866,
+        hoverHex: 0x4f7485,
+        borderHex: 0xd9c29c,
+        textColor: '#fff8e8',
+        depth: 905,
+        onClick: () => this.setPhotoMode(true),
+      }),
+    );
+
     // Quick top-right buttons: Weather + Sky mood + Config Gear + Menu (zero icon overlap!)
-    makeWoodButton(this, {
-      x: 334,
-      y: 14,
-      w: 58,
-      h: 18,
-      label: '',
-      fontSize: 5,
-      fillHex: store.state.settings.weather === 'drizzle' ? 0x2f536e : 0x4e4332,
-      depth: 905,
-      onClick: () => {
-        const next = nextWeather(store.state.settings.weather);
-        store.updateSettings({ weather: next });
-        this.refreshHud();
-        this.updateSkyTint(this.time.now / 1000);
-      },
-    });
-    this.weatherBtnTxt = this.add
-      .text(334, 14, getWeatherLabel(store.state.settings.weather, lang).toUpperCase(), pixelTextStyle(5, '#fff5db', 1.5))
-      .setOrigin(0.5)
-      .setDepth(906);
+    track(
+      makeWoodButton(this, {
+        x: 334,
+        y: 14,
+        w: 58,
+        h: 18,
+        label: '',
+        fontSize: 5,
+        fillHex: store.state.settings.weather === 'drizzle' ? 0x2f536e : 0x4e4332,
+        depth: 905,
+        onClick: () => {
+          const next = nextWeather(store.state.settings.weather);
+          store.updateSettings({ weather: next });
+          this.refreshHud();
+          this.updateSkyTint(this.time.now / 1000);
+        },
+      }),
+    );
+    this.weatherBtnTxt = track(
+      this.add
+        .text(334, 14, getWeatherLabel(store.state.settings.weather, lang).toUpperCase(), pixelTextStyle(5, '#fff5db', 1.5))
+        .setOrigin(0.5)
+        .setDepth(906),
+    );
 
-    makeWoodButton(this, {
-      x: 392,
-      y: 14,
-      w: 52,
-      h: 18,
-      label: '',
-      fontSize: 5,
-      depth: 905,
-      onClick: () => {
-        const order: ('sunset' | 'day' | 'night')[] = ['sunset', 'day', 'night'];
-        const cur = store.state.settings.skyMood;
-        const next = order[(order.indexOf(cur === 'auto' ? 'sunset' : cur) + 1) % order.length];
-        store.updateSettings({ skyMood: next });
-        this.refreshHud();
-        this.updateSkyTint(this.time.now / 1000);
-      },
-    });
-    this.moodBtnTxt = this.add
-      .text(392, 14, store.state.settings.skyMood.toUpperCase(), pixelTextStyle(5, '#ffe794', 1.5))
-      .setOrigin(0.5)
-      .setDepth(906);
+    track(
+      makeWoodButton(this, {
+        x: 392,
+        y: 14,
+        w: 52,
+        h: 18,
+        label: '',
+        fontSize: 5,
+        depth: 905,
+        onClick: () => {
+          const order: ('sunset' | 'day' | 'night')[] = ['sunset', 'day', 'night'];
+          const cur = store.state.settings.skyMood;
+          const next = order[(order.indexOf(cur === 'auto' ? 'sunset' : cur) + 1) % order.length];
+          store.updateSettings({ skyMood: next });
+          this.refreshHud();
+          this.updateSkyTint(this.time.now / 1000);
+        },
+      }),
+    );
+    this.moodBtnTxt = track(
+      this.add
+        .text(392, 14, store.state.settings.skyMood.toUpperCase(), pixelTextStyle(5, '#ffe794', 1.5))
+        .setOrigin(0.5)
+        .setDepth(906),
+    );
 
-    makeWoodButton(this, {
-      x: 430,
-      y: 14,
-      w: 20,
-      h: 18,
-      label: '',
-      iconFrame: 8,
-      fillHex: 0x454552,
-      depth: 905,
-      onClick: () => this.modals.open('settings'),
-    });
-    makeWoodButton(this, {
-      x: 458,
-      y: 14,
-      w: 32,
-      h: 18,
-      label: 'MENU',
-      fontSize: 5,
-      depth: 905,
-      onClick: () => transitionToScene(this, 'TitleScene', {}, 'bayer'),
-    });
+    track(
+      makeWoodButton(this, {
+        x: 430,
+        y: 14,
+        w: 20,
+        h: 18,
+        label: '',
+        iconFrame: 8,
+        fillHex: 0x454552,
+        depth: 905,
+        onClick: () => this.modals.open('settings'),
+      }),
+    );
+    track(
+      makeWoodButton(this, {
+        x: 458,
+        y: 14,
+        w: 32,
+        h: 18,
+        label: 'MENU',
+        fontSize: 5,
+        depth: 905,
+        onClick: () => transitionToScene(this, 'TitleScene', {}, 'bayer'),
+      }),
+    );
 
     // Subtle helper prompt above bottom dock
-    this.hintTxt = this.add
-      .text(240, 232, t(lang, 'petHint'), pixelTextStyle(6, '#f4e6c8', 2))
-      .setOrigin(0.5)
-      .setDepth(900)
-      .setAlpha(0.92);
+    this.hintTxt = track(
+      this.add
+        .text(240, 232, t(lang, 'petHint'), pixelTextStyle(6, '#f4e6c8', 2))
+        .setOrigin(0.5)
+        .setDepth(900)
+        .setAlpha(0.92),
+    );
 
     // Bottom cozy wooden action dock (8 crisp buttons incl. Firefly mini-game & Decor shop!)
-    const dockG = this.add.graphics().setDepth(900);
+    const dockG = track(this.add.graphics().setDepth(900));
     drawWoodPanel(dockG, 6, 240, 468, 26, 0x2c1d24, 0x99643c, 0.96);
 
     const buttons: { label: string; icon: number; fill: number; border?: number; w: number; onClick: () => void }[] = [
@@ -917,24 +975,245 @@ export class GardenScene extends Phaser.Scene {
 
     let bx = 13;
     for (const b of buttons) {
-      makeWoodButton(this, {
-        x: bx + b.w / 2,
-        y: 253,
-        w: b.w,
-        h: 19,
-        label: b.label,
-        iconFrame: b.icon,
-        fillHex: b.fill,
-        hoverHex: Phaser.Display.Color.IntegerToColor(b.fill).brighten(16).color,
-        borderHex: b.border ?? 0xb57c49,
-        fontSize: 6,
-        depth: 910,
-        onClick: b.onClick,
-      });
+      track(
+        makeWoodButton(this, {
+          x: bx + b.w / 2,
+          y: 253,
+          w: b.w,
+          h: 19,
+          label: b.label,
+          iconFrame: b.icon,
+          fillHex: b.fill,
+          hoverHex: Phaser.Display.Color.IntegerToColor(b.fill).brighten(16).color,
+          borderHex: b.border ?? 0xb57c49,
+          fontSize: 6,
+          depth: 910,
+          onClick: b.onClick,
+        }),
+      );
       bx += b.w + 2;
     }
 
+    // Gentle first-time helper tag over Mochi before the player's first pet or catch
+    if (store.state.stats.totalPets === 0 && store.state.stats.totalFishCaught === 0) {
+      this.createPetMeTag(lang);
+    }
+
     this.refreshHud();
+  }
+
+  private createPetMeTag(lang: 'en' | 'vi'): void {
+    const hero = this.actors.find((a) => a.isHero);
+    const hx = Math.round(hero?.x ?? 160);
+    const hy = Math.round((hero?.y ?? 150) - 36);
+    const tag = this.add.container(hx, hy).setDepth(360);
+    const bg = this.add.graphics();
+    bg.fillStyle(0x1c1420, 0.92);
+    bg.fillRect(-26, -8, 52, 14);
+    bg.fillStyle(0xffc9db, 1);
+    bg.fillRect(-25, -7, 50, 12);
+    bg.fillStyle(0xfff5f8, 1);
+    bg.fillRect(-24, -6, 48, 10);
+    // Tiny downward pointer triangle
+    bg.fillStyle(0x1c1420, 0.92);
+    bg.fillRect(-3, 6, 6, 2);
+    bg.fillRect(-1, 8, 2, 2);
+    bg.fillStyle(0xfff5f8, 1);
+    bg.fillRect(-2, 5, 4, 2);
+    bg.fillRect(-1, 7, 2, 1);
+    tag.add(bg);
+    tag.add(
+      this.add
+        .text(0, -1, lang === 'vi' ? '♥ NỰNG ĐI!' : '♥ PET ME!', {
+          fontFamily: '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif',
+          fontSize: '7px',
+          fontStyle: 'bold',
+          color: '#7a2244',
+          resolution: 2,
+        })
+        .setOrigin(0.5),
+    );
+    this.petMeTag = tag;
+  }
+
+  private dismissPetMeTag(): void {
+    if (!this.petMeTag) return;
+    const tag = this.petMeTag;
+    this.petMeTag = null;
+    this.tweens.add({
+      targets: tag,
+      y: tag.y - 8,
+      alpha: 0,
+      duration: 200,
+      ease: 'Quad.Out',
+      onComplete: () => tag.destroy(),
+    });
+  }
+
+  private setPhotoMode(active: boolean): void {
+    if (this.photoModeActive === active) return;
+    this.photoModeActive = active;
+
+    if (active && this.modals?.isOpen()) {
+      this.modals.close();
+    }
+
+    for (const obj of this.hudLayer) {
+      if (obj.active) obj.setVisible(!active);
+    }
+    if (this.petMeTag?.active) {
+      this.petMeTag.setVisible(!active);
+    }
+
+    if (this.photoOverlay) {
+      this.photoOverlay.destroy(true);
+      this.photoOverlay = null;
+    }
+
+    if (!active) return;
+
+    const lang = store.state.settings.lang;
+    const overlay = this.add.container(0, 0).setDepth(960).setScrollFactor(0);
+    const frame = this.add.graphics();
+
+    // Cozy warm cream Polaroid snapshot mat framing the 480x270 canvas
+    frame.fillStyle(0xf6ecd6, 1);
+    frame.fillRect(0, 0, 480, 9); // top border
+    frame.fillRect(0, 0, 10, 270); // left border
+    frame.fillRect(470, 0, 10, 270); // right border
+    frame.fillRect(0, 241, 480, 29); // classic thick Polaroid bottom chin
+
+    // Subtle warm parchment shadow edge & walnut outer hairline
+    frame.lineStyle(1, 0x3b2620, 1);
+    frame.strokeRect(0.5, 0.5, 479, 269);
+    frame.lineStyle(1, 0xdac7a4, 1);
+    frame.strokeRect(9.5, 8.5, 461, 233);
+    frame.lineStyle(1, 0x2c1d24, 0.92);
+    frame.strokeRect(10.5, 9.5, 459, 231);
+
+    // Cute retro wooden/gold corner photo-mount tabs
+    frame.fillStyle(0x6b452e, 0.88);
+    frame.fillTriangle(10, 9, 20, 9, 10, 19);
+    frame.fillTriangle(470, 9, 460, 9, 470, 19);
+    frame.fillTriangle(10, 241, 20, 241, 10, 231);
+    frame.fillTriangle(470, 241, 460, 241, 470, 231);
+    frame.fillStyle(0xe5b853, 0.85);
+    frame.fillRect(11, 10, 2, 2);
+    frame.fillRect(467, 10, 2, 2);
+    frame.fillRect(11, 238, 2, 2);
+    frame.fillRect(467, 238, 2, 2);
+    overlay.add(frame);
+
+    // Nostalgic warm bottom-left Polaroid stamp
+    const moodLbl = store.state.settings.skyMood.toUpperCase();
+    const weatherLbl = getWeatherLabel(store.state.settings.weather, lang).toUpperCase();
+    overlay.add(
+      this.add
+        .text(16, 252, '★ KITTY GARDEN • WHISKERS & WAVES', {
+          fontFamily: '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif',
+          fontSize: '8px',
+          fontStyle: 'bold',
+          color: '#4a2f22',
+          resolution: 2,
+        })
+        .setOrigin(0, 0.5),
+    );
+    overlay.add(
+      this.add
+        .text(16, 262, `${moodLbl} • ${weatherLbl}`, {
+          fontFamily: '"Trebuchet MS", "Segoe UI", Tahoma, sans-serif',
+          fontSize: '6px',
+          fontStyle: 'bold',
+          color: '#8a684d',
+          resolution: 2,
+        })
+        .setOrigin(0, 0.5),
+    );
+
+    // Separate action pills group so PNG snapshots capture the pure Polaroid without buttons!
+    const btnGroup = this.add.container(0, 0);
+    btnGroup.add(
+      makeWoodButton(this, {
+        x: 374,
+        y: 255,
+        w: 64,
+        h: 17,
+        label: lang === 'vi' ? 'LƯU PNG' : 'SAVE PNG',
+        fontSize: 5,
+        fillHex: 0x3b6b48,
+        hoverHex: 0x4d875c,
+        borderHex: 0xd9a441,
+        depth: 965,
+        onClick: () => this.capturePhotoSnapshot(btnGroup),
+      }),
+    );
+    btnGroup.add(
+      makeWoodButton(this, {
+        x: 438,
+        y: 255,
+        w: 54,
+        h: 17,
+        label: lang === 'vi' ? 'THOÁT [P]' : 'EXIT [P]',
+        fontSize: 5,
+        fillHex: 0x693e2e,
+        hoverHex: 0x85503b,
+        borderHex: 0xb5865a,
+        depth: 965,
+        onClick: () => this.setPhotoMode(false),
+      }),
+    );
+    overlay.add(btnGroup);
+    this.photoOverlay = overlay;
+  }
+
+  private capturePhotoSnapshot(btnGroup: Phaser.GameObjects.Container): void {
+    const lang = store.state.settings.lang;
+    btnGroup.setVisible(false);
+
+    const restore = () => {
+      if (btnGroup.active) btnGroup.setVisible(true);
+    };
+    const triggerFlash = () => {
+      const flash = this.add.rectangle(240, 135, 480, 270, 0xfffdf2, 0.78).setDepth(990).setScrollFactor(0);
+      this.tweens.add({
+        targets: flash,
+        alpha: 0,
+        duration: 240,
+        ease: 'Quad.Out',
+        onComplete: () => flash.destroy(),
+      });
+      sound.coin();
+      spawnFloatingText(
+        this,
+        240,
+        220,
+        lang === 'vi' ? '★ ĐÃ LƯU ẢNH PNG!' : '★ SNAPSHOT SAVED!',
+        '#ffe88a',
+        9,
+      );
+    };
+
+    try {
+      this.game.renderer.snapshot((img) => {
+        try {
+          if (img instanceof HTMLImageElement && typeof document !== 'undefined') {
+            const link = document.createElement('a');
+            link.href = img.src;
+            link.download = 'kitty-garden-photo.png';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+          }
+        } catch {
+          // Graceful no-op in restricted/headless contexts
+        }
+        restore();
+        triggerFlash();
+      });
+      this.time.delayedCall(350, restore);
+    } catch {
+      restore();
+    }
   }
 
   private refreshHud(): void {
@@ -1369,6 +1648,22 @@ export class GardenScene extends Phaser.Scene {
         Math.round(ff.baseY + Math.cos(tSec * 1.4 + ff.phase) * 6),
       );
       ff.gfx.setAlpha(ffVis * (0.35 + 0.65 * Math.max(0, Math.sin(tSec * 2.8 + ff.phase * 2))));
+    }
+
+    // Gentle pulsing first-time "PET ME!" tag anchored smoothly over hero cat Mochi
+    if (this.petMeTag?.active) {
+      if (store.state.stats.totalPets > 0 || store.state.stats.totalFishCaught > 0) {
+        this.dismissPetMeTag();
+      } else {
+        const hero = this.actors.find((a) => a.isHero);
+        if (hero) {
+          this.petMeTag.setPosition(
+            Math.round(hero.x),
+            Math.round(hero.y - 36 + Math.sin(tSec * 4.2) * 2.4),
+          );
+          this.petMeTag.setVisible(!this.photoModeActive && !this.modals.isOpen());
+        }
+      }
     }
   }
 }
