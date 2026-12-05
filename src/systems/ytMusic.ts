@@ -10,7 +10,9 @@ export interface YtTrack {
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const YTM_SEARCH_URL = 'https://music.youtube.com/youtubei/v1/search?prettyPrint=false';
 /** YouTube Music "Songs" filter used by the WEB_REMIX client. */
-const YTM_SONG_PARAMS = 'EgWKAQIIAWoKEAMQBBAJEAoQBQ%3D%3D';
+const YTM_SONG_PARAMS = 'EgWKAQIIAWoKEAMQBBAJEAoQBQ==';
+/** Keep this aligned with music.youtube.com `INNERTUBE_CLIENT_VERSION`. A stale value is rejected with HTTP 400. */
+const YTM_CLIENT_VERSION = '1.20261130.07.00';
 const MAX_QUERY = 80;
 const MAX_TRACKS = 12;
 
@@ -100,8 +102,8 @@ export function coerceYtTrack(value: unknown): YtTrack | null {
 }
 
 /**
- * Server-side search against music.youtube.com. Callers must be a dev server
- * or Worker — the browser cannot call this host directly.
+ * Server-side search against music.youtube.com. Callers must be the dev server,
+ * the Cloudflare Worker, or the Vercel function — the browser cannot call this host directly.
  */
 export async function searchYoutubeMusic(query: string, fetchImpl: typeof fetch = fetch): Promise<YtTrack[]> {
   const q = sanitizeMusicQuery(query);
@@ -119,7 +121,7 @@ export async function searchYoutubeMusic(query: string, fetchImpl: typeof fetch 
       context: {
         client: {
           clientName: 'WEB_REMIX',
-          clientVersion: '1.20241204.01.00',
+          clientVersion: YTM_CLIENT_VERSION,
           hl: 'en',
           gl: 'US',
         },
