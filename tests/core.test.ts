@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ACHIEVEMENTS } from '../src/data/achievements.ts';
 import { BENTO_CATALOG } from '../src/data/bento.ts';
-import { CAT_BREEDS } from '../src/data/cats.ts';
+import { CAT_BREEDS, pickCatBark, type CatBarkContext } from '../src/data/cats.ts';
 import { HATS, HAT_MAP, TRAILS, WEAPONS, WEAPON_MAP } from '../src/data/cosmetics.ts';
 import { DECOR_CATALOG, DECOR_FRAME_MAP, DECOR_MAP, type DecorCategory } from '../src/data/decor.ts';
 import { BAITS, FISH_CATALOG, FISH_MAP, FISHING_SPOTS, RODS } from '../src/data/fish.ts';
@@ -82,6 +82,7 @@ import {
   DECOR_MIN_Y,
   addCaughtFish,
   applyFireflyResult,
+  applyLilyHopResult,
   applyTreasureLoot,
   buyBaitPack,
   buyOrEquipCosmetic,
@@ -100,6 +101,26 @@ import {
   xpNeededForLevel,
 } from '../src/systems/gameState.ts';
 import { createGrassTuft, stepGrassTufts } from '../src/systems/grassPhysics.ts';
+import {
+  LILY_LANES,
+  LILY_MAX_TIME,
+  LILY_PLAY_LEFT,
+  LILY_PLAY_RIGHT,
+  LILY_START_LIVES,
+  LILY_STEP_X,
+  computeLilyRank,
+  computeLilyRewards,
+  createLilyHopState,
+  stepLilyHop,
+  tryHop,
+} from '../src/systems/lilyHopSim.ts';
+import {
+  PAIR_BONDS,
+  areBondedPair,
+  combinePairBondBonuses,
+  getActivePairBonds,
+  getBondsForBreed,
+} from '../src/systems/pairBonds.ts';
 import {
   DEFAULT_SECRET_LIFE,
   MIN_SECRET_SPACING,
@@ -1079,8 +1100,8 @@ describe('Wardrobe Expansion, Cat Roster, Bentos & Hibachi Fish Grill', () => {
     expect(practiceFeast.bonusCoins).toBeLessThan(legendFeast.bonusCoins);
   });
 
-  it('has 25 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
-    expect(ACHIEVEMENTS).toHaveLength(25);
+  it('has 27 achievements total and unlocks master_chef & wardrobe_royalty properly', () => {
+    expect(ACHIEVEMENTS).toHaveLength(27);
 
     const s = createInitialGameState();
     // Initial non-'none' cosmetics = 2 (knight_helm, knight_sword). Add 5 more -> 7 (still locked)
@@ -1413,6 +1434,15 @@ describe('BMFont Glyph Coverage & Vietnamese Typography Integrity', () => {
         ENDING_FEAST_BEATS,
         BOSS_BANTER_BY_CHAPTER,
         CAT_BREEDS,
+        PAIR_BONDS,
+        (['clear', 'drizzle', 'petals', 'night', 'buddy', 'idle'] as const).flatMap((ctx) =>
+          (['en', 'vi'] as const).flatMap((lang) =>
+            [0.01, 0.34, 0.67, 0.99].map((r) => {
+              let call = 0;
+              return pickCatBark('mochi', lang, ctx, undefined, () => (call++ === 0 ? 0.0 : r));
+            }),
+          ),
+        ),
         BENTO_CATALOG,
         DECOR_CATALOG,
         ACHIEVEMENTS,
@@ -1841,5 +1871,319 @@ describe('Sprint 13 4-Zone Woodland Sanctuary, Camera & 24-Item Decor Expansion'
       expect(existsSync(full), `missing sprite sheet: ${file}`).toBe(true);
       expect(statSync(full).size, `empty sprite sheet: ${file}`).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('Sprint 14 Lily Pad Hop, Pair Bonds, Cat Barks & Achievements', () => {
+  const fixedRng = (seq: readonly number[]): (() => number) => {
+    let i = 0;
+    return () => seq[i++ % seq.length];
+  };
+
+  it('initializes LilyHopState with 7 lanes, 3 lives, 45s timer, all 4 pad kinds & 2-3 dragonflies', () => {
+    expect(LILY_LANES).toBe(7);
+    expect(LILY_START_LIVES).toBe(3);
+    expect(LILY_MAX_TIME).toBe(45);
+
+    const state = createLilyHopState(fixedRng([0.5, 0.25, 0.75, 0.1, 0.9]));
+    expect(state.phase).toBe('playing');
+    expect(state.lives).toBe(LILY_START_LIVES);
+    expect(state.timeLeft).toBe(LILY_MAX_TIME);
+    expect(state.wave).toBe(1);
+    expect(state.crossings).toBe(0);
+    expect(state.playerRow).toBe(0);
+    expect(state.laneSpeeds).toHaveLength(LILY_LANES);
+    expect(state.laneSpeeds[0]).toBe(0);
+    expect(state.laneSpeeds[LILY_LANES - 1]).toBe(0);
+
+    const kinds = new Set(state.pads.map((p) => p.kind));
+    expect(kinds.has('normal')).toBe(true);
+    expect(kinds.has('lotus')).toBe(true);
+    expect(kinds.has('wobble')).toBe(true);
+    expect(kinds.has('koi_boost')).toBe(true);
+    expect(state.dragonflies.length).toBeGreaterThanOrEqual(2);
+    expect(state.dragonflies.length).toBeLessThanOrEqual(3);
+  });
+
+  it('handles normal pad landing, lotus bonus, koi_boost vault, finish crossing & safe south bank bounds', () => {
+    const state = createLilyHopState(() => 0.5);
+    // Down on starting bank is a no-op
+    expect(tryHop(state, 'down')).toBe('none');
+    // Left/right on south bank stays safe and clamps inside play area
+    expect(tryHop(state, 'left')).toBe('hop');
+    expect(state.playerX).toBe(240 - LILY_STEP_X);
+    state.playerX = LILY_PLAY_LEFT;
+    expect(tryHop(state, 'left')).toBe('none');
+    state.playerX = LILY_PLAY_RIGHT;
+    expect(tryHop(state, 'right')).toBe('none');
+
+    // Controlled deterministic pond layout for exact mechanic assertions
+    state.playerRow = 0;
+    state.playerX = 200;
+    state.score = 0;
+    state.combo = 0;
+    state.dragonflies = [];
+    state.laneSpeeds = [0, 20, -20, 20, -20, 20, 0];
+    state.pads = [
+      { id: 101, row: 1, x: 200, radius: 21, kind: 'normal', wobbleTimer: 0, sunk: false, respawnTimer: 0 },
+      { id: 102, row: 2, x: 200, radius: 21, kind: 'lotus', wobbleTimer: 0, sunk: false, respawnTimer: 0 },
+      { id: 103, row: 3, x: 200, radius: 20, kind: 'koi_boost', wobbleTimer: 0, sunk: false, respawnTimer: 0 },
+      { id: 104, row: 5, x: 200, radius: 21, kind: 'normal', wobbleTimer: 0, sunk: false, respawnTimer: 0 },
+    ];
+
+    // Normal pad landing: combo 1 -> +15
+    expect(tryHop(state, 'up')).toBe('hop');
+    expect(state.playerRow).toBe(1);
+    expect(state.ridingPadId).toBe(101);
+    expect(state.combo).toBe(1);
+    expect(state.score).toBe(15);
+
+    // Lotus pad landing: combo 2 -> +30 hop + 30 lotus bonus = +60 (total 75)
+    expect(tryHop(state, 'up')).toBe('lotus');
+    expect(state.playerRow).toBe(2);
+    expect(state.combo).toBe(2);
+    expect(state.score).toBe(75);
+
+    // Koi boost pad at row 3 vaults +2 lanes to row 5 pad: combo 3 -> +45 (total 120)
+    expect(tryHop(state, 'up')).toBe('koi');
+    expect(state.playerRow).toBe(5);
+    expect(state.ridingPadId).toBe(104);
+    expect(state.score).toBe(120);
+
+    // Finish row crossing from row 5 -> row 6: +120 + wave(1)*20 = +140 (total 260), wave advances to 2
+    expect(tryHop(state, 'up', () => 0.5)).toBe('cross');
+    expect(state.crossings).toBe(1);
+    expect(state.wave).toBe(2);
+    expect(state.playerRow).toBe(0);
+    expect(state.ridingPadId).toBeNull();
+    expect(state.score).toBe(260);
+    expect(state.maxCombo).toBe(4);
+  });
+
+  it('sinks and respawns wobble pads, collects dragonflies, and ends run at 0 lives or timer expiry', () => {
+    const state = createLilyHopState(() => 0.5);
+    state.laneSpeeds = [0, 0, 0, 0, 0, 0, 0];
+    state.pads = [
+      { id: 201, row: 1, x: 240, radius: 19, kind: 'wobble', wobbleTimer: 0, sunk: false, respawnTimer: 0 },
+      { id: 202, row: 2, x: 240, radius: 21, kind: 'normal', wobbleTimer: 0, sunk: false, respawnTimer: 0 },
+    ];
+    state.dragonflies = [
+      { id: 301, row: 2, x: 240, speed: 0, collected: false, phase: 0 },
+      { id: 302, row: 1, x: 266, speed: -20, collected: false, phase: 0 },
+    ];
+
+    // Step onto wobble pad -> wobbleTimer starts
+    expect(tryHop(state, 'up')).toBe('hop');
+    const wobble = state.pads[0];
+    expect(wobble.wobbleTimer).toBeGreaterThan(0);
+
+    // Drifting dragonfly crosses into pickup distance during stepLilyHop
+    const bugEvt = stepLilyHop(state, 0.3);
+    expect(bugEvt).toBe('bug');
+    expect(state.dragonfliesCaught).toBe(1);
+    expect(state.dragonflies[1].collected).toBe(true);
+
+    // Waiting past sink duration (1.15s total) sinks pad & triggers splash (-1 life)
+    const sinkEvt = stepLilyHop(state, 0.95);
+    expect(sinkEvt).toBe('splash');
+    expect(wobble.sunk).toBe(true);
+    expect(state.lives).toBe(LILY_START_LIVES - 1);
+    expect(state.combo).toBe(0);
+    expect(state.playerRow).toBe(0);
+
+    // Cannot land on sunk pad (triggers splash -1 life -> 1 life left)
+    expect(tryHop(state, 'up')).toBe('splash');
+    expect(state.lives).toBe(1);
+
+    // Waiting past respawn duration (2.2s) restores pad cleanly
+    stepLilyHop(state, 2.3);
+    expect(wobble.sunk).toBe(false);
+    expect(wobble.respawnTimer).toBe(0);
+
+    // Hop onto row 1 then row 2 to catch dragonfly 301 directly on hop
+    expect(tryHop(state, 'up')).toBe('hop');
+    expect(tryHop(state, 'up')).toBe('bug');
+    expect(state.dragonfliesCaught).toBe(2);
+
+    // Hop left into open water with last life -> splash & phase === 'done'
+    expect(tryHop(state, 'left')).toBe('splash');
+    expect(state.lives).toBe(0);
+    expect(state.phase).toBe('done');
+    expect(tryHop(state, 'up')).toBe('none');
+
+    // Timer expiry also transitions phase to 'done'
+    const timed = createLilyHopState(() => 0.5);
+    stepLilyHop(timed, LILY_MAX_TIME + 1);
+    expect(timed.timeLeft).toBe(0);
+    expect(timed.phase).toBe('done');
+  });
+
+  it('computes S/A/B/C Lily Pad Hop ranks & bounded coin/XP rewards', () => {
+    expect(computeLilyRank(550)).toBe('S');
+    expect(computeLilyRank(720)).toBe('S');
+    expect(computeLilyRank(549)).toBe('A');
+    expect(computeLilyRank(320)).toBe('A');
+    expect(computeLilyRank(319)).toBe('B');
+    expect(computeLilyRank(150)).toBe('B');
+    expect(computeLilyRank(149)).toBe('C');
+    expect(computeLilyRank(0)).toBe('C');
+
+    // Minimum floor & NaN/negative safety
+    expect(computeLilyRewards(0, 0, 0)).toEqual({ coins: 8, xp: 6 });
+    expect(computeLilyRewards(-100, Number.NaN, -5)).toEqual({ coins: 8, xp: 6 });
+
+    const good = computeLilyRewards(380, 2, 3);
+    expect(good.coins).toBe(Math.round(380 / 11) + 16 + 12);
+    expect(good.xp).toBe(Math.round(380 / 18) + 12);
+  });
+
+  it('validates all 6 PAIR_BONDS reference valid CAT_BREEDS, combine cleanly & support symmetric lookup', () => {
+    expect(PAIR_BONDS).toHaveLength(6);
+    const validIds = new Set<string>(CAT_BREEDS.map((b) => b.id));
+    const uniqueBondIds = new Set<string>();
+    const coveredBreeds = new Set<string>();
+
+    for (const bond of PAIR_BONDS) {
+      expect(uniqueBondIds.has(bond.id), `duplicate bond ${bond.id}`).toBe(false);
+      uniqueBondIds.add(bond.id);
+      expect(validIds.has(bond.breeds[0]), `unknown breed ${bond.breeds[0]}`).toBe(true);
+      expect(validIds.has(bond.breeds[1]), `unknown breed ${bond.breeds[1]}`).toBe(true);
+      expect(bond.breeds[0]).not.toBe(bond.breeds[1]);
+      expect(bond.name.trim().length).toBeGreaterThan(0);
+      expect(bond.nameVi.trim().length).toBeGreaterThan(0);
+      expect(bond.shortTag.trim().length).toBeGreaterThan(0);
+      expect(bond.shortTagVi.trim().length).toBeGreaterThan(0);
+      coveredBreeds.add(bond.breeds[0]);
+      coveredBreeds.add(bond.breeds[1]);
+    }
+    expect(coveredBreeds.size).toBe(CAT_BREEDS.length);
+
+    // Active bond filtering & deduplication
+    expect(getActivePairBonds(['mochi'])).toEqual([]);
+    const twoActive = getActivePairBonds(['mochi', 'sesame', 'matcha', 'mochi']);
+    expect(twoActive.map((b) => b.id)).toEqual(['stripe_brigade', 'tea_and_mochi']);
+
+    // Combine bonuses: empty -> neutral 1.0 multipliers, subset -> exact sum
+    expect(combinePairBondBonuses([])).toEqual({ hpMult: 1, atkMult: 1, critBonus: 0, coinMult: 1 });
+    expect(combinePairBondBonuses(twoActive)).toEqual({
+      hpMult: 1.08,
+      atkMult: 1.06,
+      critBonus: 0,
+      coinMult: 1,
+    });
+    expect(combinePairBondBonuses(PAIR_BONDS)).toEqual({
+      hpMult: 1.14,
+      atkMult: 1.2,
+      critBonus: 0.08,
+      coinMult: 1.12,
+    });
+
+    // Breed lookup & symmetric areBondedPair
+    expect(getBondsForBreed('mochi').map((b) => b.id)).toEqual(['stripe_brigade', 'tea_and_mochi']);
+    expect(getBondsForBreed('golden').map((b) => b.id)).toEqual(['sunset_mariners']);
+    expect(areBondedPair('mochi', 'sesame')?.id).toBe('stripe_brigade');
+    expect(areBondedPair('sesame', 'mochi')?.id).toBe('stripe_brigade');
+    expect(areBondedPair('golden', 'jade')?.id).toBe('sunset_mariners');
+    expect(areBondedPair('jade', 'golden')?.id).toBe('sunset_mariners');
+    expect(areBondedPair('mochi', 'mochi')).toBeUndefined();
+    expect(areBondedPair('mochi', 'jade')).toBeUndefined();
+  });
+
+  it('ensures all 10 CAT_BREEDS have non-empty EN/VI bios & >= 3 barks, and pickCatBark avoids repeats', () => {
+    expect(CAT_BREEDS).toHaveLength(10);
+    for (const breed of CAT_BREEDS) {
+      expect(breed.bio.trim().length, `${breed.id} bio`).toBeGreaterThan(0);
+      expect(breed.bioVi.trim().length, `${breed.id} bioVi`).toBeGreaterThan(0);
+      expect(breed.barks.length, `${breed.id} barks >= 3`).toBeGreaterThanOrEqual(3);
+      expect(breed.barksVi.length, `${breed.id} barksVi >= 3`).toBeGreaterThanOrEqual(3);
+      for (const line of [...breed.barks, ...breed.barksVi]) {
+        expect(line.trim().length, `${breed.id} bark text`).toBeGreaterThan(0);
+      }
+    }
+
+    const contexts: readonly CatBarkContext[] = ['idle', 'clear', 'drizzle', 'petals', 'night', 'buddy'];
+    for (const lang of ['en', 'vi'] as const) {
+      for (const ctx of contexts) {
+        const first = pickCatBark('mochi', lang, ctx, undefined, () => 0.0);
+        const second = pickCatBark('mochi', lang, ctx, first, () => 0.0);
+        expect(first.length).toBeGreaterThan(0);
+        expect(second.length).toBeGreaterThan(0);
+        expect(second, `${lang}/${ctx} should not repeat lastBark`).not.toBe(first);
+      }
+    }
+
+    // Unknown breed safely falls back to first breed (Mochi)
+    const fallbackBark = pickCatBark('nonexistent_cat', 'en', 'idle', undefined, () => 0.0);
+    expect(CAT_BREEDS[0].barks).toContain(fallbackBark);
+  });
+
+  it('unlocks lily_hopper & golden_frog_ace via applyLilyHopResult + evaluateAchievements and safely migrates save stats', () => {
+    const s = createInitialGameState();
+    const startCoins = s.coins;
+
+    // Below both thresholds (0 crossings, score 180)
+    const firstBest = applyLilyHopResult(s, 180, 24, 15, 0);
+    expect(firstBest).toBe(true);
+    expect(s.stats.lilyHopGames).toBe(1);
+    expect(s.stats.lilyHopCrossings).toBe(0);
+    expect(s.stats.bestLilyHopScore).toBe(180);
+    expect(s.coins).toBe(startCoins + 24);
+    let unlocked = evaluateAchievements(s).map((a) => a.id);
+    expect(unlocked).not.toContain('lily_hopper');
+    expect(unlocked).not.toContain('golden_frog_ace');
+
+    // First crossing with lower score -> unlocks lily_hopper only, best score preserved
+    const secondBest = applyLilyHopResult(s, 140, 20, 12, 1);
+    expect(secondBest).toBe(false);
+    expect(s.stats.bestLilyHopScore).toBe(180);
+    expect(s.stats.lilyHopCrossings).toBe(1);
+    unlocked = evaluateAchievements(s).map((a) => a.id);
+    expect(unlocked).toContain('lily_hopper');
+    expect(unlocked).not.toContain('golden_frog_ace');
+
+    // Score 350+ -> unlocks golden_frog_ace
+    const thirdBest = applyLilyHopResult(s, 360, 48, 28, 2);
+    expect(thirdBest).toBe(true);
+    expect(s.stats.bestLilyHopScore).toBe(360);
+    expect(s.stats.lilyHopCrossings).toBe(3);
+    expect(s.stats.lilyHopGames).toBe(3);
+    unlocked = evaluateAchievements(s).map((a) => a.id);
+    expect(unlocked).toContain('golden_frog_ace');
+
+    // Save migration: missing, negative, NaN/null/string stats sanitize cleanly to 0
+    const missing = deserializeState(JSON.stringify({ coins: 50, stats: { totalPets: 3 } }));
+    expect(missing.stats.bestLilyHopScore).toBe(0);
+    expect(missing.stats.lilyHopGames).toBe(0);
+    expect(missing.stats.lilyHopCrossings).toBe(0);
+
+    const badStats = deserializeState(
+      JSON.stringify({
+        coins: 50,
+        stats: { bestLilyHopScore: -42, lilyHopGames: 'oops', lilyHopCrossings: null },
+      }),
+    );
+    expect(badStats.stats.bestLilyHopScore).toBe(0);
+    expect(badStats.stats.lilyHopGames).toBe(0);
+    expect(badStats.stats.lilyHopCrossings).toBe(0);
+
+    const nanStats = deserializeState(
+      JSON.stringify({
+        coins: 50,
+        stats: { bestLilyHopScore: Number.NaN, lilyHopGames: Number.POSITIVE_INFINITY, lilyHopCrossings: -1 },
+      }),
+    );
+    expect(nanStats.stats.bestLilyHopScore).toBe(0);
+    expect(nanStats.stats.lilyHopGames).toBe(0);
+    expect(nanStats.stats.lilyHopCrossings).toBe(0);
+
+    const validFloats = deserializeState(
+      JSON.stringify({
+        coins: 50,
+        stats: { bestLilyHopScore: 412.9, lilyHopGames: 5.7, lilyHopCrossings: 9.2 },
+      }),
+    );
+    expect(validFloats.stats.bestLilyHopScore).toBe(412);
+    expect(validFloats.stats.lilyHopGames).toBe(5);
+    expect(validFloats.stats.lilyHopCrossings).toBe(9);
   });
 });

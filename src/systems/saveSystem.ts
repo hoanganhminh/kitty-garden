@@ -10,6 +10,10 @@ import {
 } from './gameState.ts';
 import { isValidTouchMode } from './touchInput.ts';
 
+function sanitizeNonNegInt(raw: unknown, fallback: number): number {
+  return typeof raw === 'number' && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : fallback;
+}
+
 function sanitizePlacedDecor(raw: unknown): PlacedDecor[] | null {
   if (!Array.isArray(raw)) return null;
   const out: PlacedDecor[] = [];
@@ -106,6 +110,9 @@ export function deserializeState(raw: string | null): GameStateData {
       stats: {
         ...fallback.stats,
         ...(parsed.stats ?? {}),
+        bestLilyHopScore: sanitizeNonNegInt(parsed.stats?.bestLilyHopScore, fallback.stats.bestLilyHopScore),
+        lilyHopGames: sanitizeNonNegInt(parsed.stats?.lilyHopGames, fallback.stats.lilyHopGames),
+        lilyHopCrossings: sanitizeNonNegInt(parsed.stats?.lilyHopCrossings, fallback.stats.lilyHopCrossings),
       },
     };
   } catch {

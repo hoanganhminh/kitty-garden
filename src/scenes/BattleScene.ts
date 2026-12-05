@@ -21,6 +21,12 @@ import {
   workerUpgradeCost,
 } from '../systems/combatMath.ts';
 import { getCatCombatStats } from '../systems/gameState.ts';
+import {
+  combinePairBondBonuses,
+  getActivePairBonds,
+  type CombinedBondBonuses,
+  type PairBondDef,
+} from '../systems/pairBonds.ts';
 import { store } from '../systems/store.ts';
 import { detectCoarsePointer, shouldShowTouchControls, type TouchMode } from '../systems/touchInput.ts';
 import { bindAchievementToast, createCatRig, drawWoodPanel, makeNineSlicePanel, makePixelText, makeWoodButton, sanitizePixelText, type CatAvatarRig } from '../ui/PixelUi.ts';
@@ -111,6 +117,8 @@ export class BattleScene extends Phaser.Scene {
   private roadLayer!: Phaser.GameObjects.TileSprite;
   private activeBiomeChapter = 1;
   private activeBanterPopup?: Phaser.GameObjects.Container;
+  private activeBonds: PairBondDef[] = [];
+  private bondBonuses: CombinedBondBonuses = { hpMult: 1, atkMult: 1, critBonus: 0, coinMult: 1 };
   private birds: { x: number; y: number; speed: number; phase: number }[] = [];
   private birdGfx!: Phaser.GameObjects.Graphics;
   private embers: { img: Phaser.GameObjects.Image; vx: number; vy: number }[] = [];
@@ -192,6 +200,10 @@ export class BattleScene extends Phaser.Scene {
         }
       }
     }
+
+    const squadIds = Array.from(new Set<string>([...store.state.ownedCats, store.state.selectedCatId]));
+    this.activeBonds = getActivePairBonds(squadIds);
+    this.bondBonuses = combinePairBondBonuses(this.activeBonds);
 
     this.cameras.main.setBounds(0, 0, WORLD_W, 270);
     this.buildParallaxCastleWorld();
@@ -367,7 +379,7 @@ export class BattleScene extends Phaser.Scene {
     if (updateSkyAndClouds) {
       const skyByChapter: Record<number, { preset: StageDef['skyPreset']; clouds?: number }> = {
         1: { preset: 'sunset' },
-        2: { preset: 'day', clouds: 0xe8f5e6 },
+        2: { preset: 'day', clouds: 0xedf6ff },
         3: { preset: 'sunset', clouds: 0xffe4d1 },
         4: { preset: 'sakura', clouds: 0xffe3ee },
         5: { preset: 'dusk', clouds: 0xffebb8 },
@@ -378,6 +390,9 @@ export class BattleScene extends Phaser.Scene {
       if (theme.clouds !== undefined) this.cloudsLayer.setTint(theme.clouds);
       else this.cloudsLayer.clearTint();
       this.styleAmbientParticles(ch);
+    } else if (ch === 2 && this.stage.skyPreset === 'day') {
+      // Soft cool-white clouds on Ch.2 Mossy Aqueduct daytime blue sky
+      this.cloudsLayer.setTint(0xedf6ff);
     }
   }
 
@@ -572,6 +587,21 @@ export class BattleScene extends Phaser.Scene {
       },
     ).setScrollFactor(0);
     void autoBtn;
+
+    // Active Cat Pair Bond badge (rose-gold pill at top-left, clear of Boss HP bar & Bento badge!)
+    if (this.activeBonds.length > 0) {
+      const bondGfx = this.add.graphics().setScrollFactor(0).setDepth(91);
+      drawWoodPanel(bondGfx, 8, 29, 64, 16, 0x3b1f2e, 0xf2a6be, 0.92);
+      makePixelText(this, 40, 37, `♥ ${t(lang, 'bondActive')} x${this.activeBonds.length}`, {
+        font: 'pixel_sm_outline',
+        size: 13,
+        color: '#ffe0eb',
+        originX: 0.5,
+        originY: 0.5,
+        letterSpacing: 0,
+        depth: 92,
+      }).setScrollFactor(0);
+    }
 
     // Active Bento Buff badge (sits cleanly at top-right clear of Boss HP bar when a bento is active!)
     const activeBento = store.state.activeBento;
@@ -830,9 +860,9 @@ export class BattleScene extends Phaser.Scene {
     const cat = store.state.cats[heroId] ?? store.state.cats.mochi;
     const st = getCatCombatStats(cat);
     const bento = store.state.activeBento;
-    const hpMult = bento?.hpMult ?? 1;
-    const atkMult = bento?.atkMult ?? 1;
-    const critAdd = bento?.critBonus ?? 0;
+    const hpMult = (bento?.hpMult ?? 1) * this.bondBonuses.hpMult;
+    const atkMult = (bento?.atkMult ?? 1) * this.bondBonuses.atkMult;
+    const critAdd = (bento?.critBonus ?? 0) + this.bondBonuses.critBonus;
     const rig = createCatRig(this, ALLY_BASE_X + 68, GROUND_Y + 2, cat, 1.25);
     rig.container.setDepth(24);
     const hpBar = this.add.graphics().setDepth(32);
@@ -876,8 +906,8 @@ export class BattleScene extends Phaser.Scene {
     spawnParticleBurst(this, ALLY_BASE_X + 26, GROUND_Y, 6, 4, 0xf2e4c9, 18, 28);
 
     const bento = store.state.activeBento;
-    const hpVal = Math.round(st.maxHp * (bento?.hpMult ?? 1));
-    const atkVal = Math.round(st.atk * (bento?.atkMult ?? 1));
+    const hpVal = Math.round(st.maxHp * (bento?.hpMult ?? 1) * this.bondBonuses.hpMult);
+    const atkVal = Math.round(st.atk * (bento?.atkMult ?? 1) * this.bondBonuses.atkMult);
     this.allies.push({
       isHero: false,
       breedId,
@@ -887,7 +917,7 @@ export class BattleScene extends Phaser.Scene {
       hp: hpVal,
       maxHp: hpVal,
       atk: atkVal,
-      crit: Math.min(0.85, st.critChance + (bento?.critBonus ?? 0)),
+      crit: Math.min(0.85, st.critChance + (bento?.critBonus ?? 0) + this.bondBonuses.critBonus),
       speed: st.moveSpeed,
       range: st.attackRange,
       interval: st.attackInterval,
@@ -1208,18 +1238,19 @@ export class BattleScene extends Phaser.Scene {
 
     const lang = store.state.settings.lang;
     const bentoCoinMult = store.state.activeBento?.coinMult ?? 1;
-    let totalReward = Math.round(this.coinsCollectedInBattle * bentoCoinMult);
+    const bondCoinMult = this.bondBonuses.coinMult;
+    let totalReward = Math.round(this.coinsCollectedInBattle * bentoCoinMult * bondCoinMult);
     store.consumeBattleBento();
     let firstClear = false;
     if (this.endlessMode) {
       sound.victory();
-      const waveBonus = computeEndlessCoins(this.endlessWave);
+      const waveBonus = Math.round(computeEndlessCoins(this.endlessWave) * bondCoinMult);
       totalReward += waveBonus;
       firstClear = store.recordEndlessResult(this.endlessWave, totalReward);
     } else if (won) {
       sound.victory();
       const already = store.state.clearedStages.includes(this.stage.id);
-      const clearBonus = this.stage.rewardCoins + (already ? 0 : this.stage.firstClearBonus);
+      const clearBonus = Math.round((this.stage.rewardCoins + (already ? 0 : this.stage.firstClearBonus)) * bondCoinMult);
       totalReward += clearBonus;
       firstClear = store.recordBattleVictory(this.stage.id, totalReward, this.bossDefeated, this.defeatedBossId);
     } else {

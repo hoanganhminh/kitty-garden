@@ -153,6 +153,12 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "04_wardrobe.png"))
             print("Saved 04_wardrobe.png")
 
+            # Open Cats modal tab (verify Pair Bonds pill, 2x4 cards & bottom 2-line Bio + Synergy ribbon!)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.openModal('cats')")
+            page.wait_for_timeout(320)
+            page.screenshot(path=str(OUT_DIR / "04d_cats_bonds.png"))
+            print("Saved 04d_cats_bonds.png")
+
             # Open Decor shop modal (page 1/3)
             page.evaluate("window.__kittyDebug && window.__kittyDebug.openModal('decor')")
             page.wait_for_timeout(350)
@@ -262,6 +268,21 @@ def main() -> int:
             page.screenshot(path=str(OUT_DIR / "09b_grill_done.png"))
             print("Saved 09b_grill_done.png")
 
+            # Switch to LilyHopScene (Mini-Game #4: Lily Pad Hop!) & hop onto first drifting pond pad
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.go('LilyHopScene')")
+            page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.lilyHop && window.__kittyDebug.finishLilyHop)", timeout=10000)
+            page.wait_for_timeout(380)
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.lilyHop('up')")
+            page.wait_for_timeout(280)
+            page.screenshot(path=str(OUT_DIR / "24_lily_hop.png"))
+            print("Saved 24_lily_hop.png")
+
+            # Trigger twilight-gold Rank A Lily Pad Hop summary card!
+            page.evaluate("window.__kittyDebug && window.__kittyDebug.finishLilyHop()")
+            page.wait_for_timeout(280)
+            page.screenshot(path=str(OUT_DIR / "24b_lily_hop_done.png"))
+            print("Saved 24b_lily_hop_done.png")
+
             # Switch to GardenScene in Vietnamese (VI) to verify crisp BMFont diacritics live!
             page.evaluate("window.__kittyDebug && window.__kittyDebug.go('GardenScene')")
             page.wait_for_function("() => Boolean(window.__kittyDebug && window.__kittyDebug.setLang)", timeout=10000)
@@ -332,7 +353,7 @@ def main() -> int:
             print("  -", e, file=sys.stderr)
         return 1
 
-    print("ALL 29 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
+    print("ALL 32 SCREENSHOTS VERIFIED WITH 0 CONSOLE / PAGE ERRORS!")
     return 0
 
 

@@ -16,6 +16,7 @@ import {
 import {
   addCaughtFish,
   applyFireflyResult,
+  applyLilyHopResult,
   applyTreasureLoot,
   buyBaitPack,
   buyOrEquipCosmetic,
@@ -312,6 +313,17 @@ class GameStore {
     const isBest = applyFireflyResult(this.state, score, coins, bondGain);
     this.emit(true);
     return isBest;
+  }
+
+  recordLilyHopScore(score: number, coins: number, xp: number, crossings = 0): boolean {
+    const isBest = applyLilyHopResult(this.state, score, coins, xp, crossings);
+    this.emit(true);
+    return isBest;
+  }
+
+  recordLilyHopResult(score: number, crossings: number, coins: number, xp: number): void {
+    applyLilyHopResult(this.state, score, coins, xp, crossings);
+    this.emit(true);
   }
 
   getDailyQuests(now?: Date): DailyQuestBoard {

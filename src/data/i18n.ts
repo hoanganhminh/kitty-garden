@@ -176,6 +176,23 @@ const EN = {
   cottageGreet: 'Warm tea & purrs! +5g',
   onsenGreet: 'Steamy onsen paws! +4♥',
   archGreet: 'Lucky blossom wish! +3g',
+  // Lily Pad Hop mini-game & Cat pair bonds
+  lilyHopBtn: 'HOP',
+  lilyHopTitle: 'LILY PAD HOP',
+  lilyHopHint: 'WASD / Arrows / Tap pads • Cross the koi pond!',
+  lilyHopOver: 'POND CROSSING COMPLETE!',
+  pairBondsLabel: 'BUDDY BONDS',
+  activeBondsShort: 'BONDS',
+  crossings: 'CROSS',
+  lives: 'PAWS',
+  hopBtn: 'HOP',
+  lilyTitle: 'LILY PAD HOP',
+  lilyHint: 'WASD / Arrows / Swipe to hop • Reach the golden shore!',
+  lilyDone: 'POND RUN COMPLETE!',
+  lilyCrossings: 'CROSSINGS',
+  lilyBugs: 'DRAGONFLIES',
+  pairBonds: 'PAIR BONDS',
+  bondActive: 'DUO',
 } as const;
 
 export type I18nKey = keyof typeof EN;
@@ -356,6 +373,23 @@ const VI: Record<I18nKey, string> = {
   cottageGreet: 'Trà ấm & tiếng gừ! +5g',
   onsenGreet: 'Tắm suối nóng êm chân! +4♥',
   archGreet: 'Điều ước hoa nở! +3g',
+  // Lily Pad Hop mini-game & Cat pair bonds
+  lilyHopBtn: 'NHẢY',
+  lilyHopTitle: 'NHẢY LÁ SEN',
+  lilyHopHint: 'WASD / Mũi tên / Chạm lá sen để qua ao!',
+  lilyHopOver: 'HOÀN THÀNH QUA AO!',
+  pairBondsLabel: 'CẶP BẠN THÂN',
+  activeBondsShort: 'CẶP',
+  crossings: 'LƯỢT',
+  lives: 'MẠNG',
+  hopBtn: 'NHẢY',
+  lilyTitle: 'NHẢY LÁ SEN',
+  lilyHint: 'WASD / Mũi tên / Vuốt để nhảy • Chạm bờ sen vàng!',
+  lilyDone: 'HOÀN THÀNH QUA AO!',
+  lilyCrossings: 'LẦN QUA AO',
+  lilyBugs: 'CHUỒN CHUỒN',
+  pairBonds: 'CẶP ĂN Ý',
+  bondActive: 'CẶP',
 };
 
 export function t(lang: Lang, key: I18nKey): string {

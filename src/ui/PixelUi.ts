@@ -372,6 +372,121 @@ export interface CatAvatarRig {
   squash: (sx?: number, sy?: number) => void;
 }
 
+/** Convenient alias for `CatAvatarRig`. */
+export type CatRig = CatAvatarRig;
+
+const CAT_CHEEK_FUR_HEX: readonly number[] = [
+  0xf8a64d, // row 0: mochi
+  0x4b5060, // row 1: sesame
+  0xf5e8cf, // row 2: matcha
+  0xf2eadc, // row 3: cloud (+ tinted breeds)
+  0x594f78, // row 4: midnight
+  0xfad0de, // row 5: sakura
+  0xffea7a, // row 6: golden (+ tinted breeds)
+];
+
+function multiplyHexTint(baseHex: number, tintHex?: number): number {
+  if (tintHex === undefined) return baseHex;
+  const r = Math.round((((baseHex >> 16) & 0xff) * ((tintHex >> 16) & 0xff)) / 255);
+  const g = Math.round((((baseHex >> 8) & 0xff) * ((tintHex >> 8) & 0xff)) / 255);
+  const b = Math.round(((baseHex & 0xff) * (tintHex & 0xff)) / 255);
+  return (r << 16) | (g << 8) | b;
+}
+
+function posMod(v: number, period: number): number {
+  return ((v % period) + period) % period;
+}
+
+/**
+ * Drives subtle, crisp organic idle micro-life on a pixel cat rig:
+ * staggered eye-blinks, gentle breathing / biscuit-knead micro-bounce,
+ * brief ±2° ear-twitch flicks, and periodic soft stretch-bows.
+ * Resets strictly to native 1:1 `baseScale` & `0°` while walking so
+ * pixel sharpness never distorts, and yields cleanly during active `squash()` tweens.
+ */
+export function tickCatIdleLife(
+  rig: CatRig,
+  timeSec: number,
+  seed: number,
+  isWalking: boolean,
+  isSleeping = false,
+): void {
+  if (!rig?.body?.active || !rig.container?.active) return;
+
+  const eyelid = rig.container.getData('__eyelid') as Phaser.GameObjects.Graphics | undefined;
+  const baseScale = (rig.container.getData('__baseScale') as number | undefined) ?? 1;
+  const currentCol = (rig.container.getData('__currentCol') as number | undefined) ?? 0;
+  const flashing = Boolean(rig.container.getData('__flashing'));
+
+  if (rig.body.scene?.tweens?.isTweening(rig.body)) {
+    if (eyelid?.active) eyelid.setVisible(false);
+    return;
+  }
+
+  const flipSign = rig.body.flipX ? -1 : 1;
+  const isAttackPose = currentCol === 4;
+
+  if (isWalking) {
+    rig.body.setScale(baseScale, baseScale).setAngle(0);
+    rig.hat.setScale(baseScale, baseScale).setAngle(0);
+    rig.weapon.setScale(baseScale, baseScale);
+    if (!isAttackPose) rig.weapon.setAngle(0);
+    if (eyelid?.active) eyelid.setVisible(false);
+    return;
+  }
+
+  if (isSleeping) {
+    const breath = Math.sin((timeSec + seed * 3.17) * 1.85) * 0.032;
+    const sx = baseScale * (1 + breath);
+    const sy = baseScale * (1 - breath * 0.9);
+    rig.body.setScale(sx, sy).setAngle(0);
+    rig.hat.setScale(sx, sy).setAngle(0);
+    rig.weapon.setScale(sx, sy);
+    if (!isAttackPose) rig.weapon.setAngle(0);
+    if (eyelid?.active) eyelid.setVisible(false);
+    return;
+  }
+
+  // Idle awake: soft breathing + occasional biscuit-knead bounce
+  const t = timeSec + seed * 3.17;
+  const breath = Math.sin(t * 2.35) * 0.018;
+
+  const kneadPhase = posMod(timeSec + seed * 4.13, 10.7);
+  const knead =
+    kneadPhase < 0.85
+      ? Math.sin((kneadPhase / 0.85) * Math.PI * 4) * 0.016 * Math.sin((kneadPhase / 0.85) * Math.PI)
+      : 0;
+
+  // Periodic soft stretch-bow easing toward scaleX: 1.08, scaleY: 0.92
+  const bowPhase = posMod(timeSec + seed * 5.71, 13.9);
+  const bowEnv = bowPhase < 1.15 ? Math.sin((bowPhase / 1.15) * Math.PI) : 0;
+
+  const sx = baseScale * (1 + breath + knead + 0.08 * bowEnv);
+  const sy = baseScale * (1 - breath - knead - 0.08 * bowEnv);
+
+  // Brief ±2° ear-twitch micro-angle keeping equipped hats & weapons parented steady
+  const twitchPhase = posMod(timeSec + seed * 2.83, 6.7);
+  const angle = twitchPhase < 0.22 ? Math.sin((twitchPhase / 0.22) * Math.PI * 2) * 2.0 : 0;
+
+  rig.body.setScale(sx, sy).setAngle(angle);
+  rig.hat.setScale(sx, sy).setAngle(angle);
+  rig.weapon.setScale(sx, sy);
+  if (!isAttackPose) rig.weapon.setAngle(angle);
+
+  // Staggered pixel-crisp eye blink (with occasional cute double-blink) on idle frames 0/1
+  if (eyelid?.active) {
+    const blinkClock = timeSec + seed * 1.93;
+    const bp = posMod(blinkClock, 4.3);
+    const cycleIdx = Math.floor(blinkClock / 4.3);
+    const canBlink = !flashing && (currentCol === 0 || currentCol === 1);
+    const isBlinking = canBlink && (bp < 0.13 || (cycleIdx % 3 === 0 && bp >= 0.24 && bp < 0.34));
+    eyelid.setVisible(isBlinking);
+    if (isBlinking) {
+      eyelid.setScale(flipSign * sx, sy).setAngle(angle).setY((currentCol === 1 ? 1 : 0) * sy);
+    }
+  }
+}
+
 /**
  * Modular layered pixel cat rig rendering breed + equipped hat/armor + equipped weapon.
  */
@@ -385,21 +500,42 @@ export function createCatRig(
   const container = scene.add.container(Math.round(x), Math.round(y));
   const shadow = scene.add.ellipse(0, 1, 18 * scale, 6 * scale, 0x160f1c, 0.42);
   const body = scene.add.image(0, 0, 'cats_sheet', 0).setOrigin(0.5, 0.91).setScale(scale);
+  const eyelid = scene.add.graphics().setScale(scale).setVisible(false);
   const hat = scene.add.image(0, 0, 'hats_sheet', 0).setOrigin(0.5, 0.91).setScale(scale);
   const weapon = scene.add.image(0, 0, 'weapons_sheet', 0).setOrigin(0.5, 0.91).setScale(scale);
-  container.add([shadow, body, weapon, hat]);
+  container.add([shadow, body, eyelid, weapon, hat]);
+  container.setData('__baseScale', scale);
+  container.setData('__eyelid', eyelid);
+  container.setData('__currentCol', 0);
+  container.setData('__flashing', false);
 
   let currentRow = CAT_BREED_MAP[cat.breedId].rowIndex;
   let currentTint: number | undefined = CAT_BREED_MAP[cat.breedId].tint;
   let hasWeapon = false;
   let currentCol = 0;
 
+  const redrawEyelid = () => {
+    const baseFur = CAT_CHEEK_FUR_HEX[currentRow] ?? 0xf2eadc;
+    const furHex = multiplyHexTint(baseFur, currentTint);
+    eyelid.clear();
+    // Exact 3x3 eye regions relative to (0.5, 0.91) foot origin on 32x32 frame
+    eyelid.fillStyle(furHex, 1);
+    eyelid.fillRect(-3, -15, 3, 2);
+    eyelid.fillRect(2, -15, 3, 2);
+    eyelid.fillStyle(0x1e1722, 1);
+    eyelid.fillRect(-3, -13, 3, 1);
+    eyelid.fillRect(2, -13, 3, 1);
+  };
+
   const setFrame = (col: number) => {
     currentCol = col;
+    container.setData('__currentCol', col);
     body.setFrame(currentRow * 6 + col);
     // Subtle vertical bob synced to animation frame so hat & weapon stay glued to head/paw
     const bobY = col === 1 ? 1 * scale : col === 2 ? -1 * scale : col === 5 ? 5 * scale : 0;
     hat.setY(bobY);
+    eyelid.setY(col === 1 ? 1 * scale : 0);
+    if (col !== 0 && col !== 1) eyelid.setVisible(false);
     weapon.setY(col === 4 ? -1 * scale : bobY);
     weapon.setVisible(col !== 5 && hasWeapon);
     weapon.setAngle(col === 4 ? (body.flipX ? -24 : 24) : 0);
@@ -410,6 +546,7 @@ export function createCatRig(
     body.setFlipX(flip);
     hat.setFlipX(flip);
     weapon.setFlipX(flip);
+    eyelid.setScale((flip ? -1 : 1) * Math.abs(eyelid.scaleX || scale), eyelid.scaleY || scale);
   };
 
   const applyCosmetics = (next: CatInstanceState) => {
@@ -418,6 +555,7 @@ export function createCatRig(
     currentTint = breedDef.tint;
     if (currentTint !== undefined) body.setTint(currentTint);
     else body.clearTint();
+    redrawEyelid();
 
     const hatDef = HAT_MAP[next.hatId] ?? HAT_MAP.none;
     const weapDef = WEAPON_MAP[next.weaponId] ?? WEAPON_MAP.none;
@@ -438,9 +576,12 @@ export function createCatRig(
   };
 
   const flashWhite = (ms = 80) => {
+    container.setData('__flashing', true);
+    eyelid.setVisible(false);
     body.setTintFill(0xfff7e6);
     hat.setTintFill(0xfff7e6);
     scene.time.delayedCall(ms, () => {
+      if (container.active) container.setData('__flashing', false);
       if (body.active) {
         if (currentTint !== undefined) body.setTint(currentTint);
         else body.clearTint();
@@ -451,8 +592,9 @@ export function createCatRig(
 
   const squash = (sx = 1.22, sy = 0.8) => {
     scene.tweens.killTweensOf([body, hat, weapon]);
-    body.setScale(scale * sx, scale * sy);
-    hat.setScale(scale * sx, scale * sy);
+    eyelid.setVisible(false);
+    body.setScale(scale * sx, scale * sy).setAngle(0);
+    hat.setScale(scale * sx, scale * sy).setAngle(0);
     weapon.setScale(scale * sx, scale * sy);
     scene.tweens.add({
       targets: [body, hat, weapon],

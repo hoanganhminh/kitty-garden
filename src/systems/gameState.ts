@@ -63,6 +63,9 @@ export interface StatsState {
   totalGrassRustles: number;
   totalGrassSecrets: number;
   bestFireflyScore: number;
+  bestLilyHopScore: number;
+  lilyHopGames: number;
+  lilyHopCrossings: number;
   totalShinyCaught: number;
   totalTreasuresOpened: number;
   bestEndlessWave: number;
@@ -162,6 +165,9 @@ export function createInitialGameState(): GameStateData {
       totalGrassRustles: 0,
       totalGrassSecrets: 0,
       bestFireflyScore: 0,
+      bestLilyHopScore: 0,
+      lilyHopGames: 0,
+      lilyHopCrossings: 0,
       totalShinyCaught: 0,
       totalTreasuresOpened: 0,
       bestEndlessWave: 0,
@@ -485,5 +491,38 @@ export function applyFireflyResult(state: GameStateData, score: number, coins: n
   }
   const isNewBest = score > state.stats.bestFireflyScore;
   if (isNewBest) state.stats.bestFireflyScore = score;
+  return isNewBest;
+}
+
+export function applyLilyHopResult(
+  state: GameStateData,
+  score: number,
+  coins: number,
+  xp: number,
+  crossings = 0,
+): boolean {
+  const safeScore = Number.isFinite(score) ? Math.max(0, Math.floor(score)) : 0;
+  const safeCoins = Number.isFinite(coins) ? Math.max(0, Math.floor(coins)) : 0;
+  const safeXp = Number.isFinite(xp) ? Math.max(0, Math.floor(xp)) : 0;
+  const safeCrossings = Number.isFinite(crossings) ? Math.max(0, Math.floor(crossings)) : 0;
+
+  state.coins += safeCoins;
+  const sel = state.cats[state.selectedCatId] ?? state.cats.mochi;
+  if (sel) {
+    sel.xp += safeXp;
+    sel.bond += 2;
+    sel.mood = Math.min(100, sel.mood + 10);
+    while (sel.xp >= xpNeededForLevel(sel.level)) {
+      sel.xp -= xpNeededForLevel(sel.level);
+      sel.level += 1;
+    }
+  }
+  const prevBest = Number.isFinite(state.stats.bestLilyHopScore) ? state.stats.bestLilyHopScore : 0;
+  const prevGames = Number.isFinite(state.stats.lilyHopGames) ? state.stats.lilyHopGames : 0;
+  const prevCrossings = Number.isFinite(state.stats.lilyHopCrossings) ? state.stats.lilyHopCrossings : 0;
+  state.stats.lilyHopGames = prevGames + 1;
+  state.stats.lilyHopCrossings = prevCrossings + safeCrossings;
+  const isNewBest = safeScore > prevBest;
+  state.stats.bestLilyHopScore = Math.max(prevBest, safeScore);
   return isNewBest;
 }

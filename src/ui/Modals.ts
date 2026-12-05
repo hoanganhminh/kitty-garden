@@ -10,6 +10,7 @@ import { spawnFloatingText, spawnParticleBurst } from '../fx/FloatingText.ts';
 import { transitionToScene } from '../fx/PixelTransition.ts';
 import { countClaimableQuests, getQuestProgress, type QuestMetric } from '../systems/dailyQuests.ts';
 import { getCatCombatStats, totalBagFishCount, xpNeededForLevel, type SkyMood } from '../systems/gameState.ts';
+import { getActivePairBonds, getBondsForBreed, PAIR_BONDS } from '../systems/pairBonds.ts';
 import { serializeState } from '../systems/saveSystem.ts';
 import { store } from '../systems/store.ts';
 import { nextTouchMode } from '../systems/touchInput.ts';
@@ -792,21 +793,48 @@ export class ModalController {
     const s = this.scene;
     const lang = store.state.settings.lang;
     const bagCount = totalBagFishCount(store.state);
+    const ownedSet = new Set<string>(store.state.ownedCats);
+    const activeBonds = getActivePairBonds(store.state.ownedCats);
+    const activeBondIds = new Set(activeBonds.map((b) => b.id));
 
     root.add(
-      fitPixelText(
-        makePixelText(
-          s,
-          x + 2,
-          y + 6,
-          lang === 'vi'
-            ? `Đội mèo: ${store.state.ownedCats.length}/${CAT_BREEDS.length} • Cá: ${bagCount} (bấm CHO ĂN để tăng cấp!)`
-            : `Squad: ${store.state.ownedCats.length}/${CAT_BREEDS.length} • Fish in Bag: ${bagCount} (FEED to level up!)`,
-          { color: '#ffe28a', originX: 0, originY: 0.5 },
-        ),
-        324,
-        9,
+      makePixelText(
+        s,
+        x + 2,
+        y + 5,
+        lang === 'vi'
+          ? `Mèo: ${store.state.ownedCats.length}/${CAT_BREEDS.length} • Cá: ${bagCount}`
+          : `Squad: ${store.state.ownedCats.length}/${CAT_BREEDS.length} • Fish: ${bagCount}`,
+        {
+          font: 'pixel_sm_outline',
+          size: 13,
+          color: '#ffe28a',
+          originX: 0,
+          originY: 0.5,
+          letterSpacing: 0,
+        },
       ),
+    );
+
+    // Active Pair Bonds rose-gold counter pill (fits EN '♥ PAIR BONDS: 6/6' & VI '♥ CẶP ĂN Ý: 6/6' @ ls=0!)
+    const pillG = s.add.graphics();
+    const hasAnyBond = activeBonds.length > 0;
+    pillG.fillStyle(0x1c1420, 1);
+    pillG.fillRect(x + 220, y - 2, 104, 14);
+    pillG.fillStyle(hasAnyBond ? 0x4d2539 : 0x2f212b, 1);
+    pillG.fillRect(x + 221, y - 1, 102, 12);
+    pillG.lineStyle(1, hasAnyBond ? 0xf2a6be : 0x73596a, 0.95);
+    pillG.strokeRect(x + 220.5, y - 1.5, 103, 13);
+    root.add(pillG);
+    root.add(
+      makePixelText(s, x + 272, y + 5, `♥ ${t(lang, 'pairBonds')}: ${activeBonds.length}/${PAIR_BONDS.length}`, {
+        font: 'pixel_sm_outline',
+        size: 13,
+        color: hasAnyBond ? '#ffe47a' : '#d9b2c6',
+        originX: 0.5,
+        originY: 0.5,
+        letterSpacing: 0,
+      }),
     );
 
     const firstFishId = Object.keys(store.state.fishBag).find((k) => (store.state.fishBag[k] ?? 0) > 0);
@@ -818,7 +846,7 @@ export class ModalController {
       root.add(
         makeWoodButton(s, {
           x: x + 340,
-          y: y + 6,
+          y: y + 5,
           w: 20,
           h: 14,
           label: '◀',
@@ -830,16 +858,19 @@ export class ModalController {
         }),
       );
       root.add(
-        makePixelText(s, x + 364, y + 6, `${this.catsPage + 1}/${totalPages}`, {
+        makePixelText(s, x + 364, y + 5, `${this.catsPage + 1}/${totalPages}`, {
+          font: 'pixel_sm_outline',
+          size: 13,
           color: '#ffe794',
           originX: 0.5,
           originY: 0.5,
+          letterSpacing: 0,
         }),
       );
       root.add(
         makeWoodButton(s, {
           x: x + 388,
-          y: y + 6,
+          y: y + 5,
           w: 20,
           h: 14,
           label: '▶',
@@ -852,43 +883,149 @@ export class ModalController {
       );
     }
 
+    // Bottom 2-line witty Bio + Pair Bond synergy ribbon (defaults to selected hero cat, updates on hover!)
+    const ribG = s.add.graphics();
+    ribG.fillStyle(0x1a111c, 0.86);
+    ribG.fillRect(x, y + 149, 404, 26);
+    ribG.fillStyle(0xb5748c, 0.88);
+    ribG.fillRect(x, y + 149, 404, 1);
+    root.add(ribG);
+
+    const shortPartnerLabel = (partnerId: string): string => {
+      const def = CAT_BREED_MAP[partnerId as CatBreedId];
+      if (!def) return partnerId;
+      if (lang !== 'vi') return def.name;
+      if (partnerId === 'mochi') return 'Mochi';
+      if (partnerId === 'matcha') return 'Matcha';
+      return def.nameVi;
+    };
+
+    const formatCatRibbon = (breedId: CatBreedId): { bioLine: string; bondLine: string; bondActive: boolean } => {
+      const def = CAT_BREED_MAP[breedId] ?? CAT_BREEDS[0];
+      const nm = lang === 'vi' ? def.nameVi : def.name;
+      const bio = lang === 'vi' ? def.bioVi : def.bio;
+      const bonds = getBondsForBreed(def.id);
+      const anyActive = bonds.some((b) => activeBondIds.has(b.id));
+      let bondLine = '';
+      if (bonds.length === 1) {
+        const b = bonds[0];
+        const partnerId = b.breeds[0] === def.id ? b.breeds[1] : b.breeds[0];
+        const pDef = CAT_BREED_MAP[partnerId as CatBreedId];
+        const pName = pDef ? (lang === 'vi' ? pDef.nameVi : pDef.name) : partnerId;
+        const bName = lang === 'vi' ? b.nameVi : b.name;
+        const bTag = lang === 'vi' ? b.shortTagVi : b.shortTag;
+        const mark = activeBondIds.has(b.id) ? ' ✓' : '';
+        bondLine =
+          lang === 'vi'
+            ? `♥ ${bName} (${bTag}) • ${pName}${mark}`
+            : `♥ ${bName} (${bTag}) w/ ${pName}${mark}`;
+      } else if (bonds.length > 1) {
+        bondLine = bonds
+          .map((b) => {
+            const partnerId = b.breeds[0] === def.id ? b.breeds[1] : b.breeds[0];
+            const bName = lang === 'vi' ? b.nameVi : b.name;
+            const bTag = lang === 'vi' ? b.shortTagVi : b.shortTag;
+            const lead = activeBondIds.has(b.id) ? '✓' : '♥';
+            return `${lead} ${bName} ${bTag} (${shortPartnerLabel(partnerId)})`;
+          })
+          .join(' · ');
+      }
+      return {
+        bioLine: sanitizePixelText(`${nm}: “${bio}”`),
+        bondLine: sanitizePixelText(bondLine),
+        bondActive: anyActive,
+      };
+    };
+
+    const defaultBreedId: CatBreedId = CAT_BREED_MAP[store.state.selectedCatId] ? store.state.selectedCatId : 'mochi';
+    const initRibbon = formatCatRibbon(defaultBreedId);
+    const bioRibbonTxt = makePixelText(s, x + 202, y + 156, initRibbon.bioLine, {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#fff0d4',
+      originX: 0.5,
+      originY: 0.5,
+      letterSpacing: 0,
+    });
+    const bondRibbonTxt = makePixelText(s, x + 202, y + 169, initRibbon.bondLine, {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: initRibbon.bondActive ? '#ffe47a' : '#d9b2c6',
+      originX: 0.5,
+      originY: 0.5,
+      letterSpacing: 0,
+    });
+    root.add([bioRibbonTxt, bondRibbonTxt]);
+
+    const applyRibbon = (breedId: CatBreedId) => {
+      if (!bioRibbonTxt.active || !bondRibbonTxt.active) return;
+      const info = formatCatRibbon(breedId);
+      bioRibbonTxt.setText(info.bioLine);
+      bondRibbonTxt.setText(info.bondLine).setTint(info.bondActive ? 0xffe47a : 0xd9b2c6);
+    };
+
     const catSlice = CAT_BREEDS.slice(this.catsPage * perPage, (this.catsPage + 1) * perPage);
     catSlice.forEach((breed, idx) => {
       const col = idx % 2;
       const row = Math.floor(idx / 2);
-      const cx = x + col * 204;
-      const cy = y + 16 + row * 40;
-      const owned = store.state.ownedCats.includes(breed.id);
+      const cx = x + col * 206;
+      const cy = y + 14 + row * 34;
+      const owned = ownedSet.has(breed.id);
       const inst = store.state.cats[breed.id];
       const isSelected = store.state.selectedCatId === breed.id;
+      const hasActiveCatBond = getBondsForBreed(breed.id).some((b) => activeBondIds.has(b.id));
 
       const cg = s.add.graphics();
       cg.fillStyle(0x1c1420, 1);
-      cg.fillRect(cx, cy, 198, 36);
+      cg.fillRect(cx, cy, 198, 32);
       cg.fillStyle(isSelected ? 0x3b5842 : owned ? 0x3f2d34 : 0x261c22, 1);
-      cg.fillRect(cx + 1, cy + 1, 196, 34);
+      cg.fillRect(cx + 1, cy + 1, 196, 30);
+      cg.fillStyle(0x160f1a, 0.34);
+      cg.fillRect(cx + 2, cy + 1, 32, 30);
       if (isSelected) {
         cg.lineStyle(1, 0xf5c242, 1);
-        cg.strokeRect(cx + 0.5, cy + 0.5, 197, 35);
+        cg.strokeRect(cx + 0.5, cy + 0.5, 197, 31);
       }
       root.add(cg);
 
-      const preview = s.add.image(cx + 19, cy + 19, 'cats_sheet', breed.rowIndex * 6).setScale(1.0);
+      const preview = s.add.image(cx + 18, cy + 16, 'cats_sheet', breed.rowIndex * 6).setScale(1.0);
       if (!owned) preview.setTint(0x6d6170);
       else if (breed.tint !== undefined) preview.setTint(breed.tint);
       root.add(preview);
 
+      // Tiny corner ♥ bond badge: glowing gold when partner is also recruited!
+      root.add(
+        makePixelText(s, cx + 30, cy + 6, '♥', {
+          font: 'pixel_sm_outline',
+          size: 13,
+          color: hasActiveCatBond ? '#ffe47a' : '#7a6375',
+          originX: 0.5,
+          originY: 0.5,
+          letterSpacing: 0,
+        }),
+      );
+
+      // Hover zone strictly left of card action buttons to preview witty bio + synergy
+      const hoverW = owned ? 126 : 144;
+      const hoverZone = s.add.rectangle(cx + 1 + hoverW / 2, cy + 16, hoverW, 30, 0x000000, 0).setInteractive();
+      hoverZone.on('pointerover', () => applyRibbon(breed.id));
+      hoverZone.on('pointerout', () => applyRibbon(defaultBreedId));
+      root.add(hoverZone);
+
       const title = lang === 'vi' ? breed.nameVi : breed.name;
+      const shortRole = breed.roleLabel.split(' ').slice(-1)[0] ?? breed.roleLabel;
+      const fullUnowned = `${title} (${breed.roleLabel})`;
+      const unownedLabel = fullUnowned.length > 18 ? `${title} (${shortRole})` : fullUnowned;
       root.add(
         fitPixelText(
           makePixelText(
             s,
             cx + 38,
             cy + 8,
-            owned ? `${title} Lv.${inst.level}` : `${title} (${breed.roleLabel})`,
+            owned ? `${title} Lv.${inst.level}` : unownedLabel,
             { color: owned ? '#ffe794' : '#b8a9bd', originX: 0, originY: 0.5 },
           ),
-          owned ? 76 : 94,
+          owned ? 88 : 106,
           8,
         ),
       );
@@ -898,28 +1035,28 @@ export class ModalController {
         const need = xpNeededForLevel(inst.level);
         root.add(
           fitPixelText(
-            makePixelText(s, cx + 38, cy + 19, `HP${st.maxHp} ATK${st.atk} • ${st.deployCost}⚡`, {
+            makePixelText(s, cx + 38, cy + 18, `HP${st.maxHp} ATK${st.atk} ${st.deployCost}⚡`, {
               color: '#e8e0cf',
               originX: 0,
               originY: 0.5,
             }),
-            76,
+            88,
             8,
           ),
         );
         // Tiny XP bar
         const xg = s.add.graphics();
         xg.fillStyle(0x1c1420, 1);
-        xg.fillRect(cx + 38, cy + 26, 74, 5);
+        xg.fillRect(cx + 38, cy + 25, 84, 4);
         xg.fillStyle(0x69b578, 1);
-        xg.fillRect(cx + 39, cy + 27, Math.round(72 * Math.min(1, inst.xp / need)), 3);
+        xg.fillRect(cx + 39, cy + 26, Math.round(82 * Math.min(1, inst.xp / need)), 2);
         root.add(xg);
 
         root.add(
           makeWoodButton(s, {
-            x: cx + 135,
-            y: cy + 18,
-            w: 36,
+            x: cx + 141,
+            y: cy + 16,
+            w: 40,
             h: 18,
             label: t(lang, 'feed'),
             fontSize: 5,
@@ -948,9 +1085,9 @@ export class ModalController {
 
         root.add(
           makeWoodButton(s, {
-            x: cx + 175,
-            y: cy + 18,
-            w: 34,
+            x: cx + 177,
+            y: cy + 16,
+            w: 28,
             h: 18,
             label: isSelected ? '★' : 'USE',
             fontSize: 5,
@@ -965,22 +1102,22 @@ export class ModalController {
       } else {
         root.add(
           fitPixelText(
-            makePixelText(s, cx + 38, cy + 21, `HP ${breed.baseHp} ATK ${breed.baseAtk} • ${breed.deployCost}⚡`, {
+            makePixelText(s, cx + 38, cy + 20, `HP${breed.baseHp} ATK${breed.baseAtk} ${breed.deployCost}⚡`, {
               color: '#9d8fa3',
               originX: 0,
               originY: 0.5,
             }),
-            94,
+            106,
             8,
           ),
         );
         const canBuy = store.state.coins >= breed.cost;
         root.add(
           makeWoodButton(s, {
-            x: cx + 164,
-            y: cy + 18,
-            w: 56,
-            h: 19,
+            x: cx + 170,
+            y: cy + 16,
+            w: 44,
+            h: 18,
             label: `${breed.cost}g`,
             fontSize: 6,
             fillHex: canBuy ? 0x8f6624 : 0x3d3135,

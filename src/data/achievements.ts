@@ -34,6 +34,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'endless_survivor', title: 'Endless Whiskers', titleVi: 'Chiến Binh Bền Bỉ', desc: 'Reach Wave 6 in Endless Survival.', descVi: 'Đạt Đợt 6 trong chế độ Sinh Tồn Vô Tận.', rewardCoins: 180, iconFrame: 6 },
   { id: 'master_chef', title: 'Master Cat Chef', titleVi: 'Vua Bếp Mèo Cam', desc: 'Cook a PERFECT bento at Grandpa’s Fish Grill.', descVi: 'Nướng hộp bento HOÀN HẢO tại bếp Ông Nội.', rewardCoins: 95, iconFrame: 1 },
   { id: 'wardrobe_royalty', title: 'Wardrobe Royalty', titleVi: 'Tín Đồ Thời Trang', desc: 'Own 8+ hats, weapons, or aura trails.', descVi: 'Sở hữu 8+ món mũ, vũ khí hoặc hào quang.', rewardCoins: 150, iconFrame: 5 },
+  { id: 'lily_hopper', title: 'Pond Acrobat', titleVi: 'Mèo Nhảy Lá Sen', desc: 'Cross the pond once in Lily Pad Hop.', descVi: 'Qua ao một lần trong Nhảy Lá Sen.', rewardCoins: 35, iconFrame: 9 },
+  { id: 'golden_frog_ace', title: 'Golden Frog Ace', titleVi: 'Cao Thủ Ao Sen', desc: 'Score 350+ in Lily Pad Hop.', descVi: 'Đạt 350+ điểm trong Nhảy Lá Sen.', rewardCoins: 75, iconFrame: 6 },
 ];
 
 export const ACHIEVEMENT_MAP = Object.fromEntries(

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CAT_BREEDS, CAT_BREED_MAP, type CatBreedId } from '../data/cats.ts';
+import { CAT_BREEDS, CAT_BREED_MAP, pickCatBark, type CatBarkContext, type CatBreedId } from '../data/cats.ts';
 import { TRAIL_MAP } from '../data/cosmetics.ts';
 import { DECOR_MAP, type DecorId } from '../data/decor.ts';
 import { t } from '../data/i18n.ts';
@@ -34,6 +34,7 @@ import {
 } from '../systems/gameState.ts';
 import { createGrassTuft, stepGrassTufts, type GrassPusher, type GrassTuftState } from '../systems/grassPhysics.ts';
 import { spawnGrassSecret, stepGrassSecrets, tryCollectGrassSecret, type GrassSecret } from '../systems/grassSecrets.ts';
+import { areBondedPair } from '../systems/pairBonds.ts';
 import { store } from '../systems/store.ts';
 import {
   computePinchZoomTarget,
@@ -75,6 +76,14 @@ interface GardenCatActor {
   emoteImg: Phaser.GameObjects.Image;
   emoteTimer: number;
   idleEmoteCd: number;
+  idlePose: 'none' | 'stretch' | 'twitch' | 'knead';
+  idlePoseT: number;
+  idlePoseDur: number;
+  idlePoseCd: number;
+  idleBlinkT: number;
+  idleBlinkCd: number;
+  barkCd: number;
+  lastBark?: string;
   hopPhase: number;
   zzzTxt: Phaser.GameObjects.BitmapText;
 }
@@ -255,6 +264,16 @@ export class GardenScene extends Phaser.Scene {
   private photoModeActive = false;
   private photoOverlay: Phaser.GameObjects.Container | null = null;
   private petMeTag: Phaser.GameObjects.Container | null = null;
+  private activeBark: {
+    actor: GardenCatActor;
+    box: Phaser.GameObjects.Container;
+    halfW: number;
+    timeLeft: number;
+    duration: number;
+  } | null = null;
+  private globalBarkCd = 4.5;
+  private pairBondScanCd = 1.2;
+  private pairHeartSprites: Phaser.GameObjects.Image[] = [];
   private pondFishShadows: { angle: number; rx: number; ry: number; speed: number; color: number }[] = [];
   private unsubStore?: () => void;
 
@@ -301,6 +320,10 @@ export class GardenScene extends Phaser.Scene {
       color: i % 2 === 0 ? 0xffc6dc : 0xffe2ee,
     }));
     this.swayTrees = [];
+    this.activeBark = null;
+    this.globalBarkCd = 4.5;
+    this.pairBondScanCd = 1.2;
+    this.pairHeartSprites = [];
     this.zoneBtn = null;
     this.currentZone = 'meadow';
     this.zoomLevel = 1;
@@ -381,6 +404,8 @@ export class GardenScene extends Phaser.Scene {
     this.unsubStore = store.subscribe(() => this.refreshHud());
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubStore?.();
+      this.clearActiveBark();
+      this.pairHeartSprites = [];
       this.touchControls?.destroy();
       this.events.off(Phaser.Scenes.Events.POST_UPDATE, this.syncCameraLayers, this);
       sound.setRainAmbience(false);
@@ -576,6 +601,17 @@ export class GardenScene extends Phaser.Scene {
         store.state.settings.touchControls = mode;
         if (mode === 'on') this.lastInputWasKeyboard = false;
         this.syncTouchControlsVisibility();
+      },
+      showDemoBark: (breedId?: CatBreedId, ctx?: CatBarkContext) => {
+        const target =
+          (breedId ? this.actors.find((a) => a.breedId === breedId) : undefined) ??
+          this.actors.find((a) => a.isHero) ??
+          this.actors[0];
+        if (!target) return;
+        target.sleeping = false;
+        target.emoteTimer = 0;
+        target.emoteImg.setVisible(false);
+        this.showCatBark(target, ctx);
       },
     };
   }
@@ -934,21 +970,22 @@ export class GardenScene extends Phaser.Scene {
             [486, 128, 16], [536, 144, 16], [586, 150, 16], [644, 152, 16], [696, 152, 15],
             [758, 154, 15], [818, 158, 15], [854, 186, 15],
           ],
-          // Original NW south fork + extension down to SW Cottage Hill!
+          // Original NW south fork + graceful S-curve wrapping WEST of Cat Cottage to front stepping-stone patio!
           [
             [204, 102, 15], [198, 134, 15], [208, 168, 15], [228, 198, 14], [268, 206, 13],
           ],
           [
-            [224, 198, 14], [222, 246, 14], [220, 298, 15], [220, 356, 15], [220, 418, 16],
+            [224, 198, 14], [222, 246, 14], [218, 286, 14], [194, 314, 14],
+            [172, 348, 13], [166, 384, 13], [184, 414, 14], [220, 420, 16],
           ],
           // SW -> SE south sanctuary loop into Whispering Pines & Tide Cove
           [
             [220, 422, 15], [298, 430, 15], [388, 424, 15], [478, 418, 15],
             [562, 412, 15], [634, 410, 15], [690, 416, 14],
           ],
-          // NE -> SE east woodland path linking Orchard & Tide Cove
+          // NE -> SE east woodland path linking Orchard smoothly into Tide Cove north shoreline
           [
-            [834, 164, 14], [856, 224, 14], [852, 286, 14], [826, 338, 14],
+            [834, 164, 14], [856, 224, 14], [852, 286, 14], [826, 338, 14], [812, 370, 14],
           ],
         ];
 
@@ -1031,11 +1068,12 @@ export class GardenScene extends Phaser.Scene {
           }
         }
 
-        // SW Cozy Cat Cottage cobblestone doorstep patio & stepping stones
+        // SW Cozy Cat Cottage cobblestone doorstep patio & west-curved stepping stones
         const stones: readonly [number, number, number, number][] = [
           [194, 386, 14, 7], [210, 387, 16, 7], [228, 386, 14, 7],
           [202, 396, 14, 6], [219, 397, 15, 6], [211, 407, 16, 6],
-          [214, 417, 13, 5], [220, 260, 11, 5], [222, 276, 12, 5], [219, 292, 11, 5],
+          [214, 417, 13, 5], [170, 398, 11, 5], [186, 410, 12, 5],
+          [220, 260, 11, 5], [216, 278, 12, 5], [205, 296, 11, 5],
         ];
         for (const [sx, sy, sw, sh] of stones) {
           ctx.fillStyle = '#2d2526';
@@ -1931,7 +1969,8 @@ export class GardenScene extends Phaser.Scene {
     this.addBiomeTree(52, 432, 0, 'sw_pine_0', true);
 
     if (hasExtra) {
-      for (const fx of [162, 276, 306]) {
+      // Frame the west curve of the cottage footpath cleanly outside the trail edge (x=134)
+      for (const fx of [134, 276, 306]) {
         this.add.image(fx, 388, 'props_extra', 3).setOrigin(0.5, 0.85).setDepth(388);
       }
       // Cottage mailbox with rotating postcards
@@ -1955,10 +1994,10 @@ export class GardenScene extends Phaser.Scene {
       swMail.on('pointerup', triggerSwMail);
       this.interactiveProps.push({ x: 264, y: 410, trigger: triggerSwMail });
 
-      // Decorative flower barrel accent beside cottage porch (if decor_2 loaded)
+      // Decorative flower barrel accent tucked snugly beside cottage porch clear of west footpath
       if (this.textures.exists('decor_2')) {
-        this.add.ellipse(178, 398, 20, 6, 0x141a12, 0.3).setDepth(2);
-        this.add.image(178, 396, 'decor_2', 4).setOrigin(0.5, 0.91).setDepth(396);
+        this.add.ellipse(185, 394, 20, 6, 0x141a12, 0.3).setDepth(2);
+        this.add.image(185, 392, 'decor_2', 4).setOrigin(0.5, 0.91).setDepth(392);
       }
       const swMush = this.add
         .image(344, 470, 'props_extra', 2)
@@ -2287,6 +2326,54 @@ export class GardenScene extends Phaser.Scene {
         }
       });
       this.critters.push(duckCritter);
+
+      // 1 adorable yellow baby duckling trailing gently behind NW pond duck on safe northern open water!
+      if (hasExtra) {
+        const nwLag = 0.48;
+        const p = duckCritter.phase - nwLag;
+        const dlX = duckCritter.baseX + Math.cos(p) * duckCritter.orbitRx;
+        const dlY = duckCritter.baseY + Math.sin(p) * duckCritter.orbitRy;
+        const dlImg = this.add
+          .image(Math.round(dlX), Math.round(dlY), 'critters_extra', 0)
+          .setOrigin(0.5, 0.76)
+          .setDepth(Math.round(dlY) + 1)
+          .setInteractive({ useHandCursor: true });
+        const nwDuckling: WildlifeCritter = {
+          kind: 'duckling',
+          sheet: 'critters_extra',
+          rowStride: 4,
+          col: 0,
+          img: dlImg,
+          baseX: duckCritter.baseX,
+          baseY: duckCritter.baseY,
+          x: dlX,
+          y: dlY,
+          phase: nwLag,
+          speed: duckCritter.speed,
+          animRate: 4.5,
+          orbitRx: duckCritter.orbitRx,
+          orbitRy: duckCritter.orbitRy,
+          rippleTimer: 1.0,
+          zipTimer: 0,
+          targetX: dlX,
+          targetY: dlY,
+          followCritter: duckCritter,
+        };
+        dlImg.on('pointerup', () => {
+          if (this.photoModeActive || this.modals.isOpen() || this.panDidDrag) return;
+          sound.koiSplash();
+          this.ripples.push({ x: nwDuckling.x, y: nwDuckling.y + 3, r: 1.5, maxR: 12, alpha: 0.78 });
+          this.shakeProp(dlImg, 1);
+          spawnParticleBurst(this, nwDuckling.x, nwDuckling.y - 6, 0, 2, 0xffe478, 14, Math.round(nwDuckling.y) + 8);
+          if (this.tryPropCooldown('pond_duckling_nw', 6)) {
+            store.addCoins(2);
+            sound.coin();
+            const lbl = store.state.settings.lang === 'vi' ? 'Chíp chíp! +2g' : 'Peep! +2g';
+            spawnFloatingText(this, nwDuckling.x, nwDuckling.y - 12, lbl, '#fff4b8', 7);
+          }
+        });
+        this.critters.push(nwDuckling);
+      }
 
       // SE Tide Cove paddling Mother Duck (col 5) + 2 tiny Yellow Baby Ducklings trailing behind her!
       const coveDuckPhase = 0.6;
@@ -2893,6 +2980,7 @@ export class GardenScene extends Phaser.Scene {
     // Remove actors no longer owned (e.g., reset)
     this.actors = this.actors.filter((a) => {
       if (!owned.includes(a.breedId)) {
+        if (this.activeBark?.actor === a) this.clearActiveBark();
         a.rig.container.destroy(true);
         a.emoteImg.destroy();
         a.zzzTxt.destroy();
@@ -2944,6 +3032,13 @@ export class GardenScene extends Phaser.Scene {
           emoteImg,
           emoteTimer: 0,
           idleEmoteCd: 4 + Math.random() * 5,
+          idlePose: 'none',
+          idlePoseT: 0,
+          idlePoseDur: 0,
+          idlePoseCd: 4.5 + i * 1.4 + Math.random() * 5,
+          idleBlinkT: 0,
+          idleBlinkCd: 2.6 + i * 0.9 + Math.random() * 3.4,
+          barkCd: 8 + i * 2.2 + Math.random() * 7,
           hopPhase: Math.random() * Math.PI * 2,
           zzzTxt,
         };
@@ -2962,6 +3057,7 @@ export class GardenScene extends Phaser.Scene {
 
   private handlePetCat(actor: GardenCatActor): void {
     actor.sleeping = false;
+    actor.idlePose = 'none';
     actor.rig.squash(1.26, 0.78);
     this.showEmote(actor, 0, 2.0);
     sound.meow();
@@ -2978,6 +3074,11 @@ export class GardenScene extends Phaser.Scene {
       res.coinBonus > 1 ? '#ffd54a' : '#ffb8d0',
       7,
     );
+    if (!this.photoModeActive && !this.modals.isOpen()) {
+      this.globalBarkCd = 4.5;
+      actor.barkCd = 9 + Math.random() * 6;
+      this.showCatBark(actor);
+    }
   }
 
   private buildAtmosphere(): void {
@@ -3127,13 +3228,14 @@ export class GardenScene extends Phaser.Scene {
       return obj;
     };
 
-    // KG-104: Top compact 9-slice walnut brass resource pill (6..220; bento icon at x=206!)
+    // KG-104 + KG-140: Exact BMFont-measured 8-element top bar (6..474, 2px gaps, 0px overflow in EN & VI!)
+    // [res 6..170] [HOP 172..210] [GRILL 212..270] [CAM 272..300] [WEATHER 302..368] [MOOD 370..418] [⚙ 420..440] [MENU 442..474]
     const useNs = this.textures.exists('ui_frames') && this.game.renderer.type === Phaser.WEBGL;
     if (useNs) {
-      track(makeNineSlicePanel(this, 6, 4, 214, 20, 0, 900));
+      track(makeNineSlicePanel(this, 6, 4, 164, 20, 0, 900));
     } else {
       const topG = track(this.add.graphics().setDepth(900));
-      drawWoodPanel(topG, 6, 4, 214, 20, 0x2c1d24, 0x8f5d38, 0.94);
+      drawWoodPanel(topG, 6, 4, 164, 20, 0x2c1d24, 0x8f5d38, 0.94);
     }
 
     track(this.add.image(18, 14, 'icons', 0).setDepth(905).setScale(0.78));
@@ -3146,9 +3248,9 @@ export class GardenScene extends Phaser.Scene {
       }),
     );
 
-    track(this.add.image(86, 14, 'icons', 1).setDepth(905).setScale(0.78));
+    track(this.add.image(72, 14, 'icons', 1).setDepth(905).setScale(0.78));
     this.fishTxt = track(
-      makePixelText(this, 96, 13, '0', {
+      makePixelText(this, 81, 13, '0', {
         color: '#9ce8f0',
         originX: 0,
         originY: 0.5,
@@ -3156,9 +3258,9 @@ export class GardenScene extends Phaser.Scene {
       }),
     );
 
-    track(this.add.image(140, 14, 'icons', 2).setDepth(905).setScale(0.78));
+    track(this.add.image(109, 14, 'icons', 2).setDepth(905).setScale(0.78));
     this.squadTxt = track(
-      makePixelText(this, 150, 13, '1/7', {
+      makePixelText(this, 118, 13, `1/${CAT_BREEDS.length}`, {
         color: '#ffb8d0',
         originX: 0,
         originY: 0.5,
@@ -3175,15 +3277,34 @@ export class GardenScene extends Phaser.Scene {
             : store.state.activeBento.kind === 'soup'
               ? 1
               : 0;
-      track(this.add.image(206, 14, 'bento_icons', bFrame).setDepth(906).setScale(0.88));
+      track(this.add.image(157, 14, 'bento_icons', bFrame).setDepth(906).setScale(0.88));
     }
 
-    // Quick top-bar Fish Grill mini-game #3 entrance pill (223..275)
-    track(
+    // Mini-Game #4: Lily-Pad Hop entrance pill (172..210 — native 13px 'HOP' 19px / 'NHẢY' 25px inside w=38!)
+    const hopBtn = track(
       makeWoodButton(this, {
-        x: 249,
+        x: 191,
         y: 14,
-        w: 52,
+        w: 38,
+        h: 18,
+        label: t(lang, 'hopBtn'),
+        fontSize: 5,
+        fillHex: 0x2d6e4e,
+        hoverHex: 0x3b8c64,
+        borderHex: 0x9ce37a,
+        textColor: '#f6ffea',
+        depth: 905,
+        onClick: () => transitionToScene(this, 'LilyHopScene', {}, 'iris'),
+      }),
+    );
+    this.expandButtonHitbox(hopBtn, 38, 26, 2);
+
+    // Quick top-bar Fish Grill mini-game #3 entrance pill (212..270 — w=58 fits 'GRILL' 27px & 'NƯỚNG' 35px + icon!)
+    const grillBtn = track(
+      makeWoodButton(this, {
+        x: 241,
+        y: 14,
+        w: 58,
         h: 18,
         label: t(lang, 'grillBtn'),
         fontSize: 5,
@@ -3195,13 +3316,14 @@ export class GardenScene extends Phaser.Scene {
         onClick: () => transitionToScene(this, 'GrillScene', {}, 'bayer'),
       }),
     );
+    this.expandButtonHitbox(grillBtn, 58, 26, 2);
 
-    // Compact Cozy Photo Mode [P] toggle button (277..303 — enlarged >= 26x26 touch hitbox, 0 overlap!)
+    // Compact Cozy Photo Mode [P] toggle button (272..300 — 'CAM'/'ẢNH' 19px inside w=28, 28x26 touch hitbox!)
     const camBtn = track(
       makeWoodButton(this, {
-        x: 290,
+        x: 286,
         y: 14,
-        w: 26,
+        w: 28,
         h: 18,
         label: lang === 'vi' ? 'ẢNH' : 'CAM',
         fontSize: 4.5,
@@ -3213,14 +3335,14 @@ export class GardenScene extends Phaser.Scene {
         onClick: () => this.setPhotoMode(true),
       }),
     );
-    this.expandButtonHitbox(camBtn, 26, 26, 2);
+    this.expandButtonHitbox(camBtn, 28, 26, 2);
 
-    // Quick top-right buttons: Weather + Sky mood + Config Gear + Menu (zero icon overlap!)
+    // Weather pill (302..368 — w=66 gives clean padding even for VI 'TRỜI QUANG' 58px!)
     track(
       makeWoodButton(this, {
-        x: 334,
+        x: 335,
         y: 14,
-        w: 58,
+        w: 66,
         h: 18,
         label: '',
         fontSize: 5,
@@ -3235,7 +3357,7 @@ export class GardenScene extends Phaser.Scene {
       }),
     );
     this.weatherBtnTxt = track(
-      makePixelText(this, 334, 13, getWeatherLabel(store.state.settings.weather, lang).toUpperCase(), {
+      makePixelText(this, 335, 13, getWeatherLabel(store.state.settings.weather, lang).toUpperCase(), {
         color: '#fff5db',
         originX: 0.5,
         originY: 0.5,
@@ -3244,11 +3366,12 @@ export class GardenScene extends Phaser.Scene {
       }),
     );
 
+    // Sky mood pill (370..418 — w=48 fits 'SUNSET' 36px, 'CHIỀU' 29px, 'SÁNG' 25px & 'TỰ ĐỘNG' 43px!)
     track(
       makeWoodButton(this, {
-        x: 392,
+        x: 394,
         y: 14,
-        w: 52,
+        w: 48,
         h: 18,
         label: '',
         fontSize: 5,
@@ -3264,7 +3387,7 @@ export class GardenScene extends Phaser.Scene {
       }),
     );
     this.moodBtnTxt = track(
-      makePixelText(this, 392, 13, this.getMoodLabel(lang), {
+      makePixelText(this, 394, 13, this.getMoodLabel(lang), {
         color: '#ffe794',
         originX: 0.5,
         originY: 0.5,
@@ -3481,6 +3604,12 @@ export class GardenScene extends Phaser.Scene {
     if (this.petMeTag?.active) {
       this.petMeTag.setVisible(!active);
     }
+    if (active) {
+      this.clearActiveBark();
+      for (const h of this.pairHeartSprites) {
+        if (h.active) h.setVisible(false);
+      }
+    }
     setAchievementToastsVisible(this, !active);
     this.syncTouchControlsVisibility();
 
@@ -3643,7 +3772,7 @@ export class GardenScene extends Phaser.Scene {
     if (!this.coinTxt?.active) return;
     const lang = store.state.settings.lang;
     this.coinTxt.setText(`${store.state.coins}g`);
-    fitPixelText(this.coinTxt, 50);
+    fitPixelText(this.coinTxt, 39);
     this.fishTxt.setText(`${totalBagFishCount(store.state)}`);
     this.squadTxt.setText(`${store.state.ownedCats.length}/${CAT_BREEDS.length}`);
 
@@ -3666,11 +3795,11 @@ export class GardenScene extends Phaser.Scene {
 
     if (this.weatherBtnTxt?.active) {
       this.weatherBtnTxt.setText(getWeatherLabel(store.state.settings.weather, lang).toUpperCase());
-      fitPixelText(this.weatherBtnTxt, 52);
+      fitPixelText(this.weatherBtnTxt, 60);
     }
     if (this.moodBtnTxt?.active) {
       this.moodBtnTxt.setText(this.getMoodLabel(lang));
-      fitPixelText(this.moodBtnTxt, 46);
+      fitPixelText(this.moodBtnTxt, 44);
     }
     this.touchControls?.setActionLabel(t(lang, 'petAction'));
     this.syncTouchControlsVisibility();
@@ -4176,30 +4305,136 @@ export class GardenScene extends Phaser.Scene {
       a.animTimer += dt;
       const speed = Math.hypot(a.vx, a.vy);
       let hopY = 0;
+      let rigScaleX = 1;
+      let rigScaleY = 1;
+      let rigAngle = 0;
+
       if (a.sleeping) {
+        a.idlePose = 'none';
         a.rig.setFrame(5);
+        const sleepBreath = Math.sin(tSec * 1.8 + a.hopPhase);
+        rigScaleX = 1 + sleepBreath * 0.03;
+        rigScaleY = 1 - sleepBreath * 0.035;
         a.zzzTxt.setVisible(true);
         a.zzzTxt.setPosition(Math.round(a.x + 8), Math.round(a.y - 18 + Math.sin(tSec * 2.5) * 2));
         a.zzzTxt.setDepth(Math.min(612, Math.round(a.y) + 75));
       } else {
         a.zzzTxt.setVisible(false);
         if (speed > 4) {
-          // 4-step bouncy pixel trot (walk0, walk0+hop, walk1, walk1+hop)
+          a.idlePose = 'none';
+          // 4-step bouncy pixel trot (walk0, walk0+hop, walk1, walk1+hop) + playful hop near butterflies!
           const step4 = Math.floor(a.animTimer * 10) % 4;
           a.rig.setFrame(step4 < 2 ? 2 : 3);
-          hopY = step4 % 2 === 1 ? -1.5 : 0;
+          const nearButterfly = this.critters.some(
+            (c) => c.kind === 'butterfly' && Math.hypot(c.x - a.x, c.y - (a.y - 12)) <= 28,
+          );
+          hopY = step4 % 2 === 1 ? (nearButterfly ? -3.0 : -1.5) : 0;
         } else {
-          a.rig.setFrame(Math.floor(a.animTimer * 2.2) % 2);
+          // Cozy staggered idle micro-life: rhythmic breathing, eye-blink dip, stretch bow, ear-twitch, biscuit-knead!
+          const breath = Math.sin(tSec * 2.2 + a.hopPhase);
+          rigScaleX = 1 + breath * 0.02;
+          rigScaleY = 1 + (0.5 - 0.5 * breath) * 0.03;
+
+          let frameCol = Math.floor(a.animTimer * 2.2) % 2;
+
+          // Subtle natural eye-blink (skip when cat wears full-visor knight helm!)
+          const hatId = store.state.cats[a.breedId]?.hatId ?? 'none';
+          const hasFullVisor = hatId === 'knight_helm';
+          if (!hasFullVisor) {
+            if (a.idleBlinkT > 0) {
+              a.idleBlinkT = Math.max(0, a.idleBlinkT - dt);
+              frameCol = 1;
+              rigScaleY *= 0.97;
+            } else {
+              a.idleBlinkCd -= dt;
+              if (a.idleBlinkCd <= 0) {
+                a.idleBlinkT = 0.12;
+                a.idleBlinkCd = 2.6 + Math.random() * 3.2;
+              }
+            }
+          }
+
+          // Active idle micro-pose or pick next staggered pose
+          if (a.idlePose !== 'none') {
+            a.idlePoseT += dt;
+            const prog = Math.min(1, a.idlePoseT / Math.max(0.01, a.idlePoseDur));
+            const dir = a.facingRight ? 1 : -1;
+            if (a.idlePose === 'stretch') {
+              const env = Math.sin(prog * Math.PI);
+              rigScaleX = 1 + 0.12 * env;
+              rigScaleY = 1 - 0.12 * env;
+              rigAngle = dir * 1.6 * env;
+              frameCol = 0;
+            } else if (a.idlePose === 'twitch') {
+              rigAngle = dir * Math.sin(prog * Math.PI * 2) * 3.0;
+            } else if (a.idlePose === 'knead') {
+              const pat = Math.sin(prog * Math.PI * 6);
+              rigScaleX = 1 + pat * 0.04;
+              rigScaleY = 1 - pat * 0.04;
+              hopY = -Math.max(0, pat) * 0.8;
+              frameCol = pat > 0 ? 1 : 0;
+            }
+            if (a.idlePoseT >= a.idlePoseDur) {
+              a.idlePose = 'none';
+              a.idlePoseCd = 4.0 + Math.random() * 3.2;
+            }
+          } else {
+            a.idlePoseCd -= dt;
+            if (a.idlePoseCd <= 0) {
+              // Cozy chance to curl into a sleepy nap when loafing beside cushion/hammock/picnic_blanket/swing_bench!
+              const nearNapDecor = !a.isHero && this.isNearNapDecor(a.x, a.y, 32);
+              const roll = Math.random();
+              if (nearNapDecor && roll < 0.48) {
+                a.sleeping = true;
+                a.aiTimer = Math.max(a.aiTimer, 3.8 + Math.random() * 3.2);
+                a.idlePoseCd = 5.0 + Math.random() * 4.0;
+              } else if (roll < 0.36) {
+                a.idlePose = 'stretch';
+                a.idlePoseT = 0;
+                a.idlePoseDur = 0.55;
+              } else if (roll < 0.72) {
+                a.idlePose = 'twitch';
+                a.idlePoseT = 0;
+                a.idlePoseDur = 0.4;
+              } else {
+                a.idlePose = 'knead';
+                a.idlePoseT = 0;
+                a.idlePoseDur = 1.05;
+              }
+            }
+          }
+
+          a.rig.setFrame(frameCol);
+
           // Occasional spontaneous cozy emote speech bubble!
           a.idleEmoteCd -= dt;
-          if (a.idleEmoteCd <= 0 && a.emoteTimer <= 0) {
+          if (a.idleEmoteCd <= 0 && a.emoteTimer <= 0 && this.activeBark?.actor !== a) {
             a.idleEmoteCd = 7 + Math.random() * 9;
             const bagEmpty = totalBagFishCount(store.state) === 0;
             const choices = bagEmpty ? [1, 2, 5, 3] : [2, 0, 5, 3];
             this.showEmote(a, choices[Math.floor(Math.random() * choices.length)], 2.2);
           }
+
+          // Bilingual reactive idle speech bark (at most 1 active bark at once, >= 4.5s initial calm, hidden in Photo Mode!)
+          a.barkCd -= dt;
+          if (
+            a.barkCd <= 0 &&
+            this.globalBarkCd <= 0 &&
+            !this.activeBark &&
+            !this.photoModeActive &&
+            !modalOpen &&
+            a.emoteTimer <= 0 &&
+            !this.petMeTag?.visible
+          ) {
+            a.barkCd = 8 + Math.random() * 7;
+            this.globalBarkCd = 5.5 + Math.random() * 4.0;
+            this.showCatBark(a);
+          }
         }
       }
+
+      a.rig.container.setScale(rigScaleX, rigScaleY);
+      a.rig.container.setAngle(rigAngle);
 
       // Position emote speech bubble cleanly above cat's hat
       if (a.emoteTimer > 0) {
@@ -4253,6 +4488,10 @@ export class GardenScene extends Phaser.Scene {
 
       pushers.push({ x: a.x, y: a.y, vx: a.vx, vy: a.vy, radius: 19 });
     }
+
+    // Update single serene reactive cat bark bubble & double-heart pair-bond emotes
+    this.stepActiveBark(dt, modalOpen);
+    this.stepPairBondEmotes(dt, modalOpen);
 
     // Step SpriteCook interactive Y-sorted tall grass (amplified by dynamic weather wind!)
     const windMult = getWeatherWindMultiplier(store.state.settings.weather);
@@ -4491,6 +4730,216 @@ export class GardenScene extends Phaser.Scene {
     const seenZone = getZoneAtPoint(scrollX + VIEW_W * 0.5, scrollY + VIEW_H * 0.5);
     if (seenZone !== this.currentZone) {
       this.updateZoneBadge(seenZone);
+    }
+  }
+
+  private isNearNapDecor(x: number, y: number, radius: number): boolean {
+    for (const dn of this.decorNodes) {
+      const def = DECOR_MAP[dn.id];
+      if (!def) continue;
+      if (
+        def.interaction === 'nap' ||
+        dn.id === 'cushion' ||
+        dn.id === 'hammock' ||
+        dn.id === 'picnic_blanket' ||
+        dn.id === 'swing_bench'
+      ) {
+        if (Math.hypot(dn.x - x, dn.y - y) <= radius) return true;
+      }
+    }
+    return false;
+  }
+
+  private resolveBarkContext(actor: GardenCatActor): CatBarkContext {
+    const weather = store.state.settings.weather;
+    if (weather === 'drizzle') return 'drizzle';
+    if (weather === 'petals') return 'petals';
+    if (this.lastActiveMood === 'night') return 'night';
+    for (const other of this.actors) {
+      if (other === actor) continue;
+      if (Math.hypot(other.x - actor.x, other.y - actor.y) <= 72 && areBondedPair(actor.breedId, other.breedId)) {
+        return 'buddy';
+      }
+    }
+    return Math.random() < 0.5 ? 'clear' : 'idle';
+  }
+
+  private clearActiveBark(): void {
+    if (!this.activeBark) return;
+    if (this.activeBark.box.active) {
+      this.tweens.killTweensOf(this.activeBark.box);
+      this.activeBark.box.destroy(true);
+    }
+    this.activeBark = null;
+  }
+
+  private showCatBark(actor: GardenCatActor, forcedCtx?: CatBarkContext): void {
+    if (this.photoModeActive || this.modals?.isOpen()) return;
+    this.clearActiveBark();
+    // Prevent heart/sleep emote icon from drawing on top of the speech bark text
+    actor.emoteTimer = 0;
+    actor.emoteImg.setVisible(false);
+    // Hide overlapping head emote bubble so ♥ never covers the middle of the speech text
+    actor.emoteTimer = 0;
+    actor.emoteImg.setVisible(false);
+
+    const lang = store.state.settings.lang;
+    const ctx = forcedCtx ?? this.resolveBarkContext(actor);
+    const rawLine = pickCatBark(actor.breedId, lang, ctx, actor.lastBark);
+    actor.lastBark = rawLine;
+
+    // Exact native 13px pixel_sm_outline, letterSpacing 0, world-camera depth strictly < 850
+    const txt = makePixelText(this, 0, -1, sanitizePixelText(rawLine), {
+      font: 'pixel_sm_outline',
+      size: 13,
+      color: '#fff8e6',
+      originX: 0.5,
+      originY: 0.5,
+      align: 'center',
+    });
+    const tw = Math.max(24, Math.ceil(txt.getTextBounds(false).local.width));
+    const pw = tw + 12;
+    const ph = 16;
+    const hw = Math.ceil(pw / 2);
+    const hh = Math.ceil(ph / 2);
+
+    const bg = this.add.graphics();
+    // Subtle drop shadow
+    bg.fillStyle(0x120c16, 0.42);
+    bg.fillRect(-hw + 2, -hh + 2, pw - 2, ph);
+    // Dark ink rounded pixel bubble outline
+    bg.fillStyle(0x1c1420, 0.96);
+    bg.fillRect(-hw + 1, -hh, pw - 2, ph);
+    bg.fillRect(-hw, -hh + 1, pw, ph - 2);
+    // Warm brass-wood inner bevel rim
+    bg.fillStyle(0xb8864b, 0.96);
+    bg.fillRect(-hw + 1, -hh + 1, pw - 2, ph - 2);
+    // Cozy walnut interior for crisp outlined cream pixel text contrast
+    bg.fillStyle(0x2d1e28, 0.95);
+    bg.fillRect(-hw + 2, -hh + 2, pw - 4, ph - 4);
+    // Tiny downward pointer tail anchored above cat's ears
+    bg.fillStyle(0x1c1420, 0.96);
+    bg.fillRect(-2, hh, 4, 2);
+    bg.fillRect(-1, hh + 2, 2, 1);
+    bg.fillStyle(0x2d1e28, 0.95);
+    bg.fillRect(-1, hh - 1, 2, 2);
+
+    const bx = Phaser.Math.Clamp(Math.round(actor.x), hw + 6, SANCTUARY_W - hw - 6);
+    const by = Math.max(16, Math.round(actor.y - 38));
+    const depth = 825;
+    const box = this.add.container(bx, by, [bg, txt]).setDepth(depth);
+    box.setScale(0.76).setAlpha(0);
+    this.tweens.add({
+      targets: box,
+      scaleX: 1,
+      scaleY: 1,
+      alpha: 1,
+      duration: 160,
+      ease: 'Back.Out',
+    });
+
+    this.activeBark = {
+      actor,
+      box,
+      halfW: hw,
+      timeLeft: 2.6,
+      duration: 2.6,
+    };
+  }
+
+  private stepActiveBark(dt: number, modalOpen: boolean): void {
+    if (this.globalBarkCd > 0) {
+      this.globalBarkCd = Math.max(0, this.globalBarkCd - dt);
+    }
+    if (!this.activeBark) return;
+
+    const ab = this.activeBark;
+    if (this.photoModeActive || modalOpen || !ab.box.active) {
+      ab.box.setVisible(false);
+      if (this.photoModeActive) this.clearActiveBark();
+      return;
+    }
+
+    ab.box.setVisible(true);
+    ab.timeLeft -= dt;
+    if (ab.timeLeft <= 0) {
+      this.clearActiveBark();
+      return;
+    }
+
+    const elapsedFrac = 1 - ab.timeLeft / ab.duration;
+    const driftY = elapsedFrac * 4; // gentle upward float by 4px over 2.6s
+    const bx = Phaser.Math.Clamp(Math.round(ab.actor.x), ab.halfW + 6, SANCTUARY_W - ab.halfW - 6);
+    const by = Math.max(14, Math.round(ab.actor.y - 38 - driftY));
+    ab.box.setPosition(bx, by);
+    ab.box.setDepth(Math.min(820, Math.round(ab.actor.y) + 38));
+    if (ab.timeLeft < 0.36) {
+      ab.box.setAlpha(Math.max(0, ab.timeLeft / 0.36));
+    }
+  }
+
+  private stepPairBondEmotes(dt: number, modalOpen: boolean): void {
+    if (this.photoModeActive || modalOpen || this.actors.length < 2) return;
+    this.pairBondScanCd -= dt;
+    if (this.pairBondScanCd > 0) return;
+    this.pairBondScanCd = 0.65;
+
+    for (let i = 0; i < this.actors.length; i++) {
+      const a = this.actors[i];
+      for (let j = i + 1; j < this.actors.length; j++) {
+        const b = this.actors[j];
+        const bond = areBondedPair(a.breedId, b.breedId);
+        if (!bond) continue;
+        if (Math.hypot(a.x - b.x, a.y - b.y) > 72) continue;
+        if (!this.tryPropCooldown(`pair_bond_${bond.id}`, 9.5)) continue;
+
+        const mx = Math.round((a.x + b.x) * 0.5);
+        const my = Math.round(Math.min(a.y, b.y) - 24);
+        const depth = Math.min(815, Math.round(Math.max(a.y, b.y)) + 44);
+
+        // Twin bouncing rose & gold pixel hearts between bonded buddies!
+        if (this.textures.exists('particles')) {
+          const tints = [0xff7da8, 0xffe478];
+          tints.forEach((tint, idx) => {
+            const ox = idx === 0 ? -6 : 6;
+            const heart = this.add
+              .image(mx + ox, my + idx * 2, 'particles', 0)
+              .setTint(tint)
+              .setDepth(depth)
+              .setScale(0.5);
+            this.pairHeartSprites.push(heart);
+            this.tweens.add({
+              targets: heart,
+              y: my - 16 - idx * 3,
+              scaleX: 1.05,
+              scaleY: 1.05,
+              duration: 280,
+              ease: 'Back.Out',
+              onComplete: () => {
+                if (!heart.active) return;
+                this.tweens.add({
+                  targets: heart,
+                  y: heart.y - 8,
+                  alpha: 0,
+                  scaleX: 0.7,
+                  scaleY: 0.7,
+                  duration: 620,
+                  ease: 'Quad.Out',
+                  onComplete: () => {
+                    const idxRm = this.pairHeartSprites.indexOf(heart);
+                    if (idxRm >= 0) this.pairHeartSprites.splice(idxRm, 1);
+                    heart.destroy();
+                  },
+                });
+              },
+            });
+          });
+        }
+        spawnParticleBurst(this, mx, my - 2, 2, 4, 0xffe478, 18, depth - 1);
+        if (a.emoteTimer <= 0 && this.activeBark?.actor !== a) this.showEmote(a, 0, 1.8);
+        if (b.emoteTimer <= 0 && this.activeBark?.actor !== b) this.showEmote(b, 0, 1.8);
+        return; // emit at most 1 pair burst per scan tick to keep the glade serene
+      }
     }
   }
 }

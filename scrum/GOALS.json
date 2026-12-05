@@ -2,9 +2,9 @@
   "project": "kitty-garden",
   "title": "Kitty Garden: Whiskers & Waves",
   "repository": "https://github.com/hoanganhminh/kitty-garden.git",
-  "version": "0.13.0",
-  "currentSprint": 14,
-  "totalSprintsPlanned": 18,
+  "version": "0.14.0",
+  "currentSprint": 15,
+  "totalSprintsPlanned": 24,
   "autoEvolveThreshold": 25,
   "goals": [
     {
@@ -185,7 +185,7 @@
       "id": "GOAL-14",
       "sprint": 14,
       "name": "Mini-Game #4 (Lily Pad Hop), Cat Pair Friendship Synergies & Eye-Blink / Tail-Swish Multi-Frame Animations",
-      "status": "pending",
+      "status": "done",
       "criteria": [
         "Playable Mini-Game #4 (Lily Pad Hop) with pure lilyHopSim logic, koi boost pads, dragonfly combos, touch/keyboard play, S/A/B/C ranks & saved best score",
         "Cat Friendship Pair Synergy buffs active in BattleScene with double-heart Garden emotes & Cats modal buddy tooltips",
@@ -243,6 +243,84 @@
         "Optional dynamic Discord Embedded App SDK hook inside PlatformAdapter.ts with zero web bundle bloat",
         "Tauri Steam & mobile Capacitor release templates documented in docs/PUBLISHING.md",
         "Full HD multi-biome showcase trailer GIF, v1.5.0 QA regression (0 errors, legacy save migration) & auto-evolve GOAL-19+ toward v2.0.0"
+      ]
+    },
+    {
+      "id": "GOAL-19",
+      "sprint": 19,
+      "name": "Cozy Cat Cottage Interior Decorator",
+      "status": "pending",
+      "criteria": [
+        "Walkable glowing cat cottage door in GardenScene transitioning via PixelTransition into a warm timber-framed indoor CottageScene (480x270) and back cleanly",
+        "Swappable wallpapers, wood/tatami floorings & woven rugs persisted via pure cottageLayout.ts save state",
+        "12+ placeable interactive indoor furniture props (kotatsu table, tiered cat tree, crackling fireplace, bookshelf, glowing koi aquarium, tea stove, framed Polaroids & Fishdex plaque) with drag/flip & autonomous cat napping AI",
+        "Live bay window mirroring outdoor time-of-day & dynamic weather (clear/breeze/petals/drizzle/snow) with muffled indoor rain and hearth ambience",
+        "Bilingual EN/VI Decorator drawer, Vitest cottageLayout unit tests & Playwright cottage screenshot verification (0 errors)"
+      ]
+    },
+    {
+      "id": "GOAL-20",
+      "sprint": 20,
+      "name": "Crystal Cavern Expedition & Relic Mining",
+      "status": "pending",
+      "criteria": [
+        "Playable side-view underground CavernScene beneath Pine Cove with seamless mod-480 glowing amethyst/jade crystal parallax & lantern-moth ambience",
+        "Pure cavernSim.ts stamina-paced mining & timing-ring pickaxe loop harvesting sparkling ore veins (quartz, jade, amethyst, star-gold) with sleepy mole cameos, gem-forge weapon elemental enchanting & gentle warp-home keeping all loot",
+        "Dynamic circular headlamp beam lighting, headlamp/miner cat hats & 4 upgradeable cozy pickaxes with harmonic crystal chime SFX",
+        "12 collectible underground Museum Relics with witty EN/VI lore displayed in a Sanctuary Relic Shelf granting mild passive garden, fishing & battle perks",
+        "Vitest tests for cavernSim.ts & relic perk stacking, additive save migration & Playwright cavern capture"
+      ]
+    },
+    {
+      "id": "GOAL-21",
+      "sprint": 21,
+      "name": "Mini-Game #5: Paper Boat Regatta & Bonsai Trim",
+      "status": "pending",
+      "criteria": [
+        "Playable Paper Boat Regatta mini-game (regattaSim.ts + RegattaScene.ts) racing folded origami boats down the orchard koi brook avoiding lotus swirls with ripple boosts, 4 hull skins & S/A/B/C ranks",
+        "Playable Zen Bonsai Trim mini-game (bonsaiSim.ts + BonsaiScene.ts) with relaxing pixel twig pruning & leaf misting across 4 seasonal species yielding blossoms & bonus coins",
+        "Unlocked origami boats floatable on the Garden pond & saved trimmed bonsai pots displayable inside CottageScene / Garden",
+        "Touch, mouse & keyboard controls with soothing brook/clipper SFX in SoundEngine.ts & Daily Quest integration",
+        "Vitest unit tests covering regatta swirl/boost physics and bonsai balance/bloom scoring"
+      ]
+    },
+    {
+      "id": "GOAL-22",
+      "sprint": 22,
+      "name": "Kitten Nursery, Playful Traits & Sanctuary Festivals",
+      "status": "pending",
+      "criteria": [
+        "Adoptable miniature 16x16 pixel kittens (kittens_sheet.png) with 6 combinable coat/ear/stripe genetics inherited from pair-bonded cats, milk-bowl care, nursery pillows & bouncy hop, pounce & curled-nap animations",
+        "Pure kittenTraits.ts playful perk traits (Lucky Paws, Nap Aura, Bubble Chaser, Sunbeam Scout) with bilingual EN/VI bios & mentor-following AI in Garden & Cottage",
+        "Rotating evening Sanctuary Festivals (Lantern Night, Sakura Picnic, Harvest Moon) with rising sky lanterns, pond boats, checkered mats, golden moon reflections & warm string lights",
+        "Festival Calendar selector & commemorative cozy keepsake hats/props earned from light evening tasks",
+        "Additive save serialization for adopted kittens & festival keepsakes covered by Vitest & 0 console errors"
+      ]
+    },
+    {
+      "id": "GOAL-23",
+      "sprint": 23,
+      "name": "Photo Studio 2.0 (Stickers, Frames, Filters & Scrapbook Album)",
+      "status": "pending",
+      "criteria": [
+        "Upgraded Polaroid Photo Studio with 16 draggable/flippable pixel cat, fish & sparkle stickers snapped crisply to virtual coordinates",
+        "5 selectable vintage & cozy pixel borders (Classic Cream, Pressed Sakura, Walnut Brass, Starlight Stamp, Sunset Postcard) with bilingual EN/VI caption stamps",
+        "4 live cozy color-grade filters (Natural, Warm Sepia, Twilight Indigo, Sakura Pastel), optional snow-accumulation & golden autumn-mist GLSL weather shaders, plus nearest-neighbor 1x/1.5x/2x zoom crop framing",
+        "Persistent in-game Scrapbook Album modal storing up to 12 compressed snapshot thumbnails & metadata with pin, delete & full-resolution PNG download",
+        "Seamless support across GardenScene & CottageScene suppressing transient toasts/pointers during capture + Vitest scrapbook quota tests"
+      ]
+    },
+    {
+      "id": "GOAL-24",
+      "sprint": 24,
+      "name": "Weekly Challenge Arena, Hardcore Modifiers & Store-Launch v2.0 Polish",
+      "status": "pending",
+      "criteria": [
+        "Deterministic ISO-week seeded Challenge Arena (weeklyArena.ts) rotating playful/hardcore Battle modifiers with Bronze/Silver/Gold/Crown medals & reward claims",
+        "Mastery Prestige stars (1-5 stars) on cats, rods & chapters plus golden 100% Codex Crowns (Fishdex/Wardrobe/Decor/Campaign) & bilingual vanity titles without wiping saves",
+        "Full HTML5 Gamepad API support (gamepadInput.ts) with menu focus, stick movement, battle deploy shortcuts & dynamic ABXY glyph prompts",
+        "Accessibility Settings suite: High-Contrast outlines, Reduced Motion & pattern-coded colorblind-safe fishing tension bar",
+        "Discord Activity, Steam/Tauri & itch.io v2.0.0 store-launch kit in docs/PUBLISHING.md, legacy save migration (v0.1 to v2.0) & full Playwright regression (0 errors)"
       ]
     }
   ]

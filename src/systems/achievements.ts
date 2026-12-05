@@ -61,6 +61,10 @@ function isConditionMet(state: GameStateData, id: string): boolean {
       const tr = state.ownedTrails.filter((x) => x !== 'none').length;
       return h + w + tr >= 8;
     }
+    case 'lily_hopper':
+      return (state.stats.lilyHopCrossings ?? 0) >= 1;
+    case 'golden_frog_ace':
+      return (state.stats.bestLilyHopScore ?? 0) >= 350;
     default:
       return false;
   }
