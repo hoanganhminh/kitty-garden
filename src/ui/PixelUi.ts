@@ -383,6 +383,7 @@ const CAT_CHEEK_FUR_HEX: readonly number[] = [
   0x594f78, // row 4: midnight
   0xfad0de, // row 5: sakura
   0xffea7a, // row 6: golden (+ tinted breeds)
+  0xf6d7b4, // row 7: lady whisker
 ];
 
 function multiplyHexTint(baseHex: number, tintHex?: number): number {
@@ -430,7 +431,7 @@ export function tickCatIdleLife(
     rig.body.setScale(baseScale, baseScale).setAngle(0);
     rig.hat.setScale(baseScale, baseScale).setAngle(0);
     rig.weapon.setScale(baseScale, baseScale);
-    if (!isAttackPose) rig.weapon.setAngle(0);
+    if (!isAttackPose && !rig.container.getData('__ladySwing')) rig.weapon.setAngle(0);
     if (eyelid?.active) eyelid.setVisible(false);
     return;
   }
@@ -442,7 +443,7 @@ export function tickCatIdleLife(
     rig.body.setScale(sx, sy).setAngle(0);
     rig.hat.setScale(sx, sy).setAngle(0);
     rig.weapon.setScale(sx, sy);
-    if (!isAttackPose) rig.weapon.setAngle(0);
+    if (!isAttackPose && !rig.container.getData('__ladySwing')) rig.weapon.setAngle(0);
     if (eyelid?.active) eyelid.setVisible(false);
     return;
   }
@@ -471,7 +472,9 @@ export function tickCatIdleLife(
   rig.body.setScale(sx, sy).setAngle(angle);
   rig.hat.setScale(sx, sy).setAngle(angle);
   rig.weapon.setScale(sx, sy);
-  if (!isAttackPose) rig.weapon.setAngle(angle);
+  if (!isAttackPose && !rig.container.getData('__ladyBlade') && !rig.container.getData('__ladySwing')) {
+    rig.weapon.setAngle(angle);
+  }
 
   // Staggered pixel-crisp eye blink (with occasional cute double-blink) on idle frames 0/1
   if (eyelid?.active) {
@@ -509,10 +512,39 @@ export function createCatRig(
   container.setData('__currentCol', 0);
   container.setData('__flashing', false);
 
+  let breedId = cat.breedId;
+  let weaponId = cat.weaponId;
   let currentRow = CAT_BREED_MAP[cat.breedId].rowIndex;
   let currentTint: number | undefined = CAT_BREED_MAP[cat.breedId].tint;
   let hasWeapon = false;
   let currentCol = 0;
+  let ladySwinging = false;
+  let ladySlashTimer: Phaser.Time.TimerEvent | null = null;
+
+  const ladyBlade = () =>
+    breedId === 'whisker' && weaponId === 'knight_sword' && hasWeapon && scene.textures.exists('whisker_sword');
+
+  /** Hilt pixel (16, 32) on the 48×48 sword lands in the front paw. */
+  const placeLadySword = (bobY: number, frame: number) => {
+    const sign = body.flipX ? -1 : 1;
+    weapon.setOrigin(16 / 48, 32 / 48);
+    weapon.setPosition(sign * 9 * scale, (22 - 0.91 * 32) * scale + bobY);
+    weapon.setAngle(0);
+    weapon.setScale(scale, scale);
+    if (scene.textures.exists('whisker_sword')) weapon.setFrame(frame);
+  };
+
+  const beginLadySwing = (bobY: number) => {
+    ladySwinging = true;
+    container.setData('__ladySwing', true);
+    ladySlashTimer?.remove(false);
+    scene.tweens.killTweensOf(weapon);
+    placeLadySword(bobY, 1);
+    ladySlashTimer = scene.time.delayedCall(70, () => {
+      if (!weapon.active || !ladySwinging) return;
+      weapon.setFrame(2);
+    });
+  };
 
   const redrawEyelid = () => {
     const baseFur = CAT_CHEEK_FUR_HEX[currentRow] ?? 0xf2eadc;
@@ -536,9 +568,29 @@ export function createCatRig(
     hat.setY(bobY);
     eyelid.setY(col === 1 ? 1 * scale : 0);
     if (col !== 0 && col !== 1) eyelid.setVisible(false);
-    weapon.setY(col === 4 ? -1 * scale : bobY);
+    const weaponBob = col === 4 ? -1 * scale : bobY;
     weapon.setVisible(col !== 5 && hasWeapon);
-    weapon.setAngle(col === 4 ? (body.flipX ? -24 : 24) : 0);
+    if (ladyBlade()) {
+      container.setData('__ladyBlade', true);
+      if (col === 4) {
+        if (!ladySwinging) beginLadySwing(weaponBob);
+      } else {
+        if (ladySwinging) {
+          ladySlashTimer?.remove(false);
+          ladySlashTimer = null;
+          ladySwinging = false;
+          container.setData('__ladySwing', false);
+        }
+        placeLadySword(weaponBob, 0);
+      }
+    } else {
+      container.setData('__ladyBlade', false);
+      container.setData('__ladySwing', false);
+      ladySwinging = false;
+      weapon.setOrigin(0.5, 0.91);
+      weapon.setPosition(0, weaponBob);
+      weapon.setAngle(col === 4 ? (body.flipX ? -24 : 24) : 0);
+    }
   };
 
   const setFacing = (facingRight: boolean) => {
@@ -546,6 +598,7 @@ export function createCatRig(
     body.setFlipX(flip);
     hat.setFlipX(flip);
     weapon.setFlipX(flip);
+    if (ladyBlade() && ladySwinging) weapon.setX((facingRight ? 1 : -1) * 9 * scale);
     eyelid.setScale((flip ? -1 : 1) * Math.abs(eyelid.scaleX || scale), eyelid.scaleY || scale);
   };
 
@@ -557,6 +610,8 @@ export function createCatRig(
     else body.clearTint();
     redrawEyelid();
 
+    breedId = next.breedId;
+    weaponId = next.weaponId;
     const hatDef = HAT_MAP[next.hatId] ?? HAT_MAP.none;
     const weapDef = WEAPON_MAP[next.weaponId] ?? WEAPON_MAP.none;
     const hatSheet = hatDef.sheet ?? 'hats_sheet';
@@ -567,8 +622,12 @@ export function createCatRig(
       hat.setVisible(false);
     }
     hasWeapon = weapDef.id !== 'none' && scene.textures.exists(weapSheet);
-    if (hasWeapon) {
+    if (hasWeapon && breedId === 'whisker' && weapDef.id === 'knight_sword' && scene.textures.exists('whisker_sword')) {
+      weapon.setTexture('whisker_sword').setVisible(currentCol !== 5);
+      container.bringToTop(weapon);
+    } else if (hasWeapon) {
       weapon.setTexture(weapSheet, weapDef.frame).setVisible(currentCol !== 5);
+      weapon.setOrigin(0.5, 0.91);
     } else {
       weapon.setVisible(false);
     }

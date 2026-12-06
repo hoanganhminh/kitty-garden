@@ -1,6 +1,6 @@
 /**
  * Pure TypeScript Cat Pair Synergy Bonds (`GOAL-14`, zero Phaser imports).
- * Six themed duos covering all 10 breeds in `src/data/cats.ts`.
+ * Seven themed duos covering all 11 breeds in `src/data/cats.ts`.
  */
 export interface PairBondDef {
   id: string;
@@ -121,6 +121,21 @@ export const PAIR_BONDS: readonly PairBondDef[] = [
     shortTagVi: '+12% XU',
     shortBuff: '+12% COINS',
     color: '#f5c242',
+  },
+  {
+    id: 'rose_court',
+    breeds: ['mochi', 'whisker'],
+    cats: ['mochi', 'whisker'],
+    name: 'Rose Court',
+    nameVi: 'Triều Đình Nơ Hồng',
+    hpBonus: 0.06,
+    atkBonus: 0,
+    critBonus: 0,
+    coinBonus: 0,
+    shortTag: '+6% HP',
+    shortTagVi: '+6% MÁU',
+    shortBuff: '+6% HP',
+    color: '#f278a0',
   },
 ];
 
