@@ -44,6 +44,7 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('ui_frames', './assets/sprites/ui_frames.png', { frameWidth: 32, frameHeight: 32 });
 
     this.load.spritesheet('cats_sheet', './assets/sprites/cats_sheet.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('whisker_sword', './assets/sprites/whisker_sword.png', { frameWidth: 48, frameHeight: 48 });
     this.load.spritesheet('hats_sheet', './assets/sprites/hats_sheet.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('hats_sheet_2', './assets/sprites/hats_sheet_2.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('hats_sheet_3', './assets/sprites/hats_sheet_3.png', { frameWidth: 32, frameHeight: 32 });

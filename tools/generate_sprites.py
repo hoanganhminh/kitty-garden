@@ -332,7 +332,7 @@ def draw_leaf_cluster(
 
 
 # =============================================================================
-# 1. CATS SHEET — 192 x 224 (32x32, 6 cols x 7 rows)
+# 1. CATS SHEET — 192 x 256 (32x32, 6 cols x 8 rows)
 # =============================================================================
 CAT_BREEDS = [
     {
@@ -430,6 +430,19 @@ CAT_BREEDS = [
         "pupil": INK,
         "golden": True,
     },
+    {
+        "name": "whisker",
+        "light": hx("#f6d7b4"),
+        "mid": hx("#e2b88a"),
+        "dark": hx("#b88862"),
+        "belly": hx("#fff1df"),
+        "belly_sh": hx("#ecd2b4"),
+        "ear_in": hx("#f29cb0"),
+        "nose": hx("#e87890"),
+        "sclera": hx("#fffdf5"),
+        "pupil": INK,
+        "lady": True,
+    },
 ]
 
 
@@ -457,6 +470,15 @@ def draw_cat_frame(breed: dict, anim: int) -> Image.Image:
     is_sakura = breed.get("sakura", False)
     is_golden = breed.get("golden", False)
     is_void = breed.get("void", False)
+    is_lady = breed.get("lady", False)
+    bow = hx("#f278a0")
+    bow_hi = hx("#ffd0e0")
+    bow_dk = hx("#c44b78")
+    plate = hx("#9aa6b4")
+    plate_hi = hx("#d5dee8")
+    plate_dk = hx("#5e6a78")
+    gold = hx("#f0c85a")
+    gold_dk = hx("#b88828")
 
     if anim == 5:
         # SLEEP — cozy curled loaf resting on y=20..28 (outline y=29)
@@ -481,6 +503,11 @@ def draw_cat_frame(breed: dict, anim: int) -> Image.Image:
         if is_sakura:
             c.px(12, 22, dark)
             c.px(13, 23, dark)
+        if is_lady:
+            # Nap-time cuirass: a small steel patch with a gold hem
+            c.rect(12, 22, 15, 23, plate)
+            c.hline(12, 15, 22, plate_hi)
+            c.hline(12, 15, 23, gold)
 
         # Tucked sleeping head on right
         hx_c, hy_c = 19, 23
@@ -523,6 +550,15 @@ def draw_cat_frame(breed: dict, anim: int) -> Image.Image:
         if is_golden:
             c.hline(16, 20, 27, hx("#e03c45"))
             c.px(18, 27, hx("#fff4a3"))
+        if is_lady:
+            # Rose bow still tied between the sleeping ears
+            c.px(17, 20, bow)
+            c.px(18, 20, bow_hi)
+            c.px(19, 20, bow_dk)
+            c.px(20, 20, bow_hi)
+            c.px(21, 20, bow)
+            c.px(18, 21, bow_dk)
+            c.px(20, 21, bow)
         # Cozy wrapped tail curled in front (left-bottom)
         tail_l = breed["point_l"] if is_siamese else light
         tail_d = breed["point_d"] if is_siamese else dark
@@ -588,6 +624,8 @@ def draw_cat_frame(breed: dict, anim: int) -> Image.Image:
     paw_c = belly if is_tux else (breed["point_d"] if is_siamese else (belly if is_stripes else mid))
     leg_c = breed["point_l"] if is_siamese else mid
     leg_sh = breed["point_d"] if is_siamese else dark
+    if is_lady:
+        paw_c = plate_dk
 
     if anim in (0, 1):
         # Cute stubby grounded stance
@@ -615,6 +653,11 @@ def draw_cat_frame(breed: dict, anim: int) -> Image.Image:
         c.hline(10, 12, 28, paw_c)
         c.rect(18, 25, 20, 28, leg_c)
         c.hline(18, 21, 28, paw_c)
+
+    if is_lady:
+        # Gold buckle on the front sabaton
+        buckle_x = 19 if anim in (0, 1, 4) else (20 if anim == 2 else 14)
+        c.px(buckle_x, 28, gold)
 
     # --- BODY (plump cozy chibi pear) ---
     bx = 16 + (1 if anim == 4 else 0)
@@ -646,6 +689,14 @@ def draw_cat_frame(breed: dict, anim: int) -> Image.Image:
         c.rect(bx + 1, by - 2, bx + 2, by - 1, hx("#ffea7a"))
         c.px(bx + 1, by - 2, hx("#fffbe0"))
         c.px(bx + 2, by - 1, hx("#b5721a"))
+    if is_lady:
+        # Steel cuirass with a gold hem; cream fur still shows at the sides
+        c.rect(bx - 2, by - 2, bx + 2, by, plate)
+        c.hline(bx - 2, bx + 1, by - 2, plate_hi)
+        c.vline(bx + 2, by - 2, by, plate_dk)
+        c.hline(bx - 2, bx + 2, by + 1, gold)
+        c.px(bx + 2, by + 1, gold_dk)
+        c.px(bx, by - 1, gold)
 
     # Tiny cute right paw nub (extended boldly in attack!)
     if anim == 4:
@@ -653,9 +704,18 @@ def draw_cat_frame(breed: dict, anim: int) -> Image.Image:
         c.hline(21, 24, 21, light)
         c.rect(24, 21, 25, 23, paw_c)
         c.px(24, 23, dark)
+        if is_lady:
+            # Gauntlet closed around the upright hilt
+            c.rect(22, 21, 24, 24, plate)
+            c.hline(22, 24, 21, plate_hi)
+            c.px(23, 23, gold)
     else:
         c.rect(20, 22 + by_off, 21, 24 + by_off, light)
         c.px(21, 24 + by_off, paw_c)
+        if is_lady:
+            # Gauntlet reaches forward to the upright hilt
+            c.rect(21, 22 + by_off, 24, 24 + by_off, plate)
+            c.hline(21, 24, 22 + by_off, plate_hi)
 
     # --- HEAD (inner x=10..22, y=12..20 when off=0) ---
     hcx = 16 + hx_off
@@ -786,6 +846,9 @@ def draw_cat_frame(breed: dict, anim: int) -> Image.Image:
     if is_sakura:
         c.px(hcx - 4, ey + 1, hx("#ff6b91"))
         c.px(hcx + 5, ey + 1, hx("#ff6b91"))
+    elif is_lady:
+        c.px(hcx - 4, ey + 1, hx("#f29cb0"))
+        c.px(hcx + 5, ey + 1, hx("#f29cb0"))
     elif is_stripes or is_golden or is_calico:
         c.px(hcx - 4, ey + 1, hx("#f58d7a"))
 
@@ -801,11 +864,94 @@ def draw_cat_frame(breed: dict, anim: int) -> Image.Image:
         c.px(hcx, by_tie + 1, hx("#9c1e2e"))
         c.px(hcx + 2, by_tie + 1, hx("#9c1e2e"))
 
+    # Rose bow between the ears (two loops, a knot, and short tails)
+    if is_lady:
+        k = hcy - 6
+        c.px(hcx - 2, k - 1, bow_hi)
+        c.px(hcx - 1, k - 1, bow)
+        c.px(hcx - 3, k, bow)
+        c.px(hcx - 2, k, bow_dk)
+        c.px(hcx - 1, k, bow)
+        c.px(hcx - 2, k + 1, bow)
+        c.px(hcx, k, bow_hi)
+        c.px(hcx, k + 1, bow_dk)
+        c.px(hcx + 1, k - 1, bow)
+        c.px(hcx + 2, k - 1, bow_hi)
+        c.px(hcx + 1, k, bow)
+        c.px(hcx + 2, k, bow_dk)
+        c.px(hcx + 3, k, bow)
+        c.px(hcx + 2, k + 1, bow)
+        c.px(hcx - 1, k + 2, bow_dk)
+        c.px(hcx + 1, k + 2, bow)
+
     return c.outlined(INK)
 
 
+def _whisker_hilt(c: PixelCanvas, hx0: int, hy0: int) -> None:
+    """Small gold crossguard, wrapped grip, and pommel. Hilt pixel is (hx0, hy0)."""
+    g_hi = hx("#fff0b0")
+    g_md = hx("#e2b14a")
+    g_dk = hx("#a67a22")
+    grip = hx("#6a4328")
+    c.hline(hx0 - 3, hx0 + 3, hy0 - 1, g_hi)
+    c.hline(hx0 - 3, hx0 + 3, hy0, g_md)
+    c.px(hx0 - 3, hy0 + 1, g_dk)
+    c.px(hx0 + 3, hy0 + 1, g_dk)
+    c.px(hx0, hy0 - 1, g_hi)
+    c.vline(hx0, hy0 + 1, hy0 + 3, grip)
+    c.px(hx0, hy0 + 2, g_md)
+    c.px(hx0, hy0 + 4, g_md)
+    c.px(hx0 - 1, hy0 + 4, g_dk)
+
+
+def build_whisker_sword() -> Image.Image:
+    """144x48: rest, wind-up, and forward slash. Hilt locked at (16, 32) in every frame."""
+    s_sp = hx("#f7fbff")
+    s_lt = hx("#d7e2ec")
+    s_md = hx("#8e9bab")
+    s_dk = hx("#5a6776")
+    sheet = Image.new("RGBA", (144, 48), TRANSPARENT)
+    frames: list[Image.Image] = []
+
+    # 0 rest — long blade held upright, tip leaning slightly back
+    rest = PixelCanvas(48, 48)
+    rest.line(15, 6, 16, 30, s_lt, thick=2)
+    rest.line(15, 6, 15, 29, s_sp)
+    rest.line(17, 8, 17, 30, s_md)
+    rest.px(15, 5, s_sp)
+    rest.px(16, 5, s_lt)
+    rest.px(17, 30, s_dk)
+    _whisker_hilt(rest, 16, 32)
+    frames.append(rest.outlined(INK))
+
+    # 1 wind-up — blade cocked back over the shoulder
+    wind = PixelCanvas(48, 48)
+    wind.line(8, 12, 16, 30, s_lt, thick=2)
+    wind.line(8, 12, 15, 28, s_sp)
+    wind.line(9, 14, 17, 30, s_md)
+    wind.px(7, 11, s_sp)
+    wind.px(8, 11, s_lt)
+    _whisker_hilt(wind, 16, 32)
+    frames.append(wind.outlined(INK))
+
+    # 2 slash — blade swung forward, tip leading
+    slash = PixelCanvas(48, 48)
+    slash.line(18, 30, 44, 26, s_lt, thick=2)
+    slash.line(18, 29, 43, 25, s_sp)
+    slash.line(18, 31, 43, 27, s_md)
+    slash.px(45, 25, s_sp)
+    slash.px(45, 26, s_lt)
+    slash.px(18, 31, s_dk)
+    _whisker_hilt(slash, 16, 32)
+    frames.append(slash.outlined(INK))
+
+    for i, frame in enumerate(frames):
+        paste_frame(sheet, frame, i, 0, 48, 48)
+    return sheet
+
+
 def build_cats_sheet() -> Image.Image:
-    sheet = Image.new("RGBA", (192, 224), TRANSPARENT)
+    sheet = Image.new("RGBA", (192, 32 * len(CAT_BREEDS)), TRANSPARENT)
     for r, breed in enumerate(CAT_BREEDS):
         for col in range(6):
             frame = draw_cat_frame(breed, col)
@@ -8523,7 +8669,8 @@ def build_ui_frames() -> Image.Image:
 # VERIFICATION & CONTACT SHEET GENERATOR
 # =============================================================================
 EXPECTED_FILES: List[Tuple[Path, int, int]] = [
-    (SPRITES_DIR / "cats_sheet.png", 192, 224),
+    (SPRITES_DIR / "cats_sheet.png", 192, 256),
+    (SPRITES_DIR / "whisker_sword.png", 144, 48),
     (SPRITES_DIR / "hats_sheet.png", 320, 32),
     (SPRITES_DIR / "hats_sheet_2.png", 256, 32),
     (SPRITES_DIR / "weapons_sheet.png", 192, 32),
@@ -8611,7 +8758,7 @@ def make_sunset_sky(w: int, h: int) -> Image.Image:
 def build_contact_sheet(out_path: Path) -> None:
     """Build a crisp 2x nearest-neighbor preview contact sheet inspecting all assets + layered scenes."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    native_w, native_h = 520, 740
+    native_w, native_h = 520, 772
     bg = Image.new("RGBA", (native_w, native_h), hx("#241b29"))
     draw = ImageDraw.Draw(bg)
 
@@ -8693,8 +8840,8 @@ def build_contact_sheet(out_path: Path) -> None:
         bg.alpha_composite(mochi_idle, (ox, 240))
         bg.alpha_composite(weapons.crop((i * 32, 0, (i + 1) * 32, 32)), (ox, 240))
 
-    # 3. CATS SHEET (192x224)
-    box(20, 290, 192, 224, hx("#576b43"), "CATS SHEET (192x224 - 7 breeds x 6 anims)")
+    # 3. CATS SHEET (192x256)
+    box(20, 290, 192, 256, hx("#576b43"), "CATS SHEET (192x256 - 8 breeds x 6 anims)")
     bg.alpha_composite(cats, (20, 290))
 
     # 4. ENEMIES SHEET (144x180)
@@ -8723,27 +8870,27 @@ def build_contact_sheet(out_path: Path) -> None:
     bg.alpha_composite(Image.open(SPRITES_DIR / "cattail.png").convert("RGBA"), (458, 434))
 
     # 7. FISH SHEET (288x32) OVER DEEP TEAL WATER!
-    box(20, 532, 288, 32, hx("#205468"), "FISH SHEET (288x32 - 12 species x 2 swim frames)")
-    bg.alpha_composite(fish, (20, 532))
+    box(20, 564, 288, 32, hx("#205468"), "FISH SHEET (288x32 - 12 species x 2 swim frames)")
+    bg.alpha_composite(fish, (20, 564))
 
     # 8. HATS & WEAPONS RAW SHEETS + BASES CLOSE-UP
-    box(20, 582, 320, 32, hx("#3a3245"), "HATS SHEET RAW (320x32)")
-    bg.alpha_composite(hats, (20, 582))
-    box(20, 630, 192, 32, hx("#3a3245"), "WEAPONS SHEET RAW (192x32)")
-    bg.alpha_composite(weapons, (20, 630))
-    box(356, 582, 64, 56, hx("#4d3f52"), "CAT WAGON")
-    bg.alpha_composite(wagon, (356, 582))
-    box(432, 570, 64, 68, hx("#4d3f52"), "CROW TOWER")
-    bg.alpha_composite(tower, (432, 570))
+    box(20, 614, 320, 32, hx("#3a3245"), "HATS SHEET RAW (320x32)")
+    bg.alpha_composite(hats, (20, 614))
+    box(20, 662, 192, 32, hx("#3a3245"), "WEAPONS SHEET RAW (192x32)")
+    bg.alpha_composite(weapons, (20, 662))
+    box(356, 614, 64, 56, hx("#4d3f52"), "CAT WAGON")
+    bg.alpha_composite(wagon, (356, 614))
+    box(432, 602, 64, 68, hx("#4d3f52"), "CROW TOWER")
+    bg.alpha_composite(tower, (432, 602))
 
     # 9. SEAMLESS WRAP SEAM TEST (castle_mid + brick_road shifted by 240px!)
-    box(20, 680, 480, 48, hx("#d96b6b"), "SEAMLESS WRAP CHECK (shifted +240px - seam at center x=240)")
+    box(20, 712, 480, 48, hx("#d96b6b"), "SEAMLESS WRAP CHECK (shifted +240px - seam at center x=240)")
     seam = Image.new("RGBA", (480, 48), hx("#f49b6a"))
     seam.alpha_composite(cmid.crop((240, 100, 480, 130)), (0, 0))
     seam.alpha_composite(cmid.crop((0, 100, 240, 130)), (240, 0))
     seam.alpha_composite(road.crop((240, 0, 480, 28)), (0, 20))
     seam.alpha_composite(road.crop((0, 0, 240, 28)), (240, 20))
-    bg.paste(seam, (20, 680))
+    bg.paste(seam, (20, 712))
 
     zoomed = bg.resize((native_w * 2, native_h * 2), Image.Resampling.NEAREST)
     zoomed.save(out_path, "PNG")
@@ -8755,6 +8902,7 @@ def generate_all(make_contact: bool = False) -> None:
 
     outputs: List[Tuple[Path, Image.Image]] = [
         (SPRITES_DIR / "cats_sheet.png", build_cats_sheet()),
+        (SPRITES_DIR / "whisker_sword.png", build_whisker_sword()),
         (SPRITES_DIR / "hats_sheet.png", build_hats_sheet()),
         (SPRITES_DIR / "hats_sheet_2.png", build_hats_sheet_2()),
         (SPRITES_DIR / "weapons_sheet.png", build_weapons_sheet()),

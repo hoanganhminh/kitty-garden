@@ -8,7 +8,8 @@ export type CatBreedId =
   | 'golden'
   | 'cinnamon'
   | 'lavender'
-  | 'jade';
+  | 'jade'
+  | 'whisker';
 
 export type CatBarkContext = 'clear' | 'drizzle' | 'petals' | 'night' | 'buddy' | 'idle';
 
@@ -270,6 +271,29 @@ export const CAT_BREEDS: readonly CatBreedDef[] = [
     bioVi: 'Hộ vệ ngọc bích, giữ lá sen và bento.',
     barks: ['Peace by the pond.', 'Every bento is safe.', 'Calm like still jade.'],
     barksVi: ['Yên bình bên ao sen.', 'Bento luôn an toàn.', 'Tĩnh lặng như ngọc.'],
+  },
+  {
+    id: 'whisker',
+    name: 'Lady Whisker',
+    nameVi: 'Tiểu Thư Râu',
+    rowIndex: 7,
+    role: 'hero',
+    roleLabel: 'Ribbon Knight',
+    cost: 240,
+    deployCost: 40,
+    cooldownSec: 2.6,
+    baseHp: 125,
+    baseAtk: 18,
+    moveSpeed: 50,
+    attackRange: 26,
+    attackInterval: 0.74,
+    accentHex: '#f278a0',
+    defaultHat: 'none',
+    defaultWeapon: 'knight_sword',
+    bio: 'Cream knight. Rose bow on, sword very serious.',
+    bioVi: 'Hiệp sĩ kem, nơ hồng, kiếm rất nghiêm túc.',
+    barks: ['For the rose banner!', 'Bow stays on. Always.', 'En garde, little crow!'],
+    barksVi: ['Vì lá cờ nơ hồng!', 'Nơ không được rơi.', 'Vào thế, quạ con!'],
   },
 ];
 

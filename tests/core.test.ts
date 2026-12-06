@@ -1154,11 +1154,11 @@ describe('Campaign Expansion, Endless Mode, Cat Cannon & Ending Story', () => {
 });
 
 describe('Wardrobe Expansion, Cat Roster, Bentos & Hibachi Fish Grill', () => {
-  it('validates 32 hats, 16 weapons, 8 trails, 10 cat breeds, and 4 bento recipes with exact expansion frames', () => {
+  it('validates 32 hats, 16 weapons, 8 trails, 11 cat breeds, and 4 bento recipes with exact expansion frames', () => {
     expect(HATS).toHaveLength(32);
     expect(WEAPONS).toHaveLength(16);
     expect(TRAILS).toHaveLength(8);
-    expect(CAT_BREEDS).toHaveLength(10);
+    expect(CAT_BREEDS).toHaveLength(11);
     expect(BENTO_CATALOG).toHaveLength(4);
 
     const expectedHatFrames: Record<string, number> = {
@@ -1199,7 +1199,7 @@ describe('Wardrobe Expansion, Cat Roster, Bentos & Hibachi Fish Grill', () => {
     }
     expect(seenWeaponFrames.size).toBe(4);
 
-    expect(new Set(CAT_BREEDS.map((c) => c.id)).size).toBe(10);
+    expect(new Set(CAT_BREEDS.map((c) => c.id)).size).toBe(11);
     for (const c of CAT_BREEDS) {
       expect(c.nameVi.trim().length).toBeGreaterThan(0);
       expect(c.bioVi.trim().length).toBeGreaterThan(0);
@@ -2253,8 +2253,8 @@ describe('Sprint 14 Lily Pad Hop, Pair Bonds, Cat Barks & Achievements', () => {
     expect(good.xp).toBe(Math.round(380 / 18) + 12);
   });
 
-  it('validates all 6 PAIR_BONDS reference valid CAT_BREEDS, combine cleanly & support symmetric lookup', () => {
-    expect(PAIR_BONDS).toHaveLength(6);
+  it('validates all 7 PAIR_BONDS reference valid CAT_BREEDS, combine cleanly & support symmetric lookup', () => {
+    expect(PAIR_BONDS).toHaveLength(7);
     const validIds = new Set<string>(CAT_BREEDS.map((b) => b.id));
     const uniqueBondIds = new Set<string>();
     const coveredBreeds = new Set<string>();
@@ -2288,14 +2288,14 @@ describe('Sprint 14 Lily Pad Hop, Pair Bonds, Cat Barks & Achievements', () => {
       coinMult: 1,
     });
     expect(combinePairBondBonuses(PAIR_BONDS)).toEqual({
-      hpMult: 1.14,
+      hpMult: 1.2,
       atkMult: 1.2,
       critBonus: 0.08,
       coinMult: 1.12,
     });
 
     // Breed lookup & symmetric areBondedPair
-    expect(getBondsForBreed('mochi').map((b) => b.id)).toEqual(['stripe_brigade', 'tea_and_mochi']);
+    expect(getBondsForBreed('mochi').map((b) => b.id)).toEqual(['stripe_brigade', 'tea_and_mochi', 'rose_court']);
     expect(getBondsForBreed('golden').map((b) => b.id)).toEqual(['sunset_mariners']);
     expect(areBondedPair('mochi', 'sesame')?.id).toBe('stripe_brigade');
     expect(areBondedPair('sesame', 'mochi')?.id).toBe('stripe_brigade');
@@ -2305,8 +2305,8 @@ describe('Sprint 14 Lily Pad Hop, Pair Bonds, Cat Barks & Achievements', () => {
     expect(areBondedPair('mochi', 'jade')).toBeUndefined();
   });
 
-  it('ensures all 10 CAT_BREEDS have non-empty EN/VI bios & >= 3 barks, and pickCatBark avoids repeats', () => {
-    expect(CAT_BREEDS).toHaveLength(10);
+  it('ensures all 11 CAT_BREEDS have non-empty EN/VI bios & >= 3 barks, and pickCatBark avoids repeats', () => {
+    expect(CAT_BREEDS).toHaveLength(11);
     for (const breed of CAT_BREEDS) {
       expect(breed.bio.trim().length, `${breed.id} bio`).toBeGreaterThan(0);
       expect(breed.bioVi.trim().length, `${breed.id} bioVi`).toBeGreaterThan(0);
