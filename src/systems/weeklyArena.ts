@@ -183,6 +183,55 @@ export function getWeeklyChallenge(weekKey: string = getIsoWeekKey()): WeeklyCha
   };
 }
 
+export interface CombinedArenaModifiers {
+  deployCostMult: number;
+  enemyHpMult: number;
+  enemyAtkMult: number;
+  heroAtkMult: number;
+  disableCannon: boolean;
+  doubleBoss: boolean;
+}
+
+export const DEFAULT_ARENA_MODIFIERS: Readonly<CombinedArenaModifiers> = {
+  deployCostMult: 1,
+  enemyHpMult: 1,
+  enemyAtkMult: 1,
+  heroAtkMult: 1,
+  disableCannon: false,
+  doubleBoss: false,
+};
+
+/**
+ * Combines active Weekly Arena modifiers into concrete gameplay multipliers consumed by BattleScene.
+ */
+export function aggregateArenaModifiers(spec: WeeklyChallengeSpec | null): CombinedArenaModifiers {
+  if (!spec || !Array.isArray(spec.modifiers) || spec.modifiers.length === 0) {
+    return { ...DEFAULT_ARENA_MODIFIERS };
+  }
+  const out: CombinedArenaModifiers = { ...DEFAULT_ARENA_MODIFIERS };
+  for (const mod of spec.modifiers) {
+    if (typeof mod.deployCostMult === 'number' && Number.isFinite(mod.deployCostMult)) {
+      out.deployCostMult *= mod.deployCostMult;
+    }
+    if (typeof mod.enemyHpMult === 'number' && Number.isFinite(mod.enemyHpMult)) {
+      out.enemyHpMult *= mod.enemyHpMult;
+    }
+    if (typeof mod.enemyAtkMult === 'number' && Number.isFinite(mod.enemyAtkMult)) {
+      out.enemyAtkMult *= mod.enemyAtkMult;
+    }
+    if (typeof mod.heroAtkMult === 'number' && Number.isFinite(mod.heroAtkMult)) {
+      out.heroAtkMult *= mod.heroAtkMult;
+    }
+    if (mod.disableCannon) out.disableCannon = true;
+    if (mod.doubleBoss) out.doubleBoss = true;
+  }
+  out.deployCostMult = Math.round(out.deployCostMult * 1000) / 1000;
+  out.enemyHpMult = Math.round(out.enemyHpMult * 1000) / 1000;
+  out.enemyAtkMult = Math.round(out.enemyAtkMult * 1000) / 1000;
+  out.heroAtkMult = Math.round(out.heroAtkMult * 1000) / 1000;
+  return out;
+}
+
 export function evaluateArenaMedal(score: number, spec: WeeklyChallengeSpec): ArenaMedal {
   if (score >= spec.thresholds.crown) return 'crown';
   if (score >= spec.thresholds.gold) return 'gold';

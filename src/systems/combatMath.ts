@@ -70,13 +70,20 @@ export type EndlessEnemyId =
   | 'cinder_imp'
   | 'frost_puffin'
   | 'glacier_walrus'
+  | 'astral_moth'
+  | 'starlight_golem'
+  | 'reef_lancer'
+  | 'cloud_griffin'
   | 'baron_crow'
   | 'king_slime'
   | 'admiral_crab'
   | 'ronin_raccoon'
   | 'emperor_seagull'
   | 'magma_tortoise'
-  | 'yeti_penguin';
+  | 'yeti_penguin'
+  | 'astral_owl'
+  | 'kraken_chef'
+  | 'celestial_dragon';
 
 export interface EndlessWaveEntry {
   enemyId: EndlessEnemyId;
@@ -97,6 +104,20 @@ const ENDLESS_REGULARS: readonly EndlessEnemyId[] = [
   'frost_puffin',
   'glacier_walrus',
 ];
+const ENDLESS_LATE_REGULARS: readonly EndlessEnemyId[] = [
+  'crow',
+  'slime',
+  'crab',
+  'raccoon',
+  'ember_beetle',
+  'cinder_imp',
+  'frost_puffin',
+  'glacier_walrus',
+  'astral_moth',
+  'starlight_golem',
+  'reef_lancer',
+  'cloud_griffin',
+];
 const ENDLESS_BOSSES: readonly EndlessEnemyId[] = [
   'baron_crow',
   'king_slime',
@@ -105,6 +126,9 @@ const ENDLESS_BOSSES: readonly EndlessEnemyId[] = [
   'emperor_seagull',
   'magma_tortoise',
   'yeti_penguin',
+  'astral_owl',
+  'kraken_chef',
+  'celestial_dragon',
 ];
 
 /**
@@ -124,7 +148,7 @@ export function buildEndlessWave(waveNum: number): EndlessWaveEntry[] {
   const hpScale = Math.round((1 + (w - 1) * 0.16) * 1000) / 1000;
   const atkScale = Math.round((1 + (w - 1) * 0.12) * 1000) / 1000;
 
-  const pool = w >= 6 ? ENDLESS_REGULARS : ENDLESS_EARLY_REGULARS;
+  const pool = w >= 11 ? ENDLESS_LATE_REGULARS : w >= 6 ? ENDLESS_REGULARS : ENDLESS_EARLY_REGULARS;
 
   const entries: EndlessWaveEntry[] = [
     {

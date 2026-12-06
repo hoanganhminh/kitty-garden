@@ -524,10 +524,11 @@ export function createCatRig(
   const ladyBlade = () =>
     breedId === 'whisker' && weaponId === 'knight_sword' && hasWeapon && scene.textures.exists('whisker_sword');
 
-  /** Hilt pixel (16, 32) on the 48×48 sword lands in the front paw. */
+  /** Hilt pixel (16, 32) on the 48×48 sword lands in the front paw (mirrored when facing left). */
   const placeLadySword = (bobY: number, frame: number) => {
-    const sign = body.flipX ? -1 : 1;
-    weapon.setOrigin(16 / 48, 32 / 48);
+    const flip = body.flipX;
+    const sign = flip ? -1 : 1;
+    weapon.setOrigin(flip ? 32 / 48 : 16 / 48, 32 / 48);
     weapon.setPosition(sign * 9 * scale, (22 - 0.91 * 32) * scale + bobY);
     weapon.setAngle(0);
     weapon.setScale(scale, scale);
@@ -598,7 +599,10 @@ export function createCatRig(
     body.setFlipX(flip);
     hat.setFlipX(flip);
     weapon.setFlipX(flip);
-    if (ladyBlade() && ladySwinging) weapon.setX((facingRight ? 1 : -1) * 9 * scale);
+    if (ladyBlade()) {
+      weapon.setOrigin(flip ? 32 / 48 : 16 / 48, 32 / 48);
+      weapon.setX((facingRight ? 1 : -1) * 9 * scale);
+    }
     eyelid.setScale((flip ? -1 : 1) * Math.abs(eyelid.scaleX || scale), eyelid.scaleY || scale);
   };
 

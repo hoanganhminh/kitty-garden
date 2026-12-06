@@ -311,6 +311,15 @@ class GameStore {
     return isBest;
   }
 
+  recordDefeatedBoss(bossId: string): void {
+    if (!bossId) return;
+    if (bossId === 'baron_crow') this.state.stats.bossBaronDefeated = true;
+    if (!this.state.stats.defeatedBosses.includes(bossId)) {
+      this.state.stats.defeatedBosses.push(bossId);
+      this.emit(true);
+    }
+  }
+
   recordBossRushResult(
     clearedCount: number,
     elapsedSec: number,

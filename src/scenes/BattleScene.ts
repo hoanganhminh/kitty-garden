@@ -35,7 +35,19 @@ import {
   computeEndlessCoins,
   workerUpgradeCost,
 } from '../systems/combatMath.ts';
-import { getCatCombatStats, getEffectiveBattleDeck, totalBagFishCount } from '../systems/gameState.ts';
+import {
+  getCatCombatStats,
+  getEffectiveBattleDeck,
+  getSanctuaryPassiveBonuses,
+  totalBagFishCount,
+  type SanctuaryPassiveBonuses,
+} from '../systems/gameState.ts';
+import {
+  DEFAULT_ARENA_MODIFIERS,
+  aggregateArenaModifiers,
+  getWeeklyChallenge,
+  type CombinedArenaModifiers,
+} from '../systems/weeklyArena.ts';
 import { mobileBridge } from '../systems/mobileBridge.ts';
 import { MapModalController } from '../ui/MapModal.ts';
 import {
@@ -178,6 +190,21 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private weeklyWeekKey: string | null = null;
+  private arenaMods: CombinedArenaModifiers = { ...DEFAULT_ARENA_MODIFIERS };
+  private passiveBonuses: SanctuaryPassiveBonuses = {
+    battleAtkMult: 1,
+    coinMult: 1,
+    fishLuckAdd: 0,
+    bondBonusFlat: 0,
+    cozyBonusFlat: 0,
+    relicAtkPct: 0,
+    totalCoinPct: 0,
+    totalFishLuckPct: 0,
+  };
+  private rushIntermission = false;
+  private bossGateHintCd = 0;
+  private doubleBossTriggered = false;
+  private trackedBossId: EnemyId | null = null;
 
   init(data?: { stageIdx?: number; endless?: boolean; bossRush?: boolean; rushTier?: BossRushTier; weeklyWeekKey?: string }): void {
     this.bossRushMode = Boolean(data?.bossRush);
@@ -227,6 +254,14 @@ export class BattleScene extends Phaser.Scene {
     this.activeBiomeChapter = this.bossRushMode ? 1 : this.stage.chapter;
     this.activeBanterPopup = undefined;
     this.embers = [];
+    this.rushIntermission = false;
+    this.bossGateHintCd = 0;
+    this.doubleBossTriggered = false;
+    this.trackedBossId = null;
+    this.arenaMods = this.weeklyWeekKey
+      ? aggregateArenaModifiers(getWeeklyChallenge(this.weeklyWeekKey))
+      : { ...DEFAULT_ARENA_MODIFIERS };
+    this.passiveBonuses = getSanctuaryPassiveBonuses(store.state);
 
     this.allyBaseMaxHp = 320 + store.state.ownedCats.length * 45;
     this.allyBaseHp = this.allyBaseMaxHp;
@@ -500,31 +535,32 @@ export class BattleScene extends Phaser.Scene {
       coins: store.state.coins,
       fishCount: totalBagFishCount(store.state),
       ownedCats: store.state.ownedCats.length,
-      zoneLabel: `CH.${this.stage.chapter}`,
+      zoneLabel: `CH.${this.activeBiomeChapter}`,
       mapOpen,
       forceFit: mapOpen || !this.running,
       focusNormX,
       actionLabel: t(lang, 'slash'),
       battle: {
         stageLabel,
-        chapter: this.stage.chapter,
+        chapter: this.activeBiomeChapter,
         energy: Math.floor(this.energy),
         maxEnergy,
         workerLv: this.workerLv,
         workerCost: workerUpgradeCost(this.workerLv),
         autoBattle: store.state.settings.autoBattle,
         specialCd: Math.ceil(this.specialCd),
-        cannonCd: Math.ceil(this.cannonCd),
+        cannonCd: this.arenaMods.disableCannon ? 99 : Math.ceil(this.cannonCd),
         bossRush: this.bossRushMode,
         endless: this.endlessMode,
         cards: deck.map((bid) => {
           const def = CAT_BREED_MAP[bid as CatBreedId];
           const cd = this.cardCooldowns[bid] ?? 0;
+          const cost = this.getEffectiveDeployCost(def?.deployCost ?? 40);
           return {
             breedId: bid,
             name: def ? (lang === 'vi' ? def.nameVi : def.name) : bid,
-            cost: def?.deployCost ?? 40,
-            canAfford: this.energy >= (def?.deployCost ?? 40) && cd <= 0,
+            cost,
+            canAfford: this.energy >= cost && cd <= 0,
             cdFrac: def && def.cooldownSec > 0 ? Math.min(1, Math.max(0, cd / def.cooldownSec)) : 0,
           };
         }),
@@ -579,10 +615,52 @@ export class BattleScene extends Phaser.Scene {
     return fallback;
   }
 
+  private getEffectiveDeployCost(baseCost: number): number {
+    return Math.max(8, Math.round(baseCost * this.arenaMods.deployCostMult));
+  }
+
+  private resetFormationForNextRushBoss(): void {
+    // Clear surviving escorts / split slimes from the defeated boss so every round starts clean.
+    for (const en of this.enemies) {
+      en.sprite.destroy();
+      en.shadow.destroy();
+      en.hpBar.destroy();
+    }
+    this.enemies = [];
+    this.trackedBossId = null;
+    this.bossBarBox?.setVisible(false);
+
+    // Regroup Hero & all deployed allies neatly near the Cat Wagon facing the incoming boss.
+    let companionIdx = 0;
+    for (const a of this.allies) {
+      if (a.isHero) {
+        a.x = ALLY_BASE_X + 76;
+      } else {
+        a.x = Math.min(ALLY_BASE_X + 132, ALLY_BASE_X + 30 + companionIdx * 14);
+        companionIdx += 1;
+        a.hp = Math.min(a.maxHp, Math.round(a.hp + a.maxHp * 0.2));
+      }
+      a.facingRight = true;
+      a.chillT = 0;
+      a.chillSlow = 0;
+      a.atkCd = 0.2;
+      a.attackPoseT = 0;
+      a.rig.setFacing(true);
+      a.rig.container.setX(Math.round(a.x));
+      a.hpBar.clear();
+    }
+    this.cameras.main.scrollX = 0;
+  }
+
   private spawnCurrentRushBoss(showFlash: boolean): void {
     if (!this.rushState) return;
     const entry = getCurrentRushEntry(this.rushState);
     if (!entry) return;
+
+    this.rushIntermission = false;
+    if (showFlash) {
+      this.resetFormationForNextRushBoss();
+    }
 
     if (entry.chapter !== this.activeBiomeChapter || showFlash) {
       this.applyBiomeParallax(entry.chapter, true);
@@ -598,8 +676,9 @@ export class BattleScene extends Phaser.Scene {
       ),
     );
 
-    const bossX = entry.index === 0 ? 356 : ENEMY_BASE_X - 42;
-    const escortX = entry.index === 0 ? 314 : ENEMY_BASE_X - 74;
+    // Always spawn Boss & Escort clearly ahead (to the right) of the regrouped cat formation.
+    const bossX = entry.index === 0 ? 356 : 458;
+    const escortX = entry.index === 0 ? 314 : 412;
     this.activeRushBossId = entry.bossId as EnemyId;
     this.spawnEnemy(entry.bossId as EnemyId, bossX, entry.hpScale, entry.atkScale);
     this.spawnEnemy(entry.escortId as EnemyId, escortX, entry.hpScale * 0.8, entry.atkScale * 0.85);
@@ -1122,10 +1201,11 @@ export class BattleScene extends Phaser.Scene {
       const catState = store.state.cats[breedId];
       const rig = createCatRig(this, cx, cy + 8, catState, 0.85);
       rig.container.setScrollFactor(0).setDepth(95);
-      makePixelText(this, cx, cy + 14, `${def.deployCost}⚡`, {
+      const shownCost = this.getEffectiveDeployCost(def.deployCost);
+      makePixelText(this, cx, cy + 14, `${shownCost}⚡`, {
         font: 'pixel_sm_outline',
         size: 13,
-        color: '#ffe57f',
+        color: shownCost < def.deployCost ? '#7cf7a8' : '#ffe57f',
         originX: 0.5,
         originY: 0.5,
         depth: 96,
@@ -1282,7 +1362,11 @@ export class BattleScene extends Phaser.Scene {
     const st = getCatCombatStats(cat);
     const bento = store.state.activeBento;
     const hpMult = (bento?.hpMult ?? 1) * this.bondBonuses.hpMult;
-    const atkMult = (bento?.atkMult ?? 1) * this.bondBonuses.atkMult;
+    const atkMult =
+      (bento?.atkMult ?? 1) *
+      this.bondBonuses.atkMult *
+      this.passiveBonuses.battleAtkMult *
+      this.arenaMods.heroAtkMult;
     const critAdd = (bento?.critBonus ?? 0) + this.bondBonuses.critBonus;
     const rig = createCatRig(this, ALLY_BASE_X + 68, GROUND_Y + 2, cat, 1.25);
     rig.container.setDepth(24);
@@ -1317,10 +1401,11 @@ export class BattleScene extends Phaser.Scene {
     const cat = store.state.cats[breedId];
     if (!cat) return;
     const st = getCatCombatStats(cat);
+    const effCost = this.getEffectiveDeployCost(st.deployCost);
     if ((this.cardCooldowns[breedId] ?? 0) > 0) return;
-    if (this.energy < st.deployCost) return;
+    if (this.energy < effCost) return;
 
-    this.energy -= st.deployCost;
+    this.energy -= effCost;
     this.cardCooldowns[breedId] = st.cooldownSec;
     sound.meow();
 
@@ -1331,7 +1416,13 @@ export class BattleScene extends Phaser.Scene {
 
     const bento = store.state.activeBento;
     const hpVal = Math.round(st.maxHp * (bento?.hpMult ?? 1) * this.bondBonuses.hpMult);
-    const atkVal = Math.round(st.atk * (bento?.atkMult ?? 1) * this.bondBonuses.atkMult);
+    const atkVal = Math.round(
+      st.atk *
+        (bento?.atkMult ?? 1) *
+        this.bondBonuses.atkMult *
+        this.passiveBonuses.battleAtkMult *
+        this.arenaMods.heroAtkMult,
+    );
     this.allies.push({
       isHero: false,
       breedId,
@@ -1358,6 +1449,19 @@ export class BattleScene extends Phaser.Scene {
 
   private tryFireCannon(): void {
     if (!this.running || this.cannonCd > 0) return;
+    if (this.arenaMods.disableCannon) {
+      sound.uiClick();
+      const lang = store.state.settings.lang;
+      spawnFloatingText(
+        this,
+        this.cameras.main.scrollX + 240,
+        112,
+        lang === 'vi' ? 'CẤM PHÁO TUẦN NÀY!' : 'CANNON DISABLED!',
+        '#d6a6ff',
+        8,
+      );
+      return;
+    }
     this.cannonCd = CANNON_COOLDOWN_SEC;
     const lang = store.state.settings.lang;
     const levels = store.state.ownedCats.map((id) => store.state.cats[id]?.level ?? 1);
@@ -1413,8 +1517,8 @@ export class BattleScene extends Phaser.Scene {
     const sc = def.scale ?? 1.02;
     const wantSheet = def.sheet ?? 'enemies_sheet';
     const sheetKey = this.textures.exists(wantSheet) ? wantSheet : 'enemies_sheet';
-    const maxHp = Math.round(def.hp * hpScale);
-    const atk = Math.round(def.atk * atkScale);
+    const maxHp = Math.round(def.hp * hpScale * this.arenaMods.enemyHpMult);
+    const atk = Math.round(def.atk * atkScale * this.arenaMods.enemyAtkMult);
     const shadow = this.add.ellipse(sx, GROUND_Y + 3, 22 * sc, 6 * sc, 0x160f1c, 0.42).setDepth(15);
     const sprite = this.add
       .image(sx, GROUND_Y + 2, sheetKey, def.rowIndex * 4)
@@ -1443,6 +1547,7 @@ export class BattleScene extends Phaser.Scene {
       const lang = store.state.settings.lang;
       const bossName = (lang === 'vi' ? def.nameVi : def.name).toUpperCase();
       this.bossBarLabel.setText(sanitizePixelText(`★ BOSS: ${bossName}`));
+      this.trackedBossId = def.id;
       this.bossBarBox.setVisible(true);
       sound.setBossPhase(true);
       if (def.id === 'magma_tortoise') sound.fireSlam();
@@ -1456,6 +1561,15 @@ export class BattleScene extends Phaser.Scene {
         this.showBossBanterPopup(banterChapter);
       } else {
         spawnFloatingText(this, sx - 24, GROUND_Y - 52, `★ ${bossName}!`, '#ffd54a', 10, 18, 1300);
+      }
+      if (this.arenaMods.doubleBoss && !this.doubleBossTriggered && !this.bossRushMode && !this.endlessMode) {
+        this.doubleBossTriggered = true;
+        this.time.delayedCall(650, () => {
+          if (!this.running) return;
+          this.spawnEnemy(def.id, Math.min(ENEMY_BASE_X - 18, sx + 28), hpScale * 0.65, atkScale * 0.85);
+          const l = store.state.settings.lang;
+          spawnFloatingText(this, ENEMY_BASE_X - 60, GROUND_Y - 62, l === 'vi' ? 'SONG TRÙM!' : 'DOUBLE BOSS!', '#ff8080', 9);
+        });
       }
     }
   }
@@ -1614,8 +1728,9 @@ export class BattleScene extends Phaser.Scene {
 
         if (en.hp <= 0) {
           this.killEnemy(i);
-        } else if (!isSpecial && !unit.isHero) {
-          break; // single target for normal units
+        }
+        if (!isSpecial && !unit.isHero) {
+          break; // single target for normal units even on killing blow
         }
       }
     }
@@ -1623,15 +1738,41 @@ export class BattleScene extends Phaser.Scene {
     // Hit Enemy Watchtower if close enough (skipped in Endless & Boss Rush modes)
     if (!this.endlessMode && !this.bossRushMode && ENEMY_BASE_X - unit.x <= reach + 24 && dir > 0) {
       const roll = calculateAttackDamage(unit.atk, unit.crit, isSpecial);
-      this.enemyBaseHp = Math.max(0, this.enemyBaseHp - roll.amount);
+      const bossStillPending = Boolean(this.stage.bossId) && !this.bossDefeated;
+      const bossStillAlive = this.enemies.some((e) => e.def.isBoss);
+      const lockedByBoss = bossStillPending || bossStillAlive;
+      const nextHp = Math.max(lockedByBoss ? 1 : 0, this.enemyBaseHp - roll.amount);
+      const dealt = this.enemyBaseHp - nextHp;
+      this.enemyBaseHp = nextHp;
+      // If an aggressive squad reaches 25% base HP before the boss timer, summon the boss early!
+      if (bossStillPending && !bossStillAlive && this.enemyBaseHp <= this.enemyBaseMaxHp * 0.25) {
+        const pendingBoss = this.spawns.find((s) => !s.spawned && s.enemyId === this.stage.bossId);
+        if (pendingBoss) {
+          pendingBoss.spawned = true;
+          this.spawnEnemy(pendingBoss.enemyId, undefined, pendingBoss.hpScale ?? 1, pendingBoss.atkScale ?? 1);
+        }
+      }
       this.enemyBaseImg.setTintFill(0xfff4d8);
       this.time.delayedCall(70, () => this.enemyBaseImg.active && this.enemyBaseImg.clearTint());
-      spawnFloatingText(this, ENEMY_BASE_X - 8, GROUND_Y - 42, `-${roll.amount}`, '#ffb085', 8);
+      if (dealt > 0) {
+        spawnFloatingText(this, ENEMY_BASE_X - 8, GROUND_Y - 42, `-${dealt}`, '#ffb085', 8);
+      } else if (lockedByBoss && this.bossGateHintCd <= 0) {
+        this.bossGateHintCd = 1.6;
+        const lang = store.state.settings.lang;
+        spawnFloatingText(
+          this,
+          ENEMY_BASE_X - 24,
+          GROUND_Y - 50,
+          lang === 'vi' ? 'HẠ TRÙM TRƯỚC!' : 'DEFEAT BOSS FIRST!',
+          '#ffd54a',
+          7,
+        );
+      }
       sound.swordSlash(roll.isCrit);
       this.shake(1.8, 90);
       this.redrawBaseHp();
       hitAny = true;
-      if (this.enemyBaseHp <= 0) {
+      if (this.enemyBaseHp <= 0 && !lockedByBoss) {
         this.finishBattle(true);
       }
     }
@@ -1644,16 +1785,21 @@ export class BattleScene extends Phaser.Scene {
   private killEnemy(idx: number): void {
     const en = this.enemies[idx];
     const fortunaBonus = store.state.ownedCats.includes('golden') ? 1.25 : 1;
-    const coinDrop = Math.round(en.def.rewardCoins * fortunaBonus);
+    const coinDrop = Math.round(en.def.rewardCoins * fortunaBonus * this.passiveBonuses.coinMult);
     this.coinsCollectedInBattle += coinDrop;
     this.energy = Math.min(calculateMaxEnergy(this.workerLv), this.energy + en.def.rewardEnergy);
     store.addEnemiesDefeated(1);
 
+    const otherBossAlive = this.enemies.some((other, j) => j !== idx && other.def.isBoss);
     if (en.def.isBoss) {
-      this.bossDefeated = true;
-      this.defeatedBossId = en.def.id;
-      this.bossBarBox.setVisible(false);
-      sound.setBossPhase(false);
+      store.recordDefeatedBoss(en.def.id);
+      if (!otherBossAlive) {
+        this.bossDefeated = true;
+        this.defeatedBossId = en.def.id;
+        this.bossBarBox.setVisible(false);
+        this.trackedBossId = null;
+        sound.setBossPhase(false);
+      }
       this.shake(4, 280);
       spawnParticleBurst(this, en.x, GROUND_Y - 18, 5, 14, 0xffe45e, 46, 45);
     } else {
@@ -1704,6 +1850,7 @@ export class BattleScene extends Phaser.Scene {
         }
         this.energy = Math.min(calculateMaxEnergy(this.workerLv), this.energy + SNACK_ENERGY_BONUS);
         sound.comboChime(this.rushState.clearedCount, true);
+        this.rushIntermission = true;
         const lang = store.state.settings.lang;
         spawnFloatingText(
           this,
@@ -1715,7 +1862,18 @@ export class BattleScene extends Phaser.Scene {
           20,
           1500,
         );
-        this.time.delayedCall(950, () => {
+        const nextNum = Math.min(this.rushState.currentIndex + 1, this.rushState.totalBosses);
+        spawnFloatingText(
+          this,
+          this.cameras.main.scrollX + 240,
+          104,
+          lang === 'vi' ? `TẬP HỢP • TRÙM ${nextNum}/${this.rushState.totalBosses}` : `REGROUP • BOSS ${nextNum}/${this.rushState.totalBosses}`,
+          '#ffe77a',
+          8,
+          14,
+          1300,
+        );
+        this.time.delayedCall(1350, () => {
           if (this.running && this.bossRushMode && this.rushState && !this.rushState.finished) {
             this.spawnCurrentRushBoss(true);
           }
@@ -1737,9 +1895,13 @@ export class BattleScene extends Phaser.Scene {
 
     const lang = store.state.settings.lang;
     const bentoCoinMult = store.state.activeBento?.coinMult ?? 1;
-    const bondCoinMult = this.bondBonuses.coinMult;
-    let totalReward = Math.round(this.coinsCollectedInBattle * bentoCoinMult * bondCoinMult);
-    store.consumeBattleBento();
+    const bondCoinMult = this.bondBonuses.coinMult * this.passiveBonuses.coinMult;
+    let totalReward = Math.round(this.coinsCollectedInBattle * bentoCoinMult * this.bondBonuses.coinMult);
+    const shouldConsumeBento =
+      won || this.endlessMode || (this.bossRushMode && (this.rushState?.clearedCount ?? 0) > 0);
+    if (shouldConsumeBento) {
+      store.consumeBattleBento();
+    }
     let firstClear = false;
     let rushXpReward = 0;
     let rushCompleted = false;
@@ -1836,87 +1998,53 @@ export class BattleScene extends Phaser.Scene {
     );
 
     const hasNext = !this.endlessMode && !this.bossRushMode && won && this.stageIdx < STAGES.length - 1;
-    const isBaronClear = !this.endlessMode && !this.bossRushMode && won && this.stage.id === 'ch1_3';
-    const isFinalClear = !this.endlessMode && !this.bossRushMode && won && this.stage.id === 'ch5_3';
-    const isCh7Clear = !this.endlessMode && !this.bossRushMode && won && this.stage.id === 'ch7_3';
-    const isCh10Clear = !this.endlessMode && !this.bossRushMode && won && this.stage.id === 'ch10_3';
-    box.add(
-      makeWoodButton(this, {
-        x: hasNext || isFinalClear || isCh7Clear || isCh10Clear ? -64 : -50,
-        y: 36,
-        w: 84,
-        h: 20,
-        label: t(lang, 'garden'),
-        fontSize: 6,
-        fillHex: 0x3f6b47,
-        onClick: () => transitionToScene(this, 'GardenScene', {}, 'bayer'),
-      }),
-    );
+    const chapterStoryMap: Record<string, { mode: string; labelEn: string; labelVi: string; fill: number; border: number }> = {
+      ch1_3: { mode: 'ch1_win', labelEn: 'STORY ▶', labelVi: 'TRUYỆN ▶', fill: 0x8f6624, border: 0xf5c242 },
+      ch2_3: { mode: 'ch2', labelEn: 'STORY ▶', labelVi: 'TRUYỆN ▶', fill: 0x3f6b47, border: 0xaef0a8 },
+      ch3_3: { mode: 'ch3', labelEn: 'STORY ▶', labelVi: 'TRUYỆN ▶', fill: 0x2e647a, border: 0x9ceeff },
+      ch4_3: { mode: 'ch4', labelEn: 'STORY ▶', labelVi: 'TRUYỆN ▶', fill: 0x854368, border: 0xffcce2 },
+      ch5_3: { mode: 'ending', labelEn: 'FEAST ▶', labelVi: 'ĐẠI TIỆC ▶', fill: 0x8f6624, border: 0xf5c242 },
+      ch6_3: { mode: 'ch6', labelEn: 'STORY ▶', labelVi: 'TRUYỆN ▶', fill: 0x8c3a28, border: 0xffa64d },
+      ch7_3: { mode: 'ch7', labelEn: 'STORY ▶', labelVi: 'TRUYỆN ▶', fill: 0x2a5670, border: 0x8ce8ff },
+      ch8_3: { mode: 'ch8', labelEn: 'STORY ▶', labelVi: 'TRUYỆN ▶', fill: 0x4b3882, border: 0xd6b8ff },
+      ch9_3: { mode: 'ch9', labelEn: 'STORY ▶', labelVi: 'TRUYỆN ▶', fill: 0x1f6e66, border: 0x8efae8 },
+      ch10_3: { mode: 'ch10', labelEn: 'CH.10 STORY ▶', labelVi: 'TRUYỆN CH.10 ▶', fill: 0x7d4c30, border: 0xffe082 },
+    };
+    const storyInfo = !this.endlessMode && !this.bossRushMode && won ? chapterStoryMap[this.stage.id] : undefined;
 
-    if (isCh10Clear) {
+    if (storyInfo && hasNext) {
       box.add(
         makeWoodButton(this, {
-          x: 42,
+          x: -76,
           y: 36,
-          w: 118,
+          w: 64,
           h: 20,
-          label: lang === 'vi' ? 'TRUYỆN CH.10 ▶' : 'CH.10 STORY ▶',
+          label: t(lang, 'garden'),
           fontSize: 6,
-          fillHex: 0x7d4c30,
-          borderHex: 0xffe082,
-          onClick: () => transitionToScene(this, 'StoryScene', { mode: 'ch10', nextScene: 'GardenScene' }, 'iris'),
+          fillHex: 0x3f6b47,
+          onClick: () => transitionToScene(this, 'GardenScene', {}, 'bayer'),
         }),
       );
-    } else if (isFinalClear) {
       box.add(
         makeWoodButton(this, {
-          x: 42,
+          x: -2,
           y: 36,
-          w: 118,
+          w: 72,
           h: 20,
-          label: lang === 'vi' ? 'ĐẠI TIỆC KẾT ▶' : 'ENDING FEAST ▶',
+          label: lang === 'vi' ? storyInfo.labelVi : storyInfo.labelEn,
           fontSize: 6,
-          fillHex: 0x8f6624,
-          borderHex: 0xf5c242,
-          onClick: () => transitionToScene(this, 'StoryScene', { mode: 'ending', nextScene: 'GardenScene' }, 'iris'),
+          fillHex: storyInfo.fill,
+          borderHex: storyInfo.border,
+          onClick: () => transitionToScene(this, 'StoryScene', { mode: storyInfo.mode, nextScene: 'GardenScene' }, 'iris'),
         }),
       );
-    } else if (isCh7Clear) {
       box.add(
         makeWoodButton(this, {
-          x: 42,
+          x: 74,
           y: 36,
-          w: 118,
+          w: 68,
           h: 20,
-          label: lang === 'vi' ? 'TRUYỆN CH.7 ▶' : 'CH.7 STORY ▶',
-          fontSize: 6,
-          fillHex: 0x2a5670,
-          borderHex: 0x8ce8ff,
-          onClick: () => transitionToScene(this, 'StoryScene', { mode: 'ch7', nextScene: 'GardenScene' }, 'iris'),
-        }),
-      );
-    } else if (isBaronClear) {
-      box.add(
-        makeWoodButton(this, {
-          x: 42,
-          y: 36,
-          w: 112,
-          h: 20,
-          label: lang === 'vi' ? 'XEM KẾT CH.1 ▶' : 'CH.1 EPILOGUE ▶',
-          fontSize: 6,
-          fillHex: 0x8f6624,
-          borderHex: 0xf5c242,
-          onClick: () => transitionToScene(this, 'StoryScene', { mode: 'ch1_win', nextScene: 'GardenScene' }, 'iris'),
-        }),
-      );
-    } else if (hasNext) {
-      box.add(
-        makeWoodButton(this, {
-          x: 42,
-          y: 36,
-          w: 112,
-          h: 20,
-          label: t(lang, 'nextStage'),
+          label: lang === 'vi' ? 'ẢI SAU ▶' : 'NEXT ▶',
           fontSize: 6,
           fillHex: 0x8f6624,
           borderHex: 0xf5c242,
@@ -1926,23 +2054,66 @@ export class BattleScene extends Phaser.Scene {
     } else {
       box.add(
         makeWoodButton(this, {
-          x: 50,
+          x: hasNext || storyInfo ? -64 : -50,
           y: 36,
           w: 84,
           h: 20,
-          label: t(lang, 'retry'),
+          label: t(lang, 'garden'),
           fontSize: 6,
-          fillHex: 0x8c3a32,
-          borderHex: 0xf5c242,
-          onClick: () =>
-            this.scene.restart({
-              stageIdx: this.stageIdx,
-              endless: this.endlessMode,
-              bossRush: this.bossRushMode,
-              rushTier: this.rushTier,
-            }),
+          fillHex: 0x3f6b47,
+          onClick: () => transitionToScene(this, 'GardenScene', {}, 'bayer'),
         }),
       );
+      if (storyInfo) {
+        box.add(
+          makeWoodButton(this, {
+            x: 42,
+            y: 36,
+            w: 118,
+            h: 20,
+            label: lang === 'vi' ? storyInfo.labelVi : storyInfo.labelEn,
+            fontSize: 6,
+            fillHex: storyInfo.fill,
+            borderHex: storyInfo.border,
+            onClick: () => transitionToScene(this, 'StoryScene', { mode: storyInfo.mode, nextScene: 'GardenScene' }, 'iris'),
+          }),
+        );
+      } else if (hasNext) {
+        box.add(
+          makeWoodButton(this, {
+            x: 42,
+            y: 36,
+            w: 112,
+            h: 20,
+            label: t(lang, 'nextStage'),
+            fontSize: 6,
+            fillHex: 0x8f6624,
+            borderHex: 0xf5c242,
+            onClick: () => this.scene.restart({ stageIdx: this.stageIdx + 1, endless: false }),
+          }),
+        );
+      } else {
+        box.add(
+          makeWoodButton(this, {
+            x: 50,
+            y: 36,
+            w: 84,
+            h: 20,
+            label: t(lang, 'retry'),
+            fontSize: 6,
+            fillHex: 0x8c3a32,
+            borderHex: 0xf5c242,
+            onClick: () =>
+              this.scene.restart({
+                stageIdx: this.stageIdx,
+                endless: this.endlessMode,
+                bossRush: this.bossRushMode,
+                rushTier: this.rushTier,
+                weeklyWeekKey: this.weeklyWeekKey ?? undefined,
+              }),
+          }),
+        );
+      }
     }
 
     box.setScale(0.72);
@@ -2002,12 +2173,17 @@ export class BattleScene extends Phaser.Scene {
     this.specialTxt.setText(sanitizePixelText(this.specialCd > 0 ? `${this.specialCd.toFixed(0)}s` : 'DASH'));
 
     this.cannonCd = Math.max(0, this.cannonCd - dt);
+    this.bossGateHintCd = Math.max(0, this.bossGateHintCd - dt);
     const langNow = store.state.settings.lang;
     this.cannonTxt.setText(
       sanitizePixelText(
-        this.cannonCd > 0
-          ? `${Math.ceil(this.cannonCd)}s`
-          : `${t(langNow, 'cannonBtn')} [C]`,
+        this.arenaMods.disableCannon
+          ? langNow === 'vi'
+            ? 'KHÓA PHÁO'
+            : 'NO CANNON'
+          : this.cannonCd > 0
+            ? `${Math.ceil(this.cannonCd)}s`
+            : `${t(langNow, 'cannonBtn')} [C]`,
       ),
     );
 
@@ -2134,17 +2310,51 @@ export class BattleScene extends Phaser.Scene {
           moving = true;
         }
       } else {
-        a.facingRight = true;
-        const targetDist = Math.min(distToEnemy, distToTower - 18);
-        if (targetDist > a.range) {
-          a.x += moveSpd * dt;
-          moving = true;
-        } else if (a.atkCd <= 0) {
-          a.atkCd = a.interval;
-          a.attackPoseT = 0.2;
-          a.rig.squash(1.2, 0.84);
-          this.performAllyStrike(a, a.isHero && this.specialCd <= 0 && distToEnemy < 56);
-          if (a.isHero && this.specialCd <= 0 && distToEnemy < 56) this.specialCd = 5.0;
+        const canAttackTower = !this.endlessMode && !this.bossRushMode;
+        if (nearestEnemy) {
+          // Turn toward & engage nearest enemy on EITHER side so allies never swing at empty air!
+          const toRight = nearestEnemy.x >= a.x;
+          a.facingRight = toRight;
+          if (canAttackTower && distToTower - 18 < distToEnemy && distToTower - 18 <= a.range) {
+            a.facingRight = true;
+            if (a.atkCd <= 0) {
+              a.atkCd = a.interval;
+              a.attackPoseT = 0.2;
+              a.rig.squash(1.2, 0.84);
+              this.performAllyStrike(a, false);
+            }
+          } else if (distToEnemy > a.range) {
+            a.x += (toRight ? 1 : -1) * moveSpd * dt;
+            moving = true;
+          } else if (a.atkCd <= 0) {
+            a.atkCd = a.interval;
+            a.attackPoseT = 0.2;
+            a.rig.squash(1.2, 0.84);
+            const castSpec = a.isHero && this.specialCd <= 0 && distToEnemy < 56;
+            this.performAllyStrike(a, castSpec);
+            if (castSpec) this.specialCd = 5.0;
+          }
+        } else if (canAttackTower) {
+          a.facingRight = true;
+          if (distToTower - 18 > a.range) {
+            a.x += moveSpd * dt;
+            moving = true;
+          } else if (a.atkCd <= 0) {
+            a.atkCd = a.interval;
+            a.attackPoseT = 0.2;
+            a.rig.squash(1.2, 0.84);
+            this.performAllyStrike(a, false);
+          }
+        } else {
+          // In Endless / Boss Rush (invincible tower), hold a clean rallying point instead of marching to x=626.
+          a.facingRight = true;
+          if (!this.rushIntermission) {
+            const rallyX = a.isHero ? ALLY_BASE_X + 112 : ALLY_BASE_X + 148;
+            if (a.x < rallyX - 4) {
+              a.x += moveSpd * dt;
+              moving = true;
+            }
+          }
         }
       }
 
@@ -2238,8 +2448,16 @@ export class BattleScene extends Phaser.Scene {
     }
 
     if (bossUnit) {
+      if (this.trackedBossId !== bossUnit.def.id) {
+        this.trackedBossId = bossUnit.def.id;
+        const bName = (langNow === 'vi' ? bossUnit.def.nameVi : bossUnit.def.name).toUpperCase();
+        this.bossBarLabel.setText(sanitizePixelText(`★ BOSS: ${bName}`));
+      }
       this.bossBarBox.setVisible(true);
       this.bossBarFill.width = Math.round(232 * Math.max(0, bossUnit.hp / bossUnit.maxHp));
+    } else if (this.bossBarBox.visible) {
+      this.bossBarBox.setVisible(false);
+      this.trackedBossId = null;
     }
 
     // Smooth camera tracking frontline / Hero Mochi
@@ -2260,11 +2478,12 @@ export class BattleScene extends Phaser.Scene {
       c.g.clear();
       const def = CAT_BREED_MAP[c.breedId];
       const cd = this.cardCooldowns[c.breedId] ?? 0;
+      const effCardCost = this.getEffectiveDeployCost(def.deployCost);
       if (cd > 0) {
         const h = Math.round(c.h * (cd / def.cooldownSec));
         c.g.fillStyle(0x120c16, 0.68);
         c.g.fillRect(c.x, c.y + (c.h - h), c.w, h);
-      } else if (this.energy < def.deployCost) {
+      } else if (this.energy < effCardCost) {
         c.g.fillStyle(0x120c16, 0.48);
         c.g.fillRect(c.x, c.y, c.w, c.h);
       }
@@ -2295,7 +2514,7 @@ export class BattleScene extends Phaser.Scene {
     let bestD = Infinity;
     for (const a of this.allies) {
       const d = x - a.x;
-      if (d >= -12 && d < bestD) {
+      if (d >= -18 && d < bestD) {
         bestD = d;
         best = a;
       }

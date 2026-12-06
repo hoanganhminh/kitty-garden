@@ -124,6 +124,9 @@ export class SoundEngine {
   private lastHoverMs = 0;
   private rainActive = false;
   private bossPhase = false;
+  private externalBgmFallback = false;
+  private globalUnlockBound = false;
+  private pendingFirstTick = false;
   private ambientGains: Partial<Record<AmbientChannelId, GainNode>> = {};
   private ambientStarted = new Set<AmbientChannelId>();
   private settings: SettingsState = {
@@ -168,6 +171,45 @@ export class SoundEngine {
     return this.requestedTrack;
   }
 
+  isRunning(): boolean {
+    return Boolean(this.ctx && this.ctx.state === 'running');
+  }
+
+  /**
+   * Re-enables procedural BGM temporarily while a saved external YouTube Music track
+   * is blocked by autoplay, loading, or errored — eliminating silent page reloads.
+   */
+  setExternalBgmFallback(active: boolean): void {
+    const next = Boolean(active);
+    if (this.externalBgmFallback === next) return;
+    this.externalBgmFallback = next;
+    this.applyEffectiveBgm();
+  }
+
+  /**
+   * Installs capture-phase window listeners once so ANY pointer/touch/key interaction
+   * across canvas or DOM HUD immediately unlocks Web Audio and plays note 0 with zero lag.
+   */
+  bindGlobalUnlock(): void {
+    if (this.globalUnlockBound || typeof window === 'undefined') return;
+    this.globalUnlockBound = true;
+    const onGesture = () => {
+      this.unlock();
+    };
+    window.addEventListener('pointerdown', onGesture, { capture: true, passive: true });
+    window.addEventListener('touchstart', onGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', onGesture, { capture: true, passive: true });
+    window.addEventListener('click', onGesture, { capture: true, passive: true });
+  }
+
+  private onContextRunning(): void {
+    this.updateAmbientMix();
+    if (this.pendingFirstTick && this.currentTrack !== 'none' && !this.settings.muted) {
+      this.pendingFirstTick = false;
+      this.tickBgm();
+    }
+  }
+
   unlock(): void {
     try {
       if (typeof window === 'undefined') return;
@@ -177,9 +219,19 @@ export class SoundEngine {
         this.ctx = new AudioCtx();
       }
       if (this.ctx.state === 'suspended') {
-        void this.ctx.resume();
+        void this.ctx
+          .resume()
+          .then(() => {
+            if (this.ctx?.state === 'running') {
+              this.onContextRunning();
+            }
+          })
+          .catch(() => {
+            // Still blocked until next user gesture
+          });
+      } else if (this.ctx.state === 'running') {
+        this.onContextRunning();
       }
-      this.updateAmbientMix();
     } catch {
       // Headless or blocked autoplay
     }
@@ -384,7 +436,7 @@ export class SoundEngine {
   }
 
   private resolveEffectiveTrack(): BgmTrack {
-    if (libraryVideoId(this.settings.jukeboxTrack)) return 'none';
+    if (libraryVideoId(this.settings.jukeboxTrack) && !this.externalBgmFallback) return 'none';
     const locked = this.settings.jukeboxTrack;
     if (isValidJukeboxTrack(locked) && locked !== 'auto') {
       return locked;
@@ -397,6 +449,7 @@ export class SoundEngine {
     if (this.currentTrack === target) return;
     this.currentTrack = target;
     this.stepIdx = 0;
+    this.pendingFirstTick = target !== 'none';
     try {
       if (this.timerId !== null && typeof window !== 'undefined') {
         window.clearInterval(this.timerId);
@@ -406,6 +459,10 @@ export class SoundEngine {
       const pat = TRACKS[target];
       const stepMs = Math.round((60 / pat.bpm / 2) * 1000);
       this.timerId = window.setInterval(() => this.tickBgm(), stepMs);
+      if (this.ctx?.state === 'running' && !this.settings.muted) {
+        this.pendingFirstTick = false;
+        this.tickBgm();
+      }
     } catch {
       // Safe no-op in headless/restricted contexts
     }

@@ -1,3 +1,4 @@
+import { CAT_BREED_MAP, type CatBreedId } from '../data/cats.ts';
 import { sanitizeBonsaiState } from './bonsaiSim.ts';
 import { sanitizeCavernState } from './cavernSim.ts';
 import { sanitizeCottageState } from './cottageLayout.ts';
@@ -14,9 +15,11 @@ import {
   DECOR_MIN_Y,
   MAX_SQUAD_DECK,
   createInitialGameState,
+  type CatInstanceState,
   type GameStateData,
   type PlacedDecor,
 } from './gameState.ts';
+import type { ActiveBentoBuff } from './grillSim.ts';
 import { sanitizeAmbientMix, sanitizeMusicLibrary, sanitizeMusicPick } from './jukebox.ts';
 import { isValidSeason } from './seasons.ts';
 import { isValidTouchMode } from './touchInput.ts';
@@ -107,16 +110,104 @@ export function serializeState(state: GameStateData): string {
   return JSON.stringify(state);
 }
 
+function sanitizeStringArray(raw: unknown, fallback: string[], required: readonly string[] = []): string[] {
+  if (!Array.isArray(raw)) return [...fallback];
+  const out = new Set<string>(required);
+  for (const item of raw) {
+    if (typeof item === 'string' && item.length > 0) out.add(item);
+  }
+  return Array.from(out);
+}
+
+function sanitizeOwnedCats(raw: unknown, fallback: CatBreedId[]): CatBreedId[] {
+  if (!Array.isArray(raw)) return [...fallback];
+  const out: CatBreedId[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    if (!Object.prototype.hasOwnProperty.call(CAT_BREED_MAP, item)) continue;
+    const id = item as CatBreedId;
+    if (!out.includes(id)) out.push(id);
+  }
+  return out.length > 0 ? out : [...fallback];
+}
+
+function sanitizeCatsMap(
+  raw: unknown,
+  ownedCats: readonly CatBreedId[],
+  fallbackCats: Record<string, CatInstanceState>,
+): Record<string, CatInstanceState> {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const out: Record<string, CatInstanceState> = {};
+  const keys = new Set<string>([...ownedCats, ...Object.keys(src)]);
+  for (const key of keys) {
+    if (!Object.prototype.hasOwnProperty.call(CAT_BREED_MAP, key)) continue;
+    const id = key as CatBreedId;
+    const breed = CAT_BREED_MAP[id];
+    const base = fallbackCats[id];
+    const entry = src[id] && typeof src[id] === 'object' ? (src[id] as Partial<CatInstanceState>) : {};
+    out[id] = {
+      breedId: id,
+      level: Math.max(1, sanitizeNonNegInt(entry.level, base?.level ?? 1)),
+      xp: sanitizeNonNegInt(entry.xp, base?.xp ?? 0),
+      bond: sanitizeNonNegInt(entry.bond, base?.bond ?? 0),
+      mood: Math.min(100, sanitizeNonNegInt(entry.mood, base?.mood ?? 80)),
+      hatId: typeof entry.hatId === 'string' && entry.hatId.length > 0 ? entry.hatId : (base?.hatId ?? breed.defaultHat),
+      weaponId:
+        typeof entry.weaponId === 'string' && entry.weaponId.length > 0
+          ? entry.weaponId
+          : (base?.weaponId ?? breed.defaultWeapon),
+      trailId: typeof entry.trailId === 'string' && entry.trailId.length > 0 ? entry.trailId : (base?.trailId ?? 'none'),
+    };
+  }
+  if (!out.mochi && fallbackCats.mochi) out.mochi = { ...fallbackCats.mochi };
+  return out;
+}
+
+function sanitizeActiveBento(raw: unknown): ActiveBentoBuff | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const b = raw as Partial<ActiveBentoBuff>;
+  const kind = b.kind;
+  const grade = b.grade;
+  if (
+    (kind !== 'grilled' && kind !== 'soup' && kind !== 'sushi' && kind !== 'feast') ||
+    (grade !== 'perfect' && grade !== 'good' && grade !== 'charred') ||
+    typeof b.atkMult !== 'number' ||
+    !Number.isFinite(b.atkMult) ||
+    typeof b.hpMult !== 'number' ||
+    !Number.isFinite(b.hpMult) ||
+    typeof b.coinMult !== 'number' ||
+    !Number.isFinite(b.coinMult) ||
+    typeof b.critBonus !== 'number' ||
+    !Number.isFinite(b.critBonus) ||
+    typeof b.battlesLeft !== 'number' ||
+    !Number.isFinite(b.battlesLeft) ||
+    b.battlesLeft <= 0
+  ) {
+    return null;
+  }
+  return {
+    kind,
+    grade,
+    atkMult: Math.max(0.5, Math.min(3, b.atkMult)),
+    hpMult: Math.max(0.5, Math.min(3, b.hpMult)),
+    coinMult: Math.max(0.5, Math.min(3, b.coinMult)),
+    critBonus: Math.max(0, Math.min(0.5, b.critBonus)),
+    battlesLeft: Math.min(10, Math.max(1, Math.floor(b.battlesLeft))),
+  };
+}
+
 export function deserializeState(raw: string | null): GameStateData {
   const fallback = createInitialGameState();
   if (!raw) return fallback;
   try {
     const parsed = JSON.parse(raw) as Partial<GameStateData>;
     if (!parsed || typeof parsed !== 'object') return fallback;
-    const ownedCats =
-      Array.isArray(parsed.ownedCats) && parsed.ownedCats.length > 0
-        ? parsed.ownedCats
-        : fallback.ownedCats;
+    const ownedCats = sanitizeOwnedCats(parsed.ownedCats, fallback.ownedCats);
+    const selectedCatId: CatBreedId =
+      typeof parsed.selectedCatId === 'string' && ownedCats.includes(parsed.selectedCatId as CatBreedId)
+        ? (parsed.selectedCatId as CatBreedId)
+        : ownedCats[0];
+    const cats = sanitizeCatsMap(parsed.cats, ownedCats, fallback.cats);
     const musicLibrary = sanitizeMusicLibrary(parsed.settings?.musicLibrary);
     return {
       ...fallback,
@@ -124,13 +215,22 @@ export function deserializeState(raw: string | null): GameStateData {
       version: fallback.version,
       coins: typeof parsed.coins === 'number' && Number.isFinite(parsed.coins) ? Math.max(0, Math.floor(parsed.coins)) : fallback.coins,
       ownedCats,
+      selectedCatId,
       squadDeck: sanitizeSquadDeck(parsed.squadDeck, ownedCats),
-      cats: parsed.cats && Object.keys(parsed.cats).length > 0 ? parsed.cats : fallback.cats,
-      ownedHats: Array.isArray(parsed.ownedHats) ? Array.from(new Set(['none', 'knight_helm', ...parsed.ownedHats])) : fallback.ownedHats,
-      ownedWeapons: Array.isArray(parsed.ownedWeapons) ? Array.from(new Set(['none', 'knight_sword', ...parsed.ownedWeapons])) : fallback.ownedWeapons,
-      ownedTrails: Array.isArray(parsed.ownedTrails) ? Array.from(new Set(['none', ...parsed.ownedTrails])) : fallback.ownedTrails,
+      cats,
+      activeBento: sanitizeActiveBento(parsed.activeBento),
+      ownedHats: sanitizeStringArray(parsed.ownedHats, fallback.ownedHats, ['none', 'knight_helm']),
+      ownedWeapons: sanitizeStringArray(parsed.ownedWeapons, fallback.ownedWeapons, ['none', 'knight_sword']),
+      ownedTrails: sanitizeStringArray(parsed.ownedTrails, fallback.ownedTrails, ['none']),
       ownedDecor: Array.isArray(parsed.ownedDecor)
-        ? Array.from(new Set(['lantern', ...parsed.ownedDecor.map((d) => (d === 'paper_lantern' ? 'lantern' : d))]))
+        ? Array.from(
+            new Set([
+              'lantern',
+              ...parsed.ownedDecor
+                .filter((d): d is string => typeof d === 'string' && d.length > 0)
+                .map((d) => (d === 'paper_lantern' ? 'lantern' : d)),
+            ]),
+          )
         : fallback.ownedDecor,
       placedDecor: sanitizePlacedDecor(parsed.placedDecor) ?? fallback.placedDecor,
       cottage: sanitizeCottageState(parsed.cottage),
@@ -141,15 +241,15 @@ export function deserializeState(raw: string | null): GameStateData {
       festivals: sanitizeFestivalState(parsed.festivals),
       scrapbook: sanitizeScrapbookState(parsed.scrapbook),
       weeklyArena: sanitizeWeeklyArenaState(parsed.weeklyArena),
-      unlockedSpots: Array.isArray(parsed.unlockedSpots) ? Array.from(new Set(['harbor', 'pond', ...parsed.unlockedSpots])) : fallback.unlockedSpots,
-      ownedRods: Array.isArray(parsed.ownedRods) ? Array.from(new Set(['bamboo', ...parsed.ownedRods])) : fallback.ownedRods,
+      unlockedSpots: sanitizeStringArray(parsed.unlockedSpots, fallback.unlockedSpots, ['harbor', 'pond']) as GameStateData['unlockedSpots'],
+      ownedRods: sanitizeStringArray(parsed.ownedRods, fallback.ownedRods, ['bamboo']) as GameStateData['ownedRods'],
       equippedRod: parsed.equippedRod ?? fallback.equippedRod,
       activeBait: parsed.activeBait ?? fallback.activeBait,
       baitBag: parsed.baitBag && typeof parsed.baitBag === 'object' ? parsed.baitBag : fallback.baitBag,
       fishBag: parsed.fishBag && typeof parsed.fishBag === 'object' ? parsed.fishBag : fallback.fishBag,
       fishDex: parsed.fishDex && typeof parsed.fishDex === 'object' ? parsed.fishDex : fallback.fishDex,
-      clearedStages: Array.isArray(parsed.clearedStages) ? parsed.clearedStages : fallback.clearedStages,
-      unlockedAchievements: Array.isArray(parsed.unlockedAchievements) ? parsed.unlockedAchievements : fallback.unlockedAchievements,
+      clearedStages: sanitizeStringArray(parsed.clearedStages, fallback.clearedStages),
+      unlockedAchievements: sanitizeStringArray(parsed.unlockedAchievements, fallback.unlockedAchievements),
       dailyQuests: isValidQuestBoard(parsed.dailyQuests) ? parsed.dailyQuests : null,
       settings: {
         ...fallback.settings,
@@ -171,6 +271,7 @@ export function deserializeState(raw: string | null): GameStateData {
       stats: {
         ...fallback.stats,
         ...(parsed.stats ?? {}),
+        defeatedBosses: sanitizeStringArray(parsed.stats?.defeatedBosses, fallback.stats.defeatedBosses),
         bestLilyHopScore: sanitizeNonNegInt(parsed.stats?.bestLilyHopScore, fallback.stats.bestLilyHopScore),
         lilyHopGames: sanitizeNonNegInt(parsed.stats?.lilyHopGames, fallback.stats.lilyHopGames),
         lilyHopCrossings: sanitizeNonNegInt(parsed.stats?.lilyHopCrossings, fallback.stats.lilyHopCrossings),

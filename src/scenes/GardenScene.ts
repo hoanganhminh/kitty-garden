@@ -227,6 +227,7 @@ export class GardenScene extends Phaser.Scene {
   private mapModal!: MapModalController;
   private menuDrawer!: MenuDrawerController;
   private portraitMenuOpen = false;
+  private lastSelectedCatId: CatBreedId | null = null;
   private minimapGfx: Phaser.GameObjects.Graphics | null = null;
   private sunbeamGfx: Phaser.GameObjects.Graphics | null = null;
   private seasonAccentGfx: Phaser.GameObjects.Graphics | null = null;
@@ -407,6 +408,8 @@ export class GardenScene extends Phaser.Scene {
     this.hudLayer = [];
     this.input.mouse?.disableContextMenu();
     this.photoModeActive = false;
+    this.portraitMenuOpen = false;
+    this.lastSelectedCatId = null;
     this.petMeTag = null;
     this.secretSpawnTimer = 1.8;
 
@@ -483,10 +486,11 @@ export class GardenScene extends Phaser.Scene {
         };
       },
       onWarpSanctuary: (wx, wy) => {
+        const safe = this.findSafeWalkablePoint(wx, wy, 6, 4);
         const hero = this.actors.find((a) => a.isHero) ?? this.actors[0];
         if (hero) {
-          hero.x = Phaser.Math.Clamp(wx, 28, SANCTUARY_W - 28);
-          hero.y = Phaser.Math.Clamp(wy, 46, SANCTUARY_H - 36);
+          hero.x = safe.x;
+          hero.y = safe.y;
           hero.targetX = null;
           hero.targetY = null;
           hero.sleeping = false;
@@ -496,11 +500,11 @@ export class GardenScene extends Phaser.Scene {
           spawnParticleBurst(this, hero.x, hero.y - 6, 2, 7, 0xffe478, 22, Math.round(hero.y) + 8);
         }
         this.panOverride = false;
-        this.followGoalX = wx;
-        this.followGoalY = wy;
-        this.camFocusX = wx;
-        this.camFocusY = wy;
-        this.updateZoneBadge(getZoneAtPoint(wx, wy));
+        this.followGoalX = safe.x;
+        this.followGoalY = safe.y;
+        this.camFocusX = safe.x;
+        this.camFocusY = safe.y;
+        this.updateZoneBadge(getZoneAtPoint(safe.x, safe.y));
         this.applyZoom(this.targetZoom, true);
         this.hintFadeT = 0;
         sound.uiClick();
@@ -655,6 +659,10 @@ export class GardenScene extends Phaser.Scene {
             this.openNurseryOverlay(kind === 'festivals' ? 'festivals' : 'kittens');
             return;
           }
+          if (kind === 'arena' || kind === 'prestige') {
+            this.openArenaOverlay(kind === 'prestige' ? 'prestige' : 'arena');
+            return;
+          }
           this.openExclusiveModal(kind);
         },
         onCloseOverlay: () => {
@@ -698,6 +706,16 @@ export class GardenScene extends Phaser.Scene {
     this.pushMobileSnapshot();
 
     this.unsubStore = store.subscribe(() => {
+      if (!this.sys.isActive()) return;
+      const owned = store.state.ownedCats;
+      const actorMismatch =
+        this.actors.length !== owned.length ||
+        this.lastSelectedCatId !== store.state.selectedCatId ||
+        owned.some((id) => !this.actors.some((a) => a.breedId === id));
+      if (actorMismatch) {
+        this.syncCatActors();
+        this.syncCameraLayers();
+      }
       this.refreshHud();
       this.pushMobileSnapshot();
     });
@@ -1053,7 +1071,8 @@ export class GardenScene extends Phaser.Scene {
 
   private isAnyOverlayOpen(): boolean {
     return Boolean(
-      this.modals?.isOpen() ||
+      this.portraitMenuOpen ||
+        this.modals?.isOpen() ||
         this.mapModal?.isOpen() ||
         this.menuDrawer?.isOpen() ||
         this.nurseryModal?.isOpen() ||
@@ -1277,6 +1296,31 @@ export class GardenScene extends Phaser.Scene {
     if (this.isInsideCove(x, y, pad)) return true;
     if (this.isInsideBrook(x, y, pad) && !this.isOnOrchardBridge(x, y)) return true;
     return false;
+  }
+
+  private isWalkablePoint(x: number, y: number, padWater = 4, padCottage = 2): boolean {
+    if (x < 20 || x > SANCTUARY_W - 20 || y < 42 || y > SANCTUARY_H - 28) return false;
+    return !this.isBlockedByWater(x, y, padWater) && !this.isInsideCottageFootprint(x, y, padCottage);
+  }
+
+  private findSafeWalkablePoint(x: number, y: number, padWater = 6, padCottage = 4): { x: number; y: number } {
+    const cx = Phaser.Math.Clamp(Number.isFinite(x) ? x : GARDEN_ZONES[0].spawnX, 24, SANCTUARY_W - 24);
+    const cy = Phaser.Math.Clamp(Number.isFinite(y) ? y : GARDEN_ZONES[0].spawnY, 46, SANCTUARY_H - 32);
+    if (this.isWalkablePoint(cx, cy, padWater, padCottage)) {
+      return { x: Math.round(cx), y: Math.round(cy) };
+    }
+    const angles = 16;
+    for (let r = 6; r <= 160; r += 6) {
+      for (let k = 0; k < angles; k++) {
+        const a = (k / angles) * Math.PI * 2;
+        const tx = Math.round(cx + Math.cos(a) * r);
+        const ty = Math.round(cy + Math.sin(a) * r);
+        if (this.isWalkablePoint(tx, ty, padWater, padCottage)) {
+          return { x: tx, y: ty };
+        }
+      }
+    }
+    return { x: GARDEN_ZONES[0].spawnX, y: GARDEN_ZONES[0].spawnY };
   }
 
   private syncZonePillVisibility(): void {
@@ -3676,14 +3720,22 @@ export class GardenScene extends Phaser.Scene {
       return true;
     });
 
+    const prevSelected = this.lastSelectedCatId;
+    const selectionChanged = prevSelected !== null && prevSelected !== selected;
+    this.lastSelectedCatId = selected;
+
     owned.forEach((breedId, i) => {
       const data = store.state.cats[breedId];
       if (!data) return;
       let actor = this.actors.find((a) => a.breedId === breedId);
       if (!actor) {
-        // Spawn Mochi right inside the NW interactive tall grass patch (matching GARDEN_ZONES[0])!
-        const spawnX = i === 0 ? GARDEN_ZONES[0].spawnX : 165 + ((i * 42) % 100);
-        const spawnY = i === 0 ? GARDEN_ZONES[0].spawnY : 96 + ((i * 29) % 110);
+        // Spawn Mochi right inside the NW interactive tall grass patch, and keep every
+        // recruited cat strictly outside ponds, brooks, and cottage footprints!
+        const rawX = i === 0 ? GARDEN_ZONES[0].spawnX : 112 + ((i * 38) % 124);
+        const rawY = i === 0 ? GARDEN_ZONES[0].spawnY : 92 + ((i * 29) % 116);
+        const safe = this.findSafeWalkablePoint(rawX, rawY, 8, 6);
+        const spawnX = safe.x;
+        const spawnY = safe.y;
         const rig = createCatRig(this, spawnX, spawnY, data, 1.05);
 
         const hit = this.add.rectangle(0, -14, 26, 28, 0, 0).setInteractive({ useHandCursor: true });
@@ -3738,8 +3790,41 @@ export class GardenScene extends Phaser.Scene {
       } else {
         actor.rig.applyCosmetics(data);
         actor.isHero = breedId === selected;
+        if (!this.isWalkablePoint(actor.x, actor.y, 4, 2)) {
+          const safe = this.findSafeWalkablePoint(actor.x, actor.y, 8, 6);
+          actor.x = safe.x;
+          actor.y = safe.y;
+          actor.rig.container.setPosition(Math.round(actor.x), Math.round(actor.y)).setDepth(Math.round(actor.y));
+        }
       }
     });
+
+    if (selectionChanged) {
+      const hero = this.actors.find((a) => a.isHero);
+      if (hero) {
+        if (!this.isWalkablePoint(hero.x, hero.y, 4, 2)) {
+          const safe = this.findSafeWalkablePoint(hero.x, hero.y, 8, 6);
+          hero.x = safe.x;
+          hero.y = safe.y;
+        }
+        hero.sleeping = false;
+        hero.idlePose = 'none';
+        hero.targetX = null;
+        hero.targetY = null;
+        hero.vx = 0;
+        hero.vy = 0;
+        hero.rig.container.setPosition(Math.round(hero.x), Math.round(hero.y)).setDepth(Math.round(hero.y));
+        this.panOverride = false;
+        this.followGoalX = hero.x;
+        this.followGoalY = hero.y;
+        this.camFocusX = hero.x;
+        this.camFocusY = hero.y;
+        this.updateZoneBadge(getZoneAtPoint(hero.x, hero.y));
+        if (this.cameras?.main) {
+          this.applyZoom(this.targetZoom, true);
+        }
+      }
+    }
   }
 
   private handlePetCat(actor: GardenCatActor): void {
@@ -5389,7 +5474,21 @@ export class GardenScene extends Phaser.Scene {
     }
 
     for (const a of this.actors) {
-      if (a.isHero && !modalOpen) {
+      // Safety net: push out any actor caught inside water/cottage bounds so no cat ever freezes.
+      if (!this.isWalkablePoint(a.x, a.y, 4, 2)) {
+        const safe = this.findSafeWalkablePoint(a.x, a.y, 7, 5);
+        a.x = safe.x;
+        a.y = safe.y;
+        a.targetX = null;
+        a.targetY = null;
+      }
+      if (a.isHero && modalOpen) {
+        // Keep active hero attentive in place while browsing menus/modals (no wandering/sleeping off).
+        a.vx = 0;
+        a.vy = 0;
+        a.targetX = null;
+        a.targetY = null;
+      } else if (a.isHero && !modalOpen) {
         if (kbX !== 0 || kbY !== 0) {
           a.targetX = null;
           a.targetY = null;
@@ -5482,14 +5581,25 @@ export class GardenScene extends Phaser.Scene {
 
       const nextX = Phaser.Math.Clamp(a.x + a.vx * dt, 20, SANCTUARY_W - 20);
       const nextY = Phaser.Math.Clamp(a.y + a.vy * dt, 42, SANCTUARY_H - 28);
-      if (!this.isBlockedByWater(nextX, nextY, 4) && !this.isInsideCottageFootprint(nextX, nextY, 2)) {
+      if (this.isWalkablePoint(nextX, nextY, 4, 2)) {
         a.x = nextX;
         a.y = nextY;
       } else {
-        a.targetX = null;
-        a.targetY = null;
-        a.vx = 0;
-        a.vy = 0;
+        // Axis-separated wall sliding around pond shores, brooks, and cottage edges
+        const canX = Math.abs(nextX - a.x) > 0.001 && this.isWalkablePoint(nextX, a.y, 4, 2);
+        const canY = Math.abs(nextY - a.y) > 0.001 && this.isWalkablePoint(a.x, nextY, 4, 2);
+        if (canX) {
+          a.x = nextX;
+          a.vy = 0;
+        } else if (canY) {
+          a.y = nextY;
+          a.vx = 0;
+        } else {
+          a.targetX = null;
+          a.targetY = null;
+          a.vx = 0;
+          a.vy = 0;
+        }
       }
 
       if (Math.abs(a.vx) > 2) {

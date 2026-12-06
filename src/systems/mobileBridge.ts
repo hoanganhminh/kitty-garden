@@ -1,3 +1,5 @@
+import { CAT_BREEDS } from '../data/cats.ts';
+
 export type ActiveSceneKey =
   | 'BootScene'
   | 'TitleScene'
@@ -22,7 +24,9 @@ export type ModalKindId =
   | 'achievements'
   | 'settings'
   | 'nursery'
-  | 'festivals';
+  | 'festivals'
+  | 'arena'
+  | 'prestige';
 
 export interface BattleCardSnapshot {
   breedId: string;
@@ -128,7 +132,7 @@ function createDefaultSnapshot(): MobileHudSnapshot {
     coins: 0,
     fishCount: 0,
     ownedCats: 1,
-    totalCats: 10,
+    totalCats: CAT_BREEDS.length,
     zoneLabel: 'MEADOW',
     seasonLabel: 'SUMMER',
     weatherLabel: 'BREEZE',

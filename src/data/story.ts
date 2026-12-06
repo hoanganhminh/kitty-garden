@@ -191,8 +191,8 @@ export const CH2_AQUEDUCT_BEATS: readonly StoryBeat[] = [
 
 export const CH3_HARBOR_BEATS: readonly StoryBeat[] = [
   {
-    speaker: 'Nori',
-    speakerVi: 'Nori',
+    speaker: 'Sesame',
+    speakerVi: 'Mè Đen',
     color: '#9cb2d9',
     artKey: 'story_ch3_harbor',
     portraitFrame: 5,
@@ -395,8 +395,8 @@ export const CH8_STARLIGHT_BEATS: readonly StoryBeat[] = [
 
 export const CH9_CORAL_BEATS: readonly StoryBeat[] = [
   {
-    speaker: 'Nori',
-    speakerVi: 'Nori',
+    speaker: 'Sesame',
+    speakerVi: 'Mè Đen',
     color: '#9cb2d9',
     artKey: 'story_ch9_coral',
     portraitFrame: 5,

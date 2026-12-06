@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { SoundEngine } from '../src/audio/SoundEngine.ts';
 import { platform } from '../src/platform/PlatformAdapter.ts';
 import { mobileBridge } from '../src/systems/mobileBridge.ts';
 import {
@@ -132,6 +133,7 @@ import { GamepadPoller, applyAxisDeadzone } from '../src/systems/gamepadInput.ts
 import { CAPTAIN_TITLES, computePrestigeSummary, formatStars, getCatPrestigeStars } from '../src/systems/prestige.ts';
 import {
   ARENA_MODIFIERS,
+  aggregateArenaModifiers,
   createDefaultWeeklyArenaState,
   evaluateArenaMedal,
   getIsoWeekKey,
@@ -265,6 +267,8 @@ import {
   feedFishToCat,
   getCatCombatStats,
   getEffectiveBattleDeck,
+  getFishingLuckBonus,
+  getSanctuaryPassiveBonuses,
   movePlacedDecor,
   petCat,
   recruitCat,
@@ -1089,6 +1093,9 @@ describe('Campaign Expansion, Endless Mode, Cat Cannon & Ending Story', () => {
       'emperor_seagull',
       'magma_tortoise',
       'yeti_penguin',
+      'astral_owl',
+      'kraken_chef',
+      'celestial_dragon',
     ] as const;
     for (const nonBossWave of [1, 2, 4, 5]) {
       const entries = buildEndlessWave(nonBossWave);
@@ -1103,7 +1110,10 @@ describe('Campaign Expansion, Endless Mode, Cat Cannon & Ending Story', () => {
       [15, 'emperor_seagull'],
       [18, 'magma_tortoise'],
       [21, 'yeti_penguin'],
-      [24, 'baron_crow'],
+      [24, 'astral_owl'],
+      [27, 'kraken_chef'],
+      [30, 'celestial_dragon'],
+      [33, 'baron_crow'],
     ];
     for (const [waveNum, bossId] of rotationChecks) {
       const entries = buildEndlessWave(waveNum);
@@ -4385,6 +4395,148 @@ describe('Sprint 25 (GOAL-24 / v2.0.0) — Weekly Arena, Mastery Prestige, Gamep
               missing.push(`${font.fileName}:${ch}(U+${cp.toString(16).toUpperCase().padStart(4, '0')})`);
             }
           }
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+});
+
+describe('P0/P1 Stability, Cross-System Perks & Audio Fallback', () => {
+  it('stacks Relic & Kitten passive bonuses into combat, coin, and fishing luck', () => {
+    const s = createInitialGameState();
+    const baseLuck = getFishingLuckBonus(s);
+    const basePassives = getSanctuaryPassiveBonuses(s);
+    expect(basePassives.battleAtkMult).toBe(1);
+    expect(basePassives.coinMult).toBe(1);
+    expect(basePassives.fishLuckAdd).toBe(0);
+
+    const atkRelic = RELIC_CATALOG.find((r) => r.perkKind === 'battleAtkPct')!;
+    const coinRelic = RELIC_CATALOG.find((r) => r.perkKind === 'coinPct')!;
+    const luckRelic = RELIC_CATALOG.find((r) => r.perkKind === 'fishLuckPct')!;
+    s.cavern.foundRelics = [atkRelic.id, coinRelic.id, luckRelic.id, atkRelic.id]; // duplicate ignored
+    s.nursery.kittens.push({
+      id: 'k_test_1',
+      name: 'Pip',
+      nameVi: 'Pip',
+      coat: 'starry_ginger',
+      trait: 'lucky_paws',
+      mentorCatId: 'mochi',
+      affection: 10,
+      fedCount: 0,
+      parents: ['mochi', 'golden'],
+    });
+
+    const stacked = getSanctuaryPassiveBonuses(s);
+    expect(stacked.battleAtkMult).toBeCloseTo(1 + atkRelic.perkValue / 100, 3);
+    expect(stacked.coinMult).toBeGreaterThan(1);
+    expect(stacked.fishLuckAdd).toBeGreaterThanOrEqual(luckRelic.perkValue / 100);
+    expect(getFishingLuckBonus(s)).toBeCloseTo(baseLuck + stacked.fishLuckAdd, 4);
+  });
+
+  it('aggregates Weekly Arena modifiers into concrete BattleScene multipliers', () => {
+    expect(aggregateArenaModifiers(null)).toEqual({
+      deployCostMult: 1,
+      enemyHpMult: 1,
+      enemyAtkMult: 1,
+      heroAtkMult: 1,
+      disableCannon: false,
+      doubleBoss: false,
+    });
+    const combined = aggregateArenaModifiers({
+      weekKey: '2026-W50',
+      chapter: 4,
+      title: 'Test',
+      titleVi: 'Thử',
+      modifiers: [...ARENA_MODIFIERS],
+      totalScoreMult: 2,
+      thresholds: { bronze: 250, silver: 450, gold: 700, crown: 980 },
+    });
+    expect(combined.deployCostMult).toBeCloseTo(0.65, 3);
+    expect(combined.disableCannon).toBe(true);
+    expect(combined.doubleBoss).toBe(true);
+    expect(combined.heroAtkMult).toBeGreaterThan(2);
+    expect(combined.enemyHpMult).toBeGreaterThan(2);
+    expect(combined.enemyAtkMult).toBeGreaterThan(2);
+  });
+
+  it('sanitizes corrupt saves: unknown breeds, missing cat entries, non-array defeatedBosses & bad bento', () => {
+    const corrupt = JSON.stringify({
+      ownedCats: ['ghost_cat', 'sesame', 'sesame', 123, 'whisker'],
+      selectedCatId: 'ghost_cat',
+      cats: { ghost_cat: { breedId: 'ghost_cat', level: -5 }, sesame: { breedId: 'sesame', level: 3 } },
+      activeBento: { grade: 'poison', atkMult: 'NaN', battlesLeft: 0 },
+      clearedStages: ['ch1_1', 42, null],
+      stats: { defeatedBosses: 'not-an-array' },
+    });
+    const clean = deserializeState(corrupt);
+    expect(clean.ownedCats).toEqual(['sesame', 'whisker']);
+    expect(clean.selectedCatId).toBe('sesame');
+    expect(clean.cats.whisker?.breedId).toBe('whisker');
+    expect(clean.cats.whisker?.level).toBe(1);
+    expect(clean.cats.sesame?.level).toBe(3);
+    expect(clean.cats.ghost_cat).toBeUndefined();
+    expect(clean.activeBento).toBeNull();
+    expect(clean.clearedStages).toEqual(['ch1_1']);
+    expect(clean.stats.defeatedBosses).toEqual([]);
+  });
+
+  it('recovers procedural BGM when external YouTube track triggers fallback, checks Endless Ch.8-10 & landmark sync', () => {
+    const eng = new SoundEngine();
+    eng.applySettings({
+      ...createInitialGameState().settings,
+      musicLibrary: [{ videoId: 'dQw4w9WgXcQ', title: 'Test Song', artist: 'Band' }],
+      jukeboxTrack: 'yt:dQw4w9WgXcQ',
+    });
+    eng.playBgm('garden');
+    expect(eng.getCurrentTrack()).toBe('none');
+    eng.setExternalBgmFallback(true);
+    expect(eng.getCurrentTrack()).toBe('garden');
+    eng.setExternalBgmFallback(false);
+    expect(eng.getCurrentTrack()).toBe('none');
+
+    // Late Endless (Wave 11+) includes Ch.8-10 regular enemies
+    const latePool = new Set<string>();
+    for (let w = 11; w <= 22; w++) {
+      for (const e of buildEndlessWave(w)) latePool.add(e.enemyId);
+    }
+    expect(latePool.has('astral_moth')).toBe(true);
+    expect(latePool.has('cloud_griffin')).toBe(true);
+
+    // Aligned landmark coords (campfire actually lives in SE cove)
+    const camp = SANCTUARY_LANDMARKS.find((l) => l.id === 'campfire')!;
+    expect(camp.zone).toBe('cove');
+    expect(camp.x).toBe(598);
+    expect(camp.y).toBe(406);
+    expect(mobileBridge.getSnapshot().totalCats).toBe(CAT_BREEDS.length);
+
+    // Verify all newly introduced EN/VI BMFont UI strings have zero missing glyphs
+    const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+    const fontFiles = ['pixel_sm_outline.xml', 'pixel_sm_plain.xml', 'pixel_lg_outline.xml'] as const;
+    const fontSets = fontFiles.map((fileName) => {
+      const xml = readFileSync(join(repoRoot, 'public', 'assets', 'fonts', fileName), 'utf8');
+      const ids = new Set<number>();
+      for (const m of xml.matchAll(/<char\s+id="(\d+)"/g)) ids.add(Number(m[1]));
+      return { fileName, ids };
+    });
+    const newUiTexts = [
+      'CẤM PHÁO TUẦN NÀY!',
+      'SONG TRÙM!',
+      'HẠ TRÙM TRƯỚC!',
+      'TẬP HỢP • TRÙM 2/10',
+      'ẢI SAU ▶',
+      'KHÓA PHÁO',
+      'TRUYỆN ▶',
+      'ĐẠI TIỆC ▶',
+      '* CHẠM BẤT KỲ ĐÂU ĐỂ BẬT NHẠC *',
+      '* TAP OR PRESS KEY FOR MUSIC *',
+    ];
+    const missing: string[] = [];
+    for (const txt of newUiTexts) {
+      for (const ch of txt.normalize('NFC')) {
+        const cp = ch.codePointAt(0)!;
+        for (const f of fontSets) {
+          if (!f.ids.has(cp)) missing.push(`${f.fileName}:${ch}(U+${cp.toString(16).toUpperCase()})`);
         }
       }
     }

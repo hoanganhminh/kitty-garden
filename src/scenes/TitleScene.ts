@@ -19,6 +19,7 @@ export class TitleScene extends Phaser.Scene {
   private leaves: DriftLeaf[] = [];
   private glintGfx!: Phaser.GameObjects.Graphics;
   private birds: { x: number; y: number; speed: number; phase: number }[] = [];
+  private soundHintTxt: Phaser.GameObjects.BitmapText | null = null;
 
   constructor() {
     super('TitleScene');
@@ -140,10 +141,28 @@ export class TitleScene extends Phaser.Scene {
       fontSize: 7,
       depth: 30,
       onClick: () => {
+        sound.unlock();
         store.updateSettings({ lang: lang === 'en' ? 'vi' : 'en' });
         this.scene.restart();
       },
     });
+
+    // Browser autoplay cue — disappears the instant Web Audio unlocks on first tap/key
+    const needAudioTap = !sound.isRunning() && !store.state.settings.muted;
+    this.soundHintTxt = makePixelText(
+      this,
+      334,
+      178,
+      lang === 'vi' ? '* CHẠM BẤT KỲ ĐÂU ĐỂ BẬT NHẠC *' : '* TAP OR PRESS KEY FOR MUSIC *',
+      {
+        font: 'pixel_sm_outline',
+        size: 13,
+        color: '#ffe599',
+        originX: 0.5,
+        originY: 0.5,
+        depth: 26,
+      },
+    ).setVisible(needAudioTap);
 
     // Subtle version & hint footer bar
     makePixelText(this, 8, 260, 'v2.0.0 • GRAND COZY EDITION', {
@@ -182,6 +201,7 @@ export class TitleScene extends Phaser.Scene {
           transitionToScene(this, 'StoryScene', { nextScene: 'GardenScene' }, 'bayer');
         },
         onToggleLang: () => {
+          sound.unlock();
           store.updateSettings({ lang: lang === 'en' ? 'vi' : 'en' });
           this.scene.restart();
         },
@@ -202,6 +222,14 @@ export class TitleScene extends Phaser.Scene {
   update(time: number, delta: number): void {
     const dt = Math.min(delta / 1000, 0.05);
     const tSec = time / 1000;
+
+    if (this.soundHintTxt) {
+      const showHint = !sound.isRunning() && !store.state.settings.muted;
+      this.soundHintTxt.setVisible(showHint);
+      if (showHint) {
+        this.soundHintTxt.setAlpha(0.62 + 0.34 * Math.sin(tSec * 3.4));
+      }
+    }
 
     for (const lf of this.leaves) {
       lf.img.x += (lf.vx + Math.sin(tSec * 2 + lf.phase) * 8) * dt;

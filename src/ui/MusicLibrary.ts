@@ -12,6 +12,7 @@ import {
 
 interface YtPlayer {
   loadVideoById(videoId: string): void;
+  playVideo(): void;
   stopVideo(): void;
   setVolume(volume: number): void;
 }
@@ -61,6 +62,7 @@ class LibraryPlayer {
   private readonly host: HTMLDivElement;
   private embed: YtPlayer | null = null;
   private playingId: string | null = null;
+  private isActivelyPlaying = false;
   private lastLoopMs = 0;
 
   constructor() {
@@ -72,6 +74,17 @@ class LibraryPlayer {
     ensureLibraryStyles();
     document.body.appendChild(this.stage);
     this.host = this.stage.querySelector('.kg-lib-host') as HTMLDivElement;
+    const retryOnGesture = () => {
+      if (!this.playingId || this.isActivelyPlaying) return;
+      try {
+        this.applyVolume();
+        this.embed?.playVideo();
+      } catch {
+        // Ignore if iframe not yet ready
+      }
+    };
+    window.addEventListener('pointerdown', retryOnGesture, { capture: true, passive: true });
+    window.addEventListener('keydown', retryOnGesture, { capture: true, passive: true });
     store.subscribe(() => this.sync());
     this.sync();
   }
@@ -83,6 +96,8 @@ class LibraryPlayer {
     this.applyVolume();
     if (!track) {
       this.playingId = null;
+      this.isActivelyPlaying = false;
+      sound.setExternalBgmFallback(false);
       this.stop();
       this.stage.hidden = true;
       return;
@@ -90,6 +105,9 @@ class LibraryPlayer {
     this.stage.hidden = false;
     if (this.playingId === track.videoId && this.embed) return;
     this.playingId = track.videoId;
+    this.isActivelyPlaying = false;
+    // Keep procedural BGM audible until YouTube actually starts playing (prevents silent reloads!)
+    sound.setExternalBgmFallback(true);
     void this.play(track.videoId);
   }
 
@@ -97,8 +115,13 @@ class LibraryPlayer {
     sound.unlock();
     try {
       await loadYtIframeApi();
+      // Guard against stale async resolution after the user switched/cleared tracks
+      if (this.playingId !== videoId) return;
       const YT = window.YT;
-      if (!YT) return;
+      if (!YT) {
+        sound.setExternalBgmFallback(true);
+        return;
+      }
       if (!this.embed) {
         this.embed = new YT.Player(this.host, {
           width: '240',
@@ -111,8 +134,21 @@ class LibraryPlayer {
             origin: window.location.origin,
           },
           events: {
-            onReady: (event) => event.target.setVolume(this.volume()),
+            onReady: (event) => {
+              event.target.setVolume(this.volume());
+              if (this.playingId === videoId) {
+                try {
+                  event.target.playVideo();
+                } catch {
+                  // Autoplay may still await user gesture; retryOnGesture handles it
+                }
+              }
+            },
             onStateChange: (event) => this.onState(event.data),
+            onError: () => {
+              this.isActivelyPlaying = false;
+              sound.setExternalBgmFallback(true);
+            },
           },
         });
       } else {
@@ -121,14 +157,22 @@ class LibraryPlayer {
       }
     } catch {
       this.playingId = null;
+      this.isActivelyPlaying = false;
       this.stage.hidden = true;
+      sound.setExternalBgmFallback(true);
     }
   }
 
   private onState(state: number): void {
     const states = window.YT?.PlayerState;
     if (!states) return;
-    if (state === states.PLAYING || state === states.BUFFERING) {
+    if (state === states.PLAYING) {
+      this.isActivelyPlaying = true;
+      sound.setExternalBgmFallback(false);
+      this.applyVolume();
+      return;
+    }
+    if (state === states.BUFFERING) {
       this.applyVolume();
       return;
     }
@@ -351,7 +395,10 @@ function loadYtIframeApi(): Promise<void> {
   if (window.YT?.Player) return Promise.resolve();
   if (ytApiPromise) return ytApiPromise;
   ytApiPromise = new Promise((resolve, reject) => {
-    const timer = window.setTimeout(() => reject(new Error('yt_timeout')), 8000);
+    const timer = window.setTimeout(() => {
+      ytApiPromise = null;
+      reject(new Error('yt_timeout'));
+    }, 8000);
     const previous = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = () => {
       window.clearTimeout(timer);

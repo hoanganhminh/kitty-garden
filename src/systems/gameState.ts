@@ -1,12 +1,13 @@
 import { CAT_BREEDS, CAT_BREED_MAP, type CatBreedId } from '../data/cats.ts';
 import { HATS, HAT_MAP, TRAILS, WEAPONS, WEAPON_MAP } from '../data/cosmetics.ts';
 import { BAIT_MAP, FISH_MAP, ROD_MAP, type BaitId, type FishingSpotId, type RodId } from '../data/fish.ts';
+import { computeRelicPerks } from '../data/relics.ts';
 import type { Lang } from '../data/i18n.ts';
 import { createDefaultBonsaiState, type BonsaiSaveState } from './bonsaiSim.ts';
 import { createDefaultCavernState, type CavernSaveState } from './cavernSim.ts';
 import { createDefaultCottageState, type CottageSaveState } from './cottageLayout.ts';
 import { createDefaultFestivalState, type FestivalSaveState } from './festivals.ts';
-import { createDefaultNurseryState, type NurserySaveState } from './kittenTraits.ts';
+import { computeKittenPerks, createDefaultNurseryState, type NurserySaveState } from './kittenTraits.ts';
 import { createDefaultRegattaState, type RegattaSaveState } from './regattaSim.ts';
 import { createDefaultScrapbookState, type ScrapbookSaveState } from './scrapbook.ts';
 import { createDefaultWeeklyArenaState, type WeeklyArenaSaveState } from './weeklyArena.ts';
@@ -430,6 +431,38 @@ export function buyOrEquipCosmetic(
   return { ok: true, bought };
 }
 
+export interface SanctuaryPassiveBonuses {
+  battleAtkMult: number;
+  coinMult: number;
+  fishLuckAdd: number;
+  bondBonusFlat: number;
+  cozyBonusFlat: number;
+  relicAtkPct: number;
+  totalCoinPct: number;
+  totalFishLuckPct: number;
+}
+
+/**
+ * Combines unlocked Crystal Cavern Museum Relics and adopted Nursery Kitten Traits
+ * into real stacked multipliers consumed by BattleScene, FishingScene, and rewards.
+ */
+export function getSanctuaryPassiveBonuses(state: GameStateData): SanctuaryPassiveBonuses {
+  const relics = computeRelicPerks(state.cavern?.foundRelics ?? []);
+  const kittens = computeKittenPerks(state.nursery?.kittens ?? []);
+  const totalCoinPct = relics.coinPct + kittens.coinBonusPct;
+  const totalFishLuckPct = relics.fishLuckPct + kittens.fishLuckPct;
+  return {
+    battleAtkMult: Math.round((1 + relics.battleAtkPct / 100) * 1000) / 1000,
+    coinMult: Math.round((1 + totalCoinPct / 100) * 1000) / 1000,
+    fishLuckAdd: Math.round((totalFishLuckPct / 100) * 10000) / 10000,
+    bondBonusFlat: kittens.bondBonusFlat,
+    cozyBonusFlat: kittens.cozyBonusFlat,
+    relicAtkPct: relics.battleAtkPct,
+    totalCoinPct,
+    totalFishLuckPct,
+  };
+}
+
 export function getFishingLuckBonus(state: GameStateData): number {
   let bonus = 0;
   if (state.ownedCats.includes('midnight')) bonus += 0.12;
@@ -438,7 +471,8 @@ export function getFishingLuckBonus(state: GameStateData): number {
   if (state.activeBait !== 'none' && (state.baitBag[state.activeBait] ?? 0) > 0) {
     bonus += BAIT_MAP[state.activeBait]?.luckBonus ?? 0;
   }
-  return bonus;
+  bonus += getSanctuaryPassiveBonuses(state).fishLuckAdd;
+  return Math.round(bonus * 10000) / 10000;
 }
 
 export function buyOrEquipRod(state: GameStateData, rodId: RodId): { ok: boolean; bought: boolean } {

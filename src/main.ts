@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sound } from './audio/SoundEngine.ts';
 import { platform } from './platform/PlatformAdapter.ts';
 import { BattleScene } from './scenes/BattleScene.ts';
 import { BonsaiScene } from './scenes/BonsaiScene.ts';
@@ -17,6 +18,7 @@ import { initMusicLibrary } from './ui/MusicLibrary.ts';
 import { initPortraitDeck } from './ui/PortraitDeck.ts';
 
 async function bootstrap(): Promise<void> {
+  sound.bindGlobalUnlock();
   await platform.init();
 
   const config: Phaser.Types.Core.GameConfig = {

@@ -1057,6 +1057,8 @@ export class PortraitDeck {
         settings: t(lang, 'settings'),
         nursery: t(lang, 'nurseryBtn'),
         festivals: t(lang, 'festivalBtn'),
+        arena: t(lang, 'arenaBtn'),
+        prestige: t(lang, 'prestigeBtn'),
       };
       return { text: `★ ${kindMap[s.modalKind]}`, alert: false };
     }
@@ -1752,6 +1754,9 @@ export class PortraitDeck {
     addRow(lang === 'vi' ? 'ĐẤU TRÙM' : 'BOSS RUSH', 'violet', 'sword', 'menu-rush', () =>
       go('BattleScene', { bossRush: true }),
     );
+    addRow(lang === 'vi' ? 'ĐẤU TUẦN' : 'ARENA', 'gold', 'award', 'menu-arena', () =>
+      mobileBridge.getActions().onOpenModal?.('arena'),
+    );
     addRow(t(lang, 'lilyTitle'), 'emerald', 'hop', 'menu-hop', () => go('LilyHopScene'));
     addRow(t(lang, 'grillBtn'), 'amber', 'grill', 'menu-grill', () => go('GrillScene'));
     addRow(t(lang, 'fireflyBtn'), 'indigo', 'firefly', 'menu-firefly', () => go('FireflyScene'));
@@ -1774,6 +1779,9 @@ export class PortraitDeck {
     );
     addRow(t(lang, 'festivalBtn'), 'gold', 'award', 'menu-festivals', () =>
       mobileBridge.getActions().onOpenModal?.('festivals'),
+    );
+    addRow(lang === 'vi' ? 'VƯƠNG MIỆN' : 'PRESTIGE', 'gold', 'award', 'menu-prestige', () =>
+      mobileBridge.getActions().onOpenModal?.('prestige'),
     );
     addRow(t(lang, 'cottageBtn'), 'walnut', 'home', 'menu-cottage', () => go('CottageScene'));
     addRow(t(lang, 'cavernBtn'), 'indigo', 'book', 'menu-cavern', () => go('CavernScene'));

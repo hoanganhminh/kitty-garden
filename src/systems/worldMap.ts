@@ -25,14 +25,14 @@ export interface SanctuaryLandmarkDef {
 }
 
 export const SANCTUARY_LANDMARKS: readonly SanctuaryLandmarkDef[] = [
-  { id: 'campfire', zone: 'meadow', x: 222, y: 146, label: 'Campfire', labelVi: 'Lửa Trại', color: 0xff9b42, icon: 'campfire' },
+  { id: 'campfire', zone: 'cove', x: 598, y: 406, label: 'Campfire', labelVi: 'Lửa Trại', color: 0xff9b42, icon: 'campfire' },
   { id: 'well', zone: 'meadow', x: 152, y: 66, label: 'Well', labelVi: 'Giếng Ước', color: 0x9ce3ff, icon: 'well' },
-  { id: 'koi_pond', zone: 'meadow', x: 332, y: 154, label: 'Koi Pond', labelVi: 'Ao Cá Koi', color: 0x4bc2d4, icon: 'pond', quickScene: 'FishingScene' },
+  { id: 'koi_pond', zone: 'meadow', x: 332, y: 148, label: 'Koi Pond', labelVi: 'Ao Cá Koi', color: 0x4bc2d4, icon: 'pond', quickScene: 'FishingScene' },
   { id: 'castle_gate', zone: 'meadow', x: 438, y: 112, label: 'Castle Rd', labelVi: 'Đường Thành', color: 0xf5c242, icon: 'gate', quickScene: 'BattleScene' },
-  { id: 'sakura_arch', zone: 'orchard', x: 642, y: 98, label: 'Blossom Arch', labelVi: 'Cổng Hoa Đào', color: 0xffa8cb, icon: 'arch' },
-  { id: 'brook_bridge', zone: 'orchard', x: 752, y: 162, label: 'Cedar Bridge', labelVi: 'Cầu Gỗ', color: 0xd49c5e, icon: 'bridge' },
-  { id: 'cat_cottage', zone: 'cottage', x: 204, y: 360, label: 'Cat Cottage', labelVi: 'Nhà Mèo', color: 0xffcf70, icon: 'cottage', quickScene: 'CottageScene' },
-  { id: 'cove_pond', zone: 'cove', x: 734, y: 406, label: 'Tide Cove', labelVi: 'Vịnh Thông', color: 0x3ba8bf, icon: 'pond', quickScene: 'FishingScene' },
+  { id: 'sakura_arch', zone: 'orchard', x: 576, y: 152, label: 'Blossom Arch', labelVi: 'Cổng Hoa Đào', color: 0xffa8cb, icon: 'arch' },
+  { id: 'brook_bridge', zone: 'orchard', x: 735, y: 166, label: 'Cedar Bridge', labelVi: 'Cầu Gỗ', color: 0xd49c5e, icon: 'bridge' },
+  { id: 'cat_cottage', zone: 'cottage', x: 220, y: 386, label: 'Cat Cottage', labelVi: 'Nhà Mèo', color: 0xffcf70, icon: 'cottage', quickScene: 'CottageScene' },
+  { id: 'cove_pond', zone: 'cove', x: 790, y: 418, label: 'Tide Cove', labelVi: 'Vịnh Thông', color: 0x3ba8bf, icon: 'pond', quickScene: 'FishingScene' },
   { id: 'crystal_arch', zone: 'cove', x: 626, y: 356, label: 'Crystal Cave', labelVi: 'Hang Pha Lê', color: 0xc585ff, icon: 'cave', quickScene: 'CavernScene' },
 ];
 
