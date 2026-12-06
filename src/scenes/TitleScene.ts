@@ -147,12 +147,30 @@ export class TitleScene extends Phaser.Scene {
       },
     });
 
+    makeWoodButton(this, {
+      x: 334,
+      y: 184,
+      w: 132,
+      h: 22,
+      label: lang === 'vi' ? '★ CHƠI V3 RPG (M1) ★' : '★ PLAY V3 RPG (M1) ★',
+      fillHex: 0x8a3a24,
+      hoverHex: 0xb04c2e,
+      borderHex: 0xffe066,
+      fontSize: 7,
+      depth: 30,
+      onClick: () => {
+        sound.unlock();
+        sound.comboChime(5, true);
+        transitionToScene(this, 'WorldScene', {}, 'bayer');
+      },
+    });
+
     // Browser autoplay cue — disappears the instant Web Audio unlocks on first tap/key
     const needAudioTap = !sound.isRunning() && !store.state.settings.muted;
     this.soundHintTxt = makePixelText(
       this,
       334,
-      178,
+      206,
       lang === 'vi' ? '* CHẠM BẤT KỲ ĐÂU ĐỂ BẬT NHẠC *' : '* TAP OR PRESS KEY FOR MUSIC *',
       {
         font: 'pixel_sm_outline',

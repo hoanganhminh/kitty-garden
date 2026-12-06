@@ -113,6 +113,11 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
+    const mode = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('mode') : null;
+    if (mode === 'v3') {
+      this.scene.start('WorldScene');
+      return;
+    }
     this.scene.start('TitleScene');
   }
 }

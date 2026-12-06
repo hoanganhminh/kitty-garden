@@ -43,7 +43,7 @@
 
 | Feature | Status | Scope | Summary | Docs |
 |---|---|---|---|---|
-| Action combat & party AI | designed | MVP | Chiến đấu top-down real-time: combo 3 đòn, dash i-frame, skill từng role, Mèo Rồng `2.5×` biết bay | [design](features/action-combat/design.md) |
+| Action combat & party AI | in progress | MVP | Chiến đấu top-down real-time: combo 3 đòn, dash i-frame, skill từng role, Mèo Rồng `2.5×` biết bay | [design](features/action-combat/design.md) |
 | Overworld & quest gating | designed | MVP | 4 vùng Ch.1 liên thông, cổng dịch chuyển, NPC `!`/`?`, rương/vật phẩm tương tác, khóa mở map theo truyện | [design](features/quest-overworld/design.md) |
 | Multi-phase boss & taming | designed | MVP | Intro cutscene, thanh stagger, đòn telegraph 2–3 phase, minigame **Chuông/Lasso** thu phục Boss về đội | [design](features/boss-taming/design.md) |
 | Golden Bell gacha shrine | designed | MVP | Triệu hồi single-player công bằng (R/SR/SSR/Mythic), pity 10/50, vé cày từ map/quest/boss | [design](features/gacha-summon/design.md) |
@@ -97,4 +97,5 @@ Boot → Title ("Chạm để vào ♪" mở khóa audio) → WorldScene (Overwo
   - *Mobile performance:* Nhiều hiệu ứng lửa/hạt + cỏ tương tác trên điện thoại tầm trung → kiểm chứng FPS sớm với object pooling & giới hạn hạt.
 
 ## Change log
+- **0.2 (2026-12-06):** Dựng Milestone M1 trên nhánh `feature/v3-action-rpg` (`WorldScene`, `combatSim`, `worldGrid`, `V3HudShell`, *Pyro Wyrm* `2.5×` preview); `action-combat` chuyển sang `in progress`.
 - **0.1 (2026-12-06):** Phiên bản nháp đầu tiên cho định hướng v3 (Top-Down Action RPG, PC + Mobile Landscape-first, Vertical Slice Ch.1); ghi nhận `D-001`–`D-006` và thiết kế 4 feature cốt lõi ([action-combat](features/action-combat/design.md), [quest-overworld](features/quest-overworld/design.md), [boss-taming](features/boss-taming/design.md), [gacha-summon](features/gacha-summon/design.md)).

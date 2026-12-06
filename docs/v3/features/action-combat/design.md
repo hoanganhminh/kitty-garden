@@ -1,6 +1,6 @@
 # Action combat & party AI
 
-**Status:** designed · **Updated:** 2026-12-06 · [GDD](../../GDD.md)
+**Status:** in progress · **Updated:** 2026-12-06 · [GDD](../../GDD.md) · [Implementation](implementation.md) · [Testing](testing.md)
 
 Biến giao chiến từ đẩy lane thụ động thành **hành động top-down thời gian thực sướng tay**: người chơi trực tiếp điều khiển đội trưởng Mochi chạy 8 hướng, đánh combo 3 đòn, **dash né đòn có i-frame**, đọc vòng telegraph đỏ của quái/Boss, đồng thời chiến đấu cùng **3–4 mèo đồng hành** chạy/bay sau lưng có **kỹ năng riêng theo role** và **tỉ lệ cơ thể đa dạng** (bao gồm **Mèo Rồng Lửa `2.5×` biết bay khè lửa AoE**). Phục vụ Pillar #2 (*Chiến đấu bằng kỹ năng + Đội hình mèo sống động*) và Pillar #3 (*Tỉ lệ cơ thể ấn tượng*).
 
@@ -55,4 +55,5 @@ Biến giao chiến từ đẩy lane thụ động thành **hành động top-do
 - `[ASSUMPTION]` Đánh thường tự khóa nhẹ (`soft auto-aim` `±25°`) hướng về quái gần nhất trên Mobile Landscape để dễ bấm 1 ngón?
 
 ## History
+- 2026-12-06: M1 core simulation & playable slice landed on `feature/v3-action-rpg` (`src/v3/`).
 - 2026-12-06: designed (M0 → M1 blueprint).

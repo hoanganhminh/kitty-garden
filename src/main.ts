@@ -14,6 +14,7 @@ import { LilyHopScene } from './scenes/LilyHopScene.ts';
 import { RegattaScene } from './scenes/RegattaScene.ts';
 import { StoryScene } from './scenes/StoryScene.ts';
 import { TitleScene } from './scenes/TitleScene.ts';
+import { WorldScene } from './v3/scenes/WorldScene.ts';
 import { initMusicLibrary } from './ui/MusicLibrary.ts';
 import { initPortraitDeck } from './ui/PortraitDeck.ts';
 
@@ -36,7 +37,7 @@ async function bootstrap(): Promise<void> {
       width: 480,
       height: 270,
     },
-    scene: [BootScene, TitleScene, StoryScene, GardenScene, CottageScene, CavernScene, RegattaScene, BonsaiScene, FishingScene, FireflyScene, GrillScene, LilyHopScene, BattleScene],
+    scene: [BootScene, TitleScene, StoryScene, GardenScene, CottageScene, CavernScene, RegattaScene, BonsaiScene, FishingScene, FireflyScene, GrillScene, LilyHopScene, BattleScene, WorldScene],
   };
 
   const game = new Phaser.Game(config);

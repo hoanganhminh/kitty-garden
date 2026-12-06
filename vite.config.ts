@@ -60,6 +60,9 @@ export default defineConfig({
           ) {
             return 'game-data';
           }
+          if (normalized.includes('/src/v3/')) {
+            return 'game-v3';
+          }
           if (normalized.includes('/src/ui/') || normalized.includes('/src/fx/')) {
             return 'game-ui';
           }
